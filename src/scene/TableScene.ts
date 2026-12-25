@@ -23,11 +23,11 @@ import "@babylonjs/core/Materials/standardMaterial";
 
 import type { CardInstance, EnemyDef } from "../game/types";
 import { cardDef } from "../game/cards";
-import { buildEnemy, type EnemyModel } from "./enemyModels";
 import { TweenManager, easeInOut, easeOutBack, easeOutCubic, tweenValue } from "./tween";
 import {
-  archCanvas, bannerCanvas, cardBackCanvas, cardFaceCanvas, flameCanvas,
-  intentCanvas, moonCanvas, softDotCanvas, stoneCanvas, tableTopCanvas,
+  bannerCanvas, cardBackCanvas, cardFaceCanvas, flameCanvas,
+  intentCanvas, softDotCanvas, stoneCanvas, tableTopCanvas,
+  CHAMBER_URL, getEnemyCutoutCanvas,
 } from "./textures";
 
 /* ------------------------------------------------------------------ */
@@ -58,8 +58,8 @@ const PLAY_POS = new Vector3(0, 0.95, 0.95);
 const ENEMY_POS = new Vector3(0, -0.64, -3.05);
 
 const ENEMY_HEIGHTS: Record<string, number> = {
-  dubious: 3.4, witch: 3.9, goblin: 3.1, stench: 4.1,
-  ghostMother: 4.2, paladin: 4.0, hemlet: 2.6, kingOfBile: 5.1,
+  dubious: 3.7, witch: 3.9, goblin: 3.5, stench: 4.1,
+  ghostMother: 4.3, paladin: 4.4, hemlet: 4.3, kingOfBile: 5.5,
 };
 const FLOATY: Record<string, number> = { witch: 0.16, ghostMother: 0.11 };
 
@@ -77,11 +77,20 @@ export class TableScene {
   private selectedUid: number | null = null;
   private hoverUid: number | null = null;
 
-  private enemyModel: EnemyModel | null = null;
   private enemyDef: EnemyDef | null = null;
-  private enemyBaseY = ENEMY_POS.y;
-  private enemyHitOffset = 0;
-  private enemyYLock = false;
+  // illustrated-sprite presenter (single state machine owns the transform)
+  private enemyGroup: TransformNode | null = null;
+  private enemySprite: Mesh | null = null;
+  private enemyMat: StandardMaterial | null = null;
+  private enemyTex: Texture | null = null;
+  private enemyRingMat: StandardMaterial | null = null;
+  private enemyAccent = new Color3(0.7, 0.9, 0.3);
+  private enemyPlaneH = 3.7;
+  private enemyState: "none" | "spawning" | "idle" | "attack" | "hit" | "block" | "dying" = "none";
+  private enemyStateT = 0;
+  private enemyStateDur = 0;
+  private enemyFlash = 0;
+  private enemyRingBoost = 0;
   private intentMesh: Mesh;
   private intentMat: StandardMaterial;
   private intentTex: Texture | null = null;
@@ -91,7 +100,6 @@ export class TableScene {
   private keySpot: SpotLight;
   private shadowGen: ShadowGenerator;
   private hemi: HemisphericLight;
-  private moonMat: StandardMaterial;
   private bannerTex: Texture | null = null;
   private bannerMats: StandardMaterial[] = [];
   private runeMat: StandardMaterial;
@@ -121,6 +129,7 @@ export class TableScene {
   private backTex: Texture;
   private faceTexCache = new Map<string, Texture>();
   private dotTex: Texture;
+  private flameTexCache: Texture;
   private disposables: { dispose(): void }[] = [];
 
   constructor(canvas: HTMLCanvasElement, cb: TableCallbacks) {
@@ -209,24 +218,18 @@ export class TableScene {
       hook.position = new Vector3(cx, 4.35, cz); hook.material = chainMat;
     }
 
-    // the black arch doorway with two watching eyes
-    const archTex = this.texFromCanvas(archCanvas(), "arch");
-    const archMat = new StandardMaterial("arch", scene);
-    archMat.diffuseTexture = archTex; archMat.emissiveTexture = archTex;
-    archMat.emissiveColor = new Color3(0.8, 0.8, 0.8);
-    archMat.transparencyMode = StandardMaterial.MATERIAL_ALPHABLEND;
-    archMat.backFaceCulling = false;
-    const arch = CreatePlane("arch", { width: 3.6, height: 5.4 }, scene);
-    arch.position = new Vector3(0, 1.45, -6.1); arch.material = archMat;
-
-    // the red moon / dead sun behind the throne
-    const moonTex = this.texFromCanvas(moonCanvas(), "moon");
-    this.moonMat = new StandardMaterial("moon", scene);
-    this.moonMat.diffuseTexture = moonTex; this.moonMat.emissiveTexture = moonTex;
-    this.moonMat.emissiveColor = new Color3(0.75, 0.5, 0.48);
-    this.moonMat.transparencyMode = StandardMaterial.MATERIAL_ALPHABLEND;
-    const moon = CreatePlane("moon", { width: 4.6, height: 4.6 }, scene);
-    moon.position = new Vector3(0, 3.5, -6.05); moon.material = this.moonMat;
+    // painted chamber backdrop — the generated plate does the heavy lifting
+    if (CHAMBER_URL) {
+      const chamberTex = new Texture(CHAMBER_URL, scene);
+      const chamberMat = new StandardMaterial("chamberBackdrop", scene);
+      chamberMat.diffuseTexture = chamberTex;
+      chamberMat.diffuseColor = new Color3(0.8, 0.83, 0.8);
+      chamberMat.disableLighting = true;
+      const backdrop = CreatePlane("chamberBackdrop", { width: 25, height: 12.5 }, scene);
+      backdrop.position = new Vector3(0, 3.1, -6.15);
+      backdrop.material = chamberMat;
+      backdrop.isPickable = false;
+    }
 
     // depth banners either side of the arch
     for (const dir of [-1, 1]) {
@@ -243,6 +246,7 @@ export class TableScene {
     // pillars + torches
     const pillarMat = this.stdMat("pillar", stoneTex, "#8b9a9c");
     const flameTex = this.texFromCanvas(flameCanvas(), "flame");
+    this.flameTexCache = flameTex;
     for (const dir of [-1, 1]) {
       const px = dir * 3.7, pz = -2.3;
       const pillar = CreateCylinder("pillar", { diameter: 0.85, height: 7.6, tessellation: 16 }, scene);
@@ -388,34 +392,6 @@ export class TableScene {
     const waxMat = this.stdMat("propWax", null, "#d8cfb2", 0.85);
     const ironMat = this.stdMat("propIron", null, "#2c3033", 0.6);
     const goldMat = this.stdMat("propGold", null, "#6d5a24", 0.5);
-    // a grinning skull keeps watch at the left corner
-    const skull = new TransformNode("propSkull", scene);
-    skull.position = new Vector3(-4.0, 0.22, 2.35);
-    skull.rotation.y = 0.7;
-    const cranium = CreateSphere("cranium", { diameter: 0.52, segments: 16 }, scene);
-    cranium.parent = skull; cranium.material = boneMat; cranium.scaling = new Vector3(0.9, 1, 1);
-    this.shadowGen.addShadowCaster(cranium, false);
-    const jaw = CreateBox("jaw", { width: 0.3, height: 0.16, depth: 0.28 }, scene);
-    jaw.parent = skull; jaw.position = new Vector3(0, -0.22, 0.12); jaw.material = boneMat;
-    for (const dir of [-1, 1]) {
-      const eye = CreateSphere("skullEye", { diameter: 0.13, segments: 10 }, scene);
-      eye.parent = skull; eye.position = new Vector3(dir * 0.11, 0.02, 0.21); eye.material = ironMat;
-    }
-    // bone shards & scattered coins
-    let seed = 7;
-    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-    for (let i = 0; i < 9; i++) {
-      const bone = CreateCylinder("shard", { diameter: 0.05, height: 0.34 + rnd() * 0.2, tessellation: 8 }, scene);
-      bone.position = new Vector3(-3.6 + rnd() * 7.2, 0.04, -1.6 + rnd() * 3.6);
-      bone.rotation = new Vector3(Math.PI / 2 - 0.12, 0, rnd() * Math.PI);
-      bone.material = boneMat;
-    }
-    for (let i = 0; i < 22; i++) {
-      const coin = CreateCylinder("coin", { diameter: 0.11, height: 0.025, tessellation: 12 }, scene);
-      coin.position = new Vector3(-3.4 + rnd() * 6.8, 0.03, -1.5 + rnd() * 3.4);
-      coin.rotation.y = rnd() * 3;
-      coin.material = goldMat;
-    }
     // candle clusters at both front corners of the table
     for (const dir of [-1, 1]) {
       for (let i = 0; i < 3; i++) {
@@ -502,7 +478,6 @@ export class TableScene {
     // mood shifts with the depths
     this.keySpot.diffuse = isBoss ? new Color3(1, 0.62, 0.52) : new Color3(0.92, 0.88, 0.78);
     this.keySpot.intensity = isBoss ? 140 : 110;
-    this.moonMat.emissiveColor = isBoss ? new Color3(1.5, 0.75, 0.7) : new Color3(0.75, 0.5, 0.48);
     this.hemi.intensity = isBoss ? 0.34 : 0.5;
   }
 
@@ -605,7 +580,7 @@ export class TableScene {
       const s = fromScale + (scale - fromScale) * k;
       cm.root.scaling = new Vector3(s, s, s);
       if (flipTo !== undefined) cm.flip.rotation.y = fromFlip + (flipTo - fromFlip) * k;
-    }, { ease: easeOutCubic, delay });
+    }, { ease: easeOutCubic, delay, tag: "card:" + cm.uid });
   }
 
   private layoutHand(animate = true): void {
@@ -724,41 +699,105 @@ export class TableScene {
     this.leaving.clear();
   }
 
-  /* ---------------- enemy ---------------- */
+  /* ---------------- enemy (illustrated sprite presenter) ----------------
+     One procedural state machine owns the enemy transform every frame —
+     idle breathing, hit knockback+flash, attack lunge and death dissolve
+     can never fight each other the way stacked tweens did. */
 
   async spawnEnemy(def: EnemyDef): Promise<void> {
     this.disposeEnemy();
     this.enemyDef = def;
-    const model = buildEnemy(this.scene, def.archetype, def.id);
-    model.root.getChildMeshes(false).forEach((m) => { try { this.shadowGen.addShadowCaster(m, false); } catch { /* disposed */ } });
-    this.enemyModel = model;
-    const s = def.scale ?? 1;
-    model.root.scaling = new Vector3(s, s, s);
-    model.root.position = new Vector3(ENEMY_POS.x, ENEMY_POS.y - 1.5, ENEMY_POS.z);
-    model.root.rotation.y = Math.PI * 0.06;
-    this.enemyBaseY = ENEMY_POS.y;
-    void model;
+    const group = new TransformNode("enemy_" + def.id, this.scene);
+    group.position = new Vector3(ENEMY_POS.x, ENEMY_POS.y, ENEMY_POS.z);
+    this.enemyGroup = group;
+
+    const planeH = ENEMY_HEIGHTS[def.archetype] ?? 3.7;
+    this.enemyPlaneH = planeH;
+    this.enemyAccent = Color3.FromHexString(def.accent);
+
+    // summoning ring + soft blob shadow grounding the apparition
+    const ringMat = new StandardMaterial("enemyRing_" + def.id, this.scene);
+    ringMat.diffuseColor = new Color3(0.04, 0.04, 0.04);
+    ringMat.emissiveColor = new Color3(this.enemyAccent.r * 0.55, this.enemyAccent.g * 0.55, this.enemyAccent.b * 0.55);
+    ringMat.disableLighting = true;
+    this.enemyRingMat = ringMat;
+    const ring = CreateTorus("enemyRing", { diameter: planeH * 0.92, thickness: 0.035, tessellation: 40 }, this.scene);
+    ring.parent = group;
+    ring.position = new Vector3(0, 0.05, 0);
+    ring.rotation.x = Math.PI / 2;
+    ring.material = ringMat;
+    ring.isPickable = false;
+
+    const blobMat = new StandardMaterial("enemyBlob", this.scene);
+    blobMat.diffuseTexture = this.dotTex;
+    blobMat.diffuseColor = new Color3(0, 0, 0);
+    blobMat.transparencyMode = StandardMaterial.MATERIAL_ALPHABLEND;
+    blobMat.disableLighting = true;
+    const blob = CreatePlane("enemyBlob", { width: planeH * 0.85, height: planeH * 0.38 }, this.scene);
+    blob.parent = group;
+    blob.position = new Vector3(0, 0.03, 0.1);
+    blob.rotation.x = -Math.PI / 2;
+    blob.material = blobMat;
+    blob.isPickable = false;
+
+    // braziers flanking the dais
+    const flameTexShared = this.flameTexCache;
+    for (const dir of [-1, 1]) {
+      const stand = CreateCylinder("brazier", { diameter: 0.1, height: 0.55, tessellation: 8 }, this.scene);
+      stand.parent = group;
+      stand.position = new Vector3(dir * planeH * 0.46, 0.27, 0.35);
+      stand.material = this.stdMat("brazierMetal" + def.id + dir, null, "#14161a", 0.6);
+      stand.isPickable = false;
+      this.flameMesh("daisFlame_" + def.id + "_" + dir, 0.34, 0.55,
+        new Vector3(ENEMY_POS.x + dir * planeH * 0.46, ENEMY_POS.y + 0.78, ENEMY_POS.z + 0.35), flameTexShared, dir + planeH);
+      const bowl = CreateCylinder("brazierBowl", { diameter: 0.34, diameterTop: 0.42, height: 0.12, tessellation: 10 }, this.scene);
+      bowl.parent = group;
+      bowl.position = new Vector3(dir * planeH * 0.46, 0.58, 0.35);
+      bowl.material = stand.material as StandardMaterial;
+      bowl.isPickable = false;
+    }
+
+    // the illustrated horror itself
+    const mat = new StandardMaterial("enemySprite_" + def.id, this.scene);
+    const cutout = getEnemyCutoutCanvas(def.archetype);
+    if (cutout) {
+      const tex = this.texFromCanvas(cutout, "enemy-" + def.archetype);
+      this.enemyTex = tex;
+      mat.diffuseTexture = tex;
+    } else {
+      mat.diffuseColor = new Color3(this.enemyAccent.r * 0.6, this.enemyAccent.g * 0.6, this.enemyAccent.b * 0.6);
+      mat.emissiveColor = new Color3(this.enemyAccent.r * 0.4, this.enemyAccent.g * 0.4, this.enemyAccent.b * 0.4);
+    }
+    mat.disableLighting = true;
+    mat.transparencyMode = StandardMaterial.MATERIAL_ALPHABLEND;
+    mat.backFaceCulling = false;
+    this.enemyMat = mat;
+    const sprite = CreatePlane("enemySprite", { width: planeH, height: planeH }, this.scene);
+    sprite.parent = group;
+    sprite.position = new Vector3(0, planeH / 2 - planeH * 0.04, 0);
+    sprite.material = mat;
+    sprite.metadata = { enemy: true };
+    this.enemySprite = sprite;
+
+    this.enemyState = "spawning";
+    this.enemyStateT = 0;
+    this.enemyStateDur = 0.95;
+    this.enemyFlash = 0;
+    this.enemyRingBoost = 0;
+
     this.intentMesh.isVisible = true;
     this.updateIntentPosition();
     const isBoss = !!def.boss;
-    this.camRadius = isBoss ? 10.6 : 7.9;
-    this.camTargetY = isBoss ? 1.55 : 0.75;
-    this.enemyYLock = true;
-    // rise from the pit of the dais
-    const fromY = model.root.position.y;
-    this.burst(new Vector3(ENEMY_POS.x, ENEMY_POS.y + 0.3, ENEMY_POS.z), def.accent, 60, 1.4);
-    await tweenValue(this.tweens, fromY, ENEMY_POS.y, 850, (v) => {
-      if (this.enemyModel) this.enemyModel.root.position.y = v;
-    }, easeOutBack);
-    this.enemyYLock = false;
-    if (this.enemyModel) this.enemyModel.root.position.y = ENEMY_POS.y;
-    void s;
+    this.camRadius = isBoss ? 9.8 : 8.2;
+    this.camTargetY = isBoss ? 1.4 : 0.85;
+    this.burst(new Vector3(ENEMY_POS.x, ENEMY_POS.y + 0.4, ENEMY_POS.z + 0.3), def.accent, 60, 1.4);
+    await this.tweens.delay(950);
+    if (this.enemyGroup !== group) return;
+    if (this.enemyState === "spawning") { this.enemyState = "idle"; this.enemyStateT = 0; }
   }
 
   private updateIntentPosition(): void {
-    if (!this.enemyDef) return;
-    const h = (ENEMY_HEIGHTS[this.enemyDef.archetype] ?? 3.4) * (this.enemyDef.scale ?? 1);
-    this.intentMesh.position = new Vector3(ENEMY_POS.x, ENEMY_POS.y + h + 0.55, ENEMY_POS.z + 0.2);
+    this.intentMesh.position = new Vector3(ENEMY_POS.x, ENEMY_POS.y + this.enemyPlaneH + 0.4, ENEMY_POS.z + 0.2);
   }
 
   setIntent(label: string, accent: string): void {
@@ -768,80 +807,132 @@ export class TableScene {
     this.intentMat.diffuseTexture = tex;
     this.intentMat.emissiveTexture = tex;
     this.intentMesh.isVisible = true;
-    const s = this.intentMesh.scaling.x;
     void this.tweens.add(320, (k) => {
       const v = 0.6 + 0.4 * k + Math.sin(k * Math.PI) * 0.22;
       this.intentMesh.scaling = new Vector3(v, v, v);
-    });
-    void s;
+    }, { tag: "intent" });
+  }
+
+  /** per-frame procedural animation — the ONLY writer of enemy transforms */
+  private updateEnemy(dtSec: number): void {
+    const group = this.enemyGroup;
+    if (!group || this.enemyState === "none") return;
+    this.enemyStateT += dtSec;
+    const k = this.enemyStateDur > 0 ? Math.min(1, this.enemyStateT / this.enemyStateDur) : 1;
+    const arche = this.enemyDef?.archetype ?? "";
+    const floatAmp = FLOATY[arche] ?? 0.055;
+    let x = ENEMY_POS.x, y = ENEMY_POS.y, z = ENEMY_POS.z;
+    let rx = 0, rz = 0, scale = 1, alpha = 1;
+    const toIdle = () => { this.enemyState = "idle"; this.enemyStateT = 0; this.enemyStateDur = 0; };
+    switch (this.enemyState) {
+      case "spawning": {
+        const e = Math.min(1.12, easeOutBack(k));
+        y = ENEMY_POS.y - 1.3 * (1 - e);
+        alpha = Math.min(1, k * 1.5);
+        scale = 0.92 + 0.08 * e;
+        if (k >= 1) toIdle();
+        break;
+      }
+      case "idle": {
+        y += Math.sin(this.time * 1.25) * floatAmp;
+        rz = Math.sin(this.time * 0.8) * 0.018;
+        scale = 1 + Math.sin(this.time * 1.55) * 0.013;
+        break;
+      }
+      case "attack": {
+        let e: number;
+        if (k < 0.38) { e = easeOutCubic(k / 0.38); z += 1.2 * e; y -= 0.14 * e; rx = 0.12 * e; }
+        else { e = easeInOut((k - 0.38) / 0.62); z += 1.2 * (1 - e); y -= 0.14 * (1 - e) + Math.sin(this.time * 1.25) * floatAmp * 0.3; rx = 0.12 * (1 - e); }
+        scale = 1 + Math.sin(k * Math.PI) * 0.05;
+        if (k >= 1) toIdle();
+        break;
+      }
+      case "hit": {
+        const sn = Math.sin(k * Math.PI);
+        z -= 0.3 * sn;
+        x += Math.sin(k * 34) * 0.05 * (1 - k);
+        rz = 0.045 * sn;
+        scale = 1 + 0.03 * sn;
+        if (k >= 1) toIdle();
+        break;
+      }
+      case "block": {
+        scale = 1 + 0.055 * Math.sin(k * Math.PI);
+        this.enemyRingBoost = Math.sin(k * Math.PI);
+        if (k >= 1) toIdle();
+        break;
+      }
+      case "dying": {
+        const e = easeInOut(k);
+        rx = -1.12 * e;
+        y -= 0.55 * e;
+        alpha = 1 - e;
+        scale = 1 - 0.05 * e;
+        if (k >= 1) { this.enemyState = "none"; group.isVisible = false; }
+        break;
+      }
+      default: break;
+    }
+    group.position.set(x, y, z);
+    group.rotation.x = rx;
+    group.rotation.z = rz;
+    group.rotation.y = -this.smYaw * 0.55;
+    group.scaling.set(scale, scale, scale);
+    if (this.enemyMat) {
+      this.enemyMat.alpha = alpha;
+      this.enemyFlash = Math.max(0, this.enemyFlash - dtSec * 2.6);
+      const f = this.enemyFlash;
+      this.enemyMat.diffuseColor.set(1 + f * 1.3, 1 + f * 0.5, 1 + f * 0.4);
+    }
+    if (this.enemyRingMat) {
+      this.enemyRingBoost = Math.max(0, this.enemyRingBoost - dtSec * 1.8);
+      const pulse = 0.5 + 0.18 * Math.sin(this.time * 2.1) + this.enemyRingBoost * 1.3;
+      this.enemyRingMat.emissiveColor.set(
+        this.enemyAccent.r * pulse, this.enemyAccent.g * pulse, this.enemyAccent.b * pulse,
+      );
+    }
   }
 
   async enemyHitAnim(blocked: boolean): Promise<void> {
-    if (!this.enemyModel) return;
+    const group = this.enemyGroup;
+    if (!group || this.enemyState === "dying" || this.enemyState === "none") return;
     this.shake = Math.max(this.shake, blocked ? 0.03 : 0.07);
-    const root = this.enemyModel.root;
-    const baseScale = root.scaling.x;
-    this.enemyHitOffset = blocked ? -0.08 : -0.2;
-    const eye = this.enemyWorldPos();
-    this.burst(eye, blocked ? "#9fb4b8" : "#ff4438", blocked ? 26 : 44, blocked ? 0.9 : 1.3);
-    await this.tweens.add(240, (k) => {
-      const pulse = 1 + Math.sin(k * Math.PI) * 0.035;
-      root.scaling = new Vector3(baseScale * pulse, baseScale * pulse, baseScale * pulse);
-      this.enemyHitOffset = (blocked ? -0.08 : -0.2) * (1 - k);
-    }, { ease: easeOutCubic });
-    root.scaling = new Vector3(baseScale, baseScale, baseScale);
-    this.enemyHitOffset = 0;
+    this.enemyState = "hit"; this.enemyStateT = 0; this.enemyStateDur = 0.3;
+    this.enemyFlash = 1;
+    this.burst(this.enemyWorldPos(), blocked ? "#9fb4b8" : "#ff4438", blocked ? 26 : 44, blocked ? 0.9 : 1.3);
+    await this.tweens.delay(300);
+    if (this.enemyGroup !== group) return;
   }
 
   async enemyAttackAnim(): Promise<void> {
-    if (!this.enemyModel) return;
-    this.enemyYLock = true;
-    const root = this.enemyModel.root;
-    const baseZ = ENEMY_POS.z;
-    await this.tweens.add(240, (k) => {
-      root.position.z = baseZ + k * 1.05;
-      root.position.y = this.enemyBaseY - k * 0.22;
-      root.rotation.x = k * 0.14;
-    }, { ease: easeOutCubic });
-    await this.tweens.add(420, (k) => {
-      root.position.z = baseZ + 1.05 * (1 - k);
-      root.position.y = this.enemyBaseY - 0.22 * (1 - k);
-      root.rotation.x = 0.14 * (1 - k);
-    }, { ease: easeInOut });
-    root.position.z = baseZ;
-    root.rotation.x = 0;
-    this.enemyYLock = false;
+    const group = this.enemyGroup;
+    if (!group || this.enemyState === "dying") return;
+    this.enemyState = "attack"; this.enemyStateT = 0; this.enemyStateDur = 0.72;
+    await this.tweens.delay(720);
+    if (this.enemyGroup !== group) return;
   }
 
   async enemyBlockAnim(): Promise<void> {
-    if (!this.enemyModel) return;
-    const root = this.enemyModel.root;
-    const baseScale = root.scaling.x;
+    const group = this.enemyGroup;
+    if (!group || this.enemyState === "dying") return;
+    this.enemyState = "block"; this.enemyStateT = 0; this.enemyStateDur = 0.38;
+    this.enemyRingBoost = 1;
     this.burst(this.enemyWorldPos(), "#b9c4c9", 30, 0.8);
-    await this.tweens.add(300, (k) => {
-      const pulse = 1 + Math.sin(k * Math.PI) * 0.05;
-      root.scaling = new Vector3(baseScale * pulse, baseScale * pulse, baseScale);
-    });
-    root.scaling = new Vector3(baseScale, baseScale, baseScale);
+    await this.tweens.delay(380);
+    if (this.enemyGroup !== group) return;
   }
 
   async enemyDeathAnim(): Promise<void> {
-    if (!this.enemyModel) return;
-    this.enemyYLock = false;
-    const model = this.enemyModel;
+    const group = this.enemyGroup;
+    if (!group) return;
     this.intentMesh.isVisible = false;
-    this.enemyHitOffset = 0;
+    this.enemyState = "dying"; this.enemyStateT = 0; this.enemyStateDur = 1.15;
     const center = this.enemyWorldPos();
     this.burst(center, "#ff4438", 90, 2.0);
     this.burst(center, "#b7e64a", 60, 1.5);
-    for (const m of model.mats) m.transparencyMode = StandardMaterial.MATERIAL_ALPHABLEND;
-    const baseY = model.root.position.y;
-    await this.tweens.add(1150, (k) => {
-      model.root.rotation.x = -k * 1.25;
-      model.root.position.y = baseY - k * 0.7;
-      for (const m of model.mats) m.alpha = 1 - k;
-    }, { ease: easeInOut });
-    model.root.isVisible = false;
+    await this.tweens.delay(1150);
+    if (this.enemyGroup !== group) return;
+    group.isVisible = false;
   }
 
   playerHitAnim(): void {
@@ -849,8 +940,7 @@ export class TableScene {
   }
 
   private enemyWorldPos(): Vector3 {
-    const h = this.enemyDef ? (ENEMY_HEIGHTS[this.enemyDef.archetype] ?? 3.4) * 0.55 : 1.6;
-    return new Vector3(ENEMY_POS.x, ENEMY_POS.y + h, ENEMY_POS.z + 0.3);
+    return new Vector3(ENEMY_POS.x, ENEMY_POS.y + this.enemyPlaneH * 0.55, ENEMY_POS.z + 0.3);
   }
 
   /** screen-space centre of the enemy, for floating combat text */
@@ -872,15 +962,31 @@ export class TableScene {
   }
 
   private disposeEnemy(): void {
-    if (!this.enemyModel) return;
-    const model = this.enemyModel;
-    model.root.getChildMeshes(false).forEach((m) => {
-      try { this.shadowGen.removeShadowCaster(m); } catch { /* already gone */ }
-      m.dispose(false, false);
+    this.flames = this.flames.filter((f) => {
+      if (f.mesh.name.startsWith("daisFlame")) {
+        try { f.mesh.dispose(false, false); } catch { /* gone */ }
+        return false;
+      }
+      return true;
     });
-    model.mats.forEach((m) => { try { m.dispose(); } catch { /* already gone */ } });
-    model.root.dispose();
-    this.enemyModel = null;
+    const group = this.enemyGroup;
+    if (group) {
+      group.getChildMeshes(false).forEach((m) => {
+        try { this.shadowGen.removeShadowCaster(m); } catch { /* already gone */ }
+        m.dispose(false, false);
+      });
+      group.dispose();
+    }
+    try { this.enemyRingMat?.dispose(); } catch { /* gone */ }
+    try { this.enemyMat?.dispose(); } catch { /* gone */ }
+    try { this.enemyTex?.dispose(); } catch { /* gone */ }
+    this.enemyGroup = null;
+    this.enemySprite = null;
+    this.enemyMat = null;
+    this.enemyTex = null;
+    this.enemyRingMat = null;
+    this.enemyState = "none";
+    this.enemyStateT = 0;
   }
 
   /* ---------------- particles: bursts ---------------- */
@@ -987,21 +1093,8 @@ export class TableScene {
     const pulse = 0.42 + Math.sin(t * 1.7) * 0.05;
     this.runeMat.emissiveColor = new Color3(pulse, pulse, pulse);
 
-    // enemy idle life
-    if (this.enemyModel && this.enemyModel.root.isVisible) {
-      const root = this.enemyModel.root;
-      const floatAmp = this.enemyDef ? (FLOATY[this.enemyDef.archetype] ?? 0.045) : 0.045;
-      const baseY = this.enemyBaseY;
-      // only bob when no exclusive tween owns the Y (spawn/death set it directly; bob re-applied each frame)
-      if (!this.enemyYLock && root.rotation.x > -0.05 && root.rotation.x < 0.05) {
-        root.position.y = baseY + Math.sin(t * 1.3) * floatAmp;
-      }
-      root.position.x = ENEMY_POS.x + this.enemyHitOffset * Math.sin(t * 55) * 0.4;
-      for (const p of this.enemyModel.swayParts) {
-        p.node.rotation.z = p.baseZ + Math.sin(t * p.speed + p.phase) * p.amp;
-        p.node.rotation.x = p.baseX + Math.cos(t * p.speed * 0.83 + p.phase) * p.amp * 0.45;
-      }
-    }
+    // enemy presenter owns its transform
+    this.updateEnemy(dtMs / 1000);
 
     // camera rig: drag orbit + pointer parallax + impact shake
     this.smParallaxX += (this.parallaxX - this.smParallaxX) * 0.04;

@@ -189,7 +189,7 @@ body.pre-run #logPanel, body.pre-run #pilesInfo { display: none; }
 #hand.busy .hcard { pointer-events: none; }
 
 .hcard {
-  position: relative; width: 132px; height: 182px; flex: 0 0 auto;
+  position: relative; width: 134px; height: 206px; flex: 0 0 auto;
   background: linear-gradient(180deg, #181b13, #0a0c08 70%);
   border: 1px solid var(--accent, #b9c4c9);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.75), 0 0 0 3px rgba(0, 0, 0, 0.5);
@@ -207,7 +207,7 @@ body.pre-run #logPanel, body.pre-run #pilesInfo { display: none; }
 .hcard.unplayable { filter: grayscale(0.75) brightness(0.55); }
 .hcard.unplayable:hover { transform: translateY(-6px); }
 .hard, .hcard img.hart {
-  width: 100%; height: 76px; object-fit: cover; object-position: center 38%;
+  width: 100%; height: 92px; object-fit: cover; object-position: center 38%;
   display: block; border-bottom: 1px solid var(--accent, #888);
   filter: saturate(1.15) contrast(1.05);
   pointer-events: none;
@@ -226,7 +226,7 @@ body.pre-run #logPanel, body.pre-run #pilesInfo { display: none; }
 }
 .hcard .ctext {
   font-family: Georgia, serif; font-size: 11.5px; line-height: 1.28; color: #cfc8a8;
-  text-align: center; padding: 2px 9px 0; height: 46px; overflow: hidden;
+  text-align: center; padding: 2px 9px 0; height: 42px; overflow: hidden;
 }
 .hcard .cflavor {
   font-family: "Cormorant Garamond", serif; font-style: italic; font-size: 10.5px; line-height: 1.15;
@@ -235,8 +235,8 @@ body.pre-run #logPanel, body.pre-run #pilesInfo { display: none; }
 }
 .hcard.rarity-rare { border-width: 2px; box-shadow: 0 8px 20px rgba(0,0,0,.75), 0 0 16px rgba(255, 74, 58, 0.45); }
 .hcard.rarity-uncommon { box-shadow: 0 8px 20px rgba(0,0,0,.75), 0 0 10px rgba(183, 230, 74, 0.3); }
-.hcard.big { width: 172px; height: 238px; }
-.hcard.big img.hart { height: 106px; }
+.hcard.big { width: 176px; height: 270px; }
+.hcard.big img.hart { height: 126px; }
 .hcard.big .cname { font-size: 15.5px; height: 40px; }
 .hcard.big .ctext { font-size: 13px; height: 56px; }
 .hcard.big .cflavor { font-size: 12px; height: 34px; }
@@ -415,8 +415,8 @@ body.pre-run #logPanel, body.pre-run #pilesInfo { display: none; }
   #playerPanel { width: 250px; }
   #enemyPanel { width: 300px; }
   #logPanel { width: 252px; bottom: 150px; }
-  .hcard { width: 112px; height: 158px; }
-  .hcard img.hart { height: 62px; }
+  .hcard { width: 114px; height: 176px; }
+  .hcard img.hart { height: 72px; }
   .hcard .cflavor { display: none; }
 }
 
@@ -429,9 +429,9 @@ body.pre-run #logPanel, body.pre-run #pilesInfo { display: none; }
   #handWrap { left: 0; transform: none; width: 100%; bottom: 4px; }
   #hand { justify-content: flex-start; overflow-x: auto; padding: 26px 12px 2px; scrollbar-width: none; }
   #hand::-webkit-scrollbar { display: none; }
-  .hcard { width: 94px; height: 136px; }
+  .hcard { width: 96px; height: 152px; }
   .hcard + .hcard { margin-left: -14px; }
-  .hcard img.hart { height: 46px; }
+  .hcard img.hart { height: 58px; }
   .hcard .cname { font-size: 10.5px; height: 27px; }
   .hcard .ctext { font-size: 9.5px; height: 38px; }
   #endTurn { bottom: 152px; right: 10px; width: 126px; font-size: 13px; padding: 9px 6px; }

@@ -67,13 +67,16 @@ src/
                            (deck→hand→play→discard flights), particles,
                            picking, drag-orbit + parallax camera rig,
                            boss auto-framing, portrait-aspect compensation
-    enemyModels.ts         8 enemy sculptures from primitives (the King's
-                           eight red arms clutching crowns, the Witch's
-                           hair-wings and tongue, the Hemlet's stone gaze…)
-    textures.ts            ALL artwork painted procedurally on canvas:
-                           halftone lime figure (card backs), tomb stone,
-                           arch doorway, depth banners, card faces with
-                           21 hand-drawn icon motifs, grain everywhere
+    (assets/)              generated illustration plates: 8 bestiary
+                           horrors (the King's eight red arms clutching
+                           crowns, the Witch's hair and tongue, the
+                           Hemlet's stone gaze…) black-keyed into cutout
+                           sprites, animated by a single procedural
+                           state machine (idle/attack/hit/death)
+    textures.ts            procedural canvas art (halftone lime figure,
+                           tomb stone, banners, rune table) PLUS the
+                           preloaded illustration plates: card faces,
+                           chamber backdrop, enemy cutouts
     tween.ts               promise-based micro tween engine
   audio/
     DungeonSynth.ts        generative dungeon synth via WebAudio (zero files):
@@ -102,8 +105,10 @@ Design notes worth knowing:
   `range` instead of `distance`, `Texture(url, scene)` argument order,
   shadows via `shadowGenerator.addShadowCaster` (no per-mesh `castShadow`),
   `receiveShadows` (plural), `Light.range`, `HemisphericLight.diffuse`.
-- **Files shipped**: zero images, zero audio. Every texture and sound is
-  generated in the browser at runtime.
+- **Files shipped**: zero audio. Illustration plates for enemies and the
+  chamber ship as JPGs under `src/assets/` (AI-generated for this game);
+  card plates prefer their own file in `src/assets/cards/<cardId>.jpg`
+  and fall back to tinted bestiary crops, then to procedural motifs.
 
 ## Vermis sources & inspiration
 

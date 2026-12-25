@@ -8,6 +8,7 @@ export const easeOutBack: EaseFn = (t) => { const c = 1.70158; return 1 + (c + 1
 export const easeOutQuad: EaseFn = (t) => 1 - (1 - t) * (1 - t);
 
 interface ActiveTween {
+  tag?: string;
   elapsed: number;
   duration: number;
   delay: number;
@@ -19,13 +20,26 @@ interface ActiveTween {
 export class TweenManager {
   private tweens: ActiveTween[] = [];
 
-  add(durationMs: number, update: (k: number) => void, opts?: { ease?: EaseFn; delay?: number }): Promise<void> {
+  add(durationMs: number, update: (k: number) => void, opts?: { ease?: EaseFn; delay?: number; tag?: string }): Promise<void> {
+    // A new tween with the same tag cancels the old one — this is what
+    // stops layout/flight tweens fighting over the same card transform.
+    if (opts?.tag) this.cancelTag(opts.tag);
     return new Promise((resolve) => {
       this.tweens.push({
+        tag: opts?.tag,
         elapsed: 0, duration: Math.max(1, durationMs), delay: opts?.delay ?? 0,
         ease: opts?.ease ?? easeInOut, update, resolve,
       });
     });
+  }
+
+  cancelTag(tag: string): void {
+    for (let i = this.tweens.length - 1; i >= 0; i--) {
+      if (this.tweens[i].tag === tag) {
+        const [tw] = this.tweens.splice(i, 1);
+        tw.resolve();
+      }
+    }
   }
 
   delay(ms: number): Promise<void> {

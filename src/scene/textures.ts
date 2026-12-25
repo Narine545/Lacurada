@@ -2,6 +2,144 @@ import type { CardDef, CardIcon } from "../game/types";
 import { hashString, mulberry32 } from "../game/types";
 
 /* ------------------------------------------------------------------ */
+/*  Painted artwork assets (AI-illustrated plates generated for this   */
+/*  game, stored under src/assets). Cards prefer their own plate;     */
+/*  until a card's own plate exists, it borrows a tinted crop of the  */
+/*  bestiary art. Enemy plates are black-keyed into cutout sprites.   */
+/* ------------------------------------------------------------------ */
+
+const cardModules = import.meta.glob("../assets/cards/*.jpg", {
+  eager: true, query: "?url", import: "default",
+}) as Record<string, string>;
+const enemyModules = import.meta.glob("../assets/enemies/*.jpg", {
+  eager: true, query: "?url", import: "default",
+}) as Record<string, string>;
+const chamberModules = import.meta.glob("../assets/chamber.jpg", {
+  eager: true, query: "?url", import: "default",
+}) as Record<string, string>;
+export const CHAMBER_URL: string | undefined = Object.values(chamberModules)[0];
+
+const cardImages = new Map<string, HTMLImageElement>();
+const enemyRawImages = new Map<string, HTMLImageElement>();
+const enemyCutouts = new Map<string, HTMLCanvasElement>();
+
+function fileKey(path: string): string {
+  const base = path.split("/").pop() ?? path;
+  return base.replace(/\.[a-z]+$/i, "");
+}
+
+function loadImageEl(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("failed to load " + url));
+    img.src = url;
+  });
+}
+
+/** cut black backgrounds to alpha (feathered luminance key) */
+export function makeCutoutCanvas(img: HTMLImageElement, maxSize = 1024): HTMLCanvasElement {
+  const scale = Math.min(1, maxSize / Math.max(img.naturalWidth, img.naturalHeight));
+  const w = Math.max(2, Math.round(img.naturalWidth * scale));
+  const h = Math.max(2, Math.round(img.naturalHeight * scale));
+  const [c, ctx] = canvas(w, h);
+  ctx.drawImage(img, 0, 0, w, h);
+  const data = ctx.getImageData(0, 0, w, h);
+  const px = data.data;
+  for (let i = 0; i < px.length; i += 4) {
+    const m = Math.max(px[i], px[i + 1], px[i + 2]);
+    const a = Math.max(0, Math.min(255, (m - 14) * 7));
+    px[i + 3] = Math.min(px[i + 3], a);
+  }
+  ctx.putImageData(data, 0, 0);
+  return c;
+}
+
+export async function preloadArtwork(): Promise<void> {
+  const jobs: Promise<void>[] = [];
+  for (const [path, url] of Object.entries(cardModules)) {
+    jobs.push(loadImageEl(url).then((img) => { cardImages.set(fileKey(path), img); }).catch(() => {}));
+  }
+  for (const [path, url] of Object.entries(enemyModules)) {
+    jobs.push(loadImageEl(url).then((img) => {
+      const key = fileKey(path);
+      enemyRawImages.set(key, img);
+      enemyCutouts.set(key, makeCutoutCanvas(img));
+    }).catch(() => {}));
+  }
+  await Promise.all(jobs);
+}
+
+export function getEnemyCutoutCanvas(archetype: string): HTMLCanvasElement | null {
+  return enemyCutouts.get(archetype) ?? null;
+}
+
+export function getEnemyRawImage(archetype: string): HTMLImageElement | null {
+  return enemyRawImages.get(archetype) ?? null;
+}
+
+function drawCover(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, w: number, h: number, fx = 0.5, fy = 0.5, zoom = 1): void {
+  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+  const cropW = Math.min(iw, iw / zoom), cropH = Math.min(ih, ih / zoom);
+  // fit crop to destination aspect by narrowing the limiting dimension
+  const destAspect = w / h, srcAspect = cropW / cropH;
+  let sw = cropW, sh = cropH;
+  if (srcAspect > destAspect) sw = cropH * destAspect; else sh = cropW / destAspect;
+  let sx = fx * iw - sw / 2, sy = fy * ih - sh / 2;
+  sx = Math.max(0, Math.min(iw - sw, sx));
+  sy = Math.max(0, Math.min(ih - sh, sy));
+  ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+}
+
+/** where a card borrows its plate before its own illustration exists */
+const CARD_ART_SOURCE: Record<string, { enemy: string; fx: number; fy: number; zoom: number }> = {
+  rusted_blade: { enemy: "paladin", fx: 0.52, fy: 0.42, zoom: 1.7 },
+  bone_strike: { enemy: "stench", fx: 0.32, fy: 0.55, zoom: 1.5 },
+  spit_resin: { enemy: "goblin", fx: 0.5, fy: 0.28, zoom: 1.6 },
+  pilgrim_mace: { enemy: "paladin", fx: 0.66, fy: 0.42, zoom: 1.6 },
+  thief_dagger: { enemy: "goblin", fx: 0.34, fy: 0.55, zoom: 1.5 },
+  ashen_shield: { enemy: "paladin", fx: 0.3, fy: 0.52, zoom: 1.6 },
+  crack_in_stone: { enemy: "chamber", fx: 0.5, fy: 0.42, zoom: 1.3 },
+  candle_crypt: { enemy: "chamber", fx: 0.22, fy: 0.62, zoom: 1.4 },
+  lantern_oath: { enemy: "ghostmother", fx: 0.5, fy: 0.42, zoom: 1.5 },
+  grave_prayer: { enemy: "dubious", fx: 0.5, fy: 0.42, zoom: 1.5 },
+  deep_prayer: { enemy: "witch", fx: 0.5, fy: 0.34, zoom: 1.6 },
+  ghost_mirror: { enemy: "ghostmother", fx: 0.5, fy: 0.36, zoom: 1.6 },
+  necropolis_bell: { enemy: "chamber", fx: 0.5, fy: 0.3, zoom: 1.3 },
+  dead_hand: { enemy: "stench", fx: 0.24, fy: 0.5, zoom: 1.5 },
+  bone_to_bone: { enemy: "stench", fx: 0.68, fy: 0.5, zoom: 1.5 },
+  flame_watch: { enemy: "paladin", fx: 0.5, fy: 0.3, zoom: 1.5 },
+  reader_devour: { enemy: "king", fx: 0.5, fy: 0.42, zoom: 1.6 },
+  dead_sun: { enemy: "chamber", fx: 0.5, fy: 0.38, zoom: 1.3 },
+  immortal_blade: { enemy: "paladin", fx: 0.55, fy: 0.48, zoom: 1.8 },
+  blind_fury: { enemy: "dubious", fx: 0.5, fy: 0.45, zoom: 1.5 },
+  deep_reader: { enemy: "king", fx: 0.5, fy: 0.3, zoom: 1.6 },
+  ash_to_ash: { enemy: "ghostmother", fx: 0.5, fy: 0.62, zoom: 1.4 },
+  witch_tongue: { enemy: "witch", fx: 0.5, fy: 0.48, zoom: 1.6 },
+  swamp_sickle: { enemy: "chamber", fx: 0.72, fy: 0.62, zoom: 1.4 },
+};
+
+let chamberImageEl: HTMLImageElement | null = null;
+function cardSourceImage(def: CardDef): { img: HTMLImageElement; fx: number; fy: number; zoom: number } | null {
+  const own = cardImages.get(def.id);
+  if (own) return { img: own, fx: 0.5, fy: 0.45, zoom: 1 };
+  const srcDef = CARD_ART_SOURCE[def.id];
+  if (!srcDef) return null;
+  if (srcDef.enemy === "chamber") {
+    if (!chamberImageEl && CHAMBER_URL) {
+      chamberImageEl = new Image();
+      chamberImageEl.src = CHAMBER_URL;
+    }
+    if (chamberImageEl && chamberImageEl.complete && chamberImageEl.naturalWidth > 0) {
+      return { img: chamberImageEl, fx: srcDef.fx, fy: srcDef.fy, zoom: srcDef.zoom };
+    }
+    return null;
+  }
+  const img = enemyRawImages.get(srcDef.enemy);
+  return img ? { img, fx: srcDef.fx, fy: srcDef.fy, zoom: srcDef.zoom } : null;
+}
+
+/* ------------------------------------------------------------------ */
 /*  Procedural Vermis-style artwork: every texture in the game is      */
 /*  painted here on canvas at runtime — halftone dots (ref: the lime   */
 /*  praying figure), grain, tomb-stone teal (ref: bstrqst), arterial   */
@@ -433,6 +571,19 @@ export function cardArtCanvas(def: CardDef): HTMLCanvasElement {
   const grad = ctx.createLinearGradient(0, 0, 0, 400);
   grad.addColorStop(0, "#0c0f0c"); grad.addColorStop(1, "#141a12");
   ctx.fillStyle = grad; ctx.fillRect(0, 0, 512, 400);
+  const srcImg = cardSourceImage(def);
+  if (srcImg) {
+    drawCover(ctx, srcImg.img, 0, 0, 512, 400, srcImg.fx, srcImg.fy, srcImg.zoom);
+    ctx.globalCompositeOperation = "overlay";
+    ctx.fillStyle = def.accent + "30";
+    ctx.fillRect(0, 0, 512, 400);
+    ctx.globalCompositeOperation = "source-over";
+    const vig = ctx.createRadialGradient(256, 200, 120, 256, 200, 340);
+    vig.addColorStop(0, "rgba(0,0,0,0)"); vig.addColorStop(1, "rgba(0,0,0,0.55)");
+    ctx.fillStyle = vig; ctx.fillRect(0, 0, 512, 400);
+    speckle(ctx, 512, 400, mulberry32(hashString(def.id + "art")), 700, 0.12);
+    return c;
+  }
   const glow = ctx.createRadialGradient(256, 200, 20, 256, 200, 240);
   glow.addColorStop(0, def.accent + "55"); glow.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = glow; ctx.fillRect(0, 0, 512, 400);
