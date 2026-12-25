@@ -34,7 +34,7 @@ export const CARDS: Record<string, CardDef> = {
   thief_dagger: {
     id: "thief_dagger", name: "Кинжал гоблина-рыцаря", type: "attack", rarity: "common",
     cost: 0, damage: 3, killDraw: true, target: "enemy", icon: "hook", accent: "#9fd8c8",
-    text: "0 ✦ 3 урона. Если убивает —atlas вытяните 1 карту.".replace("—atlas ", "— "),
+    text: "3 урона. Если убивает — вытяните 1 карту.",
     flavor: "Ударь первым. Подстава — тоже честь.",
   },
   ashen_shield: {

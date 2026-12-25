@@ -8,7 +8,7 @@ import type { CardDef, CombatPhase, GameEvent } from "./types";
 import { mulberry32 } from "./types";
 
 /* ------------------------------------------------------------------ */
-/*  LACURADA — run orchestration: title → 8 depths → rewards →         */
+/*  LACURADA — run orchestration: chamber → 8 depths → rewards →         */
 /*  interludes → victory/defeat. Bridges the pure engine, the 3D       */
 /*  table and the DOM HUD, sequencing every animation in order.        */
 /* ------------------------------------------------------------------ */
@@ -41,6 +41,8 @@ export class LacuradaGame {
   private lastMouse = { x: 0, y: 0 };
   /** incremented on every restart/new depth; stale async flows abort */
   private session = 0;
+  private abort = new AbortController();
+  private disposed = false;
 
   constructor(table: TableScene, audio: DungeonSynth) {
     this.table = table;
@@ -54,7 +56,13 @@ export class LacuradaGame {
       onMusicToggle: () => this.toggleMusic(),
       onHelp: () => this.hud.showHelp(() => {}),
       onDeck: () => this.hud.showDeck(this.runDeck, () => {}),
-      onRestart: () => void this.restartRun(),
+      onPile: (pile) => {
+        if (!this.engine || this.busy) return;
+        const cards = pile === "draw" ? this.engine.drawPile : pile === "discard" ? this.engine.discardPile : this.engine.exhaustPile;
+        const title = pile === "draw" ? "Колода добора" : pile === "discard" ? "То, что вернулось в прах" : "Истлевшие страницы";
+        this.hud.showDeck(cards.map(card => card.defId), () => {}, title);
+      },
+      onRestart: () => this.hud.confirmRestart(() => void this.restartRun()),
     });
     window.addEventListener("mousemove", (e) => {
       this.lastMouse = { x: e.clientX, y: e.clientY };
@@ -62,31 +70,18 @@ export class LacuradaGame {
         const inst = this.engine.hand.find((c) => c.uid === this.hoverUid);
         if (inst) this.hud.showTooltip(cardDef(inst.defId), e.clientX, e.clientY);
       }
-    });
-    window.addEventListener("keydown", (e) => this.onKey(e));
+    }, { signal: this.abort.signal });
+    window.addEventListener("keydown", (e) => this.onKey(e), { signal: this.abort.signal });
   }
 
   /* ---------------- run lifecycle ---------------- */
 
-  async showTitle(): Promise<void> {
-    document.body.classList.add("pre-run");
+  /** Open directly onto the playable spread. Audio is opt-in, never autoplayed. */
+  async start(): Promise<void> {
+    this.audio.setMuted(true);
+    this.hud.setMusicMuted(true);
     this.resetRunState();
-    this.createEngineForDepth(0);
-    const depth = DEPTHS[0];
-    this.table.setDepth(depth.placeEn, depth.depth, false);
-    await this.table.spawnEnemy(ENCOUNTERS[0]);
-    this.pushIntent(true);
-    this.sync();
-    this.hud.log("«…официальное руководство по игре, которой не существует».", "sys");
-    this.hud.log("Раскрой книгу глубже. Восемь глубин — и ни одного лишнего выхода.", "");
-    this.hud.showTitle(() => void this.beginRun());
-  }
-
-  private async beginRun(): Promise<void> {
-    document.body.classList.remove("pre-run");
-    this.audio.start();
-    this.hud.setMusicMuted(this.audio.muted);
-    this.resetRunState();
+    this.hud.clearLog();
     await this.startDepth(0, false);
   }
 
@@ -94,7 +89,7 @@ export class LacuradaGame {
     document.body.classList.remove("pre-run");
     this.hud.hideOverlays();
     this.hud.hideTooltip();
-    this.audio.start();
+    if (!this.audio.muted) this.audio.start();
     this.resetRunState();
     this.hud.clearLog();
     this.table.clearHandInstant();
@@ -123,13 +118,16 @@ export class LacuradaGame {
         playerHp: this.playerHp,
         deckDefIds: this.runDeck,
         enemy: ENCOUNTERS[idx],
+        // The first page teaches attack, defence, draw and exhaust with five distinct plates.
+        openingHand: idx === 0 ? ["rusted_blade", "ashen_shield", "grave_prayer", "pilgrim_mace", "candle_crypt"] : undefined,
+        openingMoveId: idx === 0 ? "hug" : undefined,
       },
       this.rng,
     );
   }
 
   private async startDepth(idx: number, interlude: boolean): Promise<void> {
-    this.session++;
+    const session = ++this.session;
     this.depthIndex = idx;
     this.inCombat = false;
     this.selectedUid = null;
@@ -141,6 +139,7 @@ export class LacuradaGame {
     this.createEngineForDepth(idx);
     this.table.setDepth(depth.placeEn, depth.depth, !!def.boss);
     await this.table.spawnEnemy(def);
+    if (session !== this.session) return;
     this.lastIntentKey = "";
     this.pushIntent(true);
     this.sync();
@@ -156,16 +155,16 @@ export class LacuradaGame {
   private async beginCombat(): Promise<void> {
     if (!this.engine || this.inCombat) return;
     this.inCombat = true;
+    this.turnsPlayed++;
     const def = this.engine.enemyDef;
     const events = this.engine.startCombat();
     this.audio.draw();
     this.table.syncHand(this.engine.hand, { fromDeck: true });
     for (const ev of events) if (ev.message) this.hud.log(ev.message, "sys");
-    this.hud.banner(def.name, `${DEPTHS[this.depthIndex].place}${def.boss ? " · ☠ ФИНАЛЬНАЯ БИТВА" : ""}`,
-      def.boss ? "boss" : def.elite ? "enemy" : "");
+    if (this.depthIndex > 0) this.hud.banner(def.name, DEPTHS[this.depthIndex].place, def.boss ? "boss" : "enemy");
     this.sync();
     if (this.depthIndex === 0 && this.engine.turn === 1) {
-      this.hud.setHint("Клик по карте: навыки сыграются сразу, атаки — затем клик по врагу. Или двойной клик по карте.");
+      this.hud.setHint("Выберите карту. Пусть камень запомнит.");
       this.hud.log("Подсказка: клик по карте выбирает её. Атаки требуют клика по врагу сверху.", "sys");
     } else {
       this.refreshHint();
@@ -181,7 +180,7 @@ export class LacuradaGame {
   /* ---------------- synchronisation ---------------- */
 
   private sync(): void {
-    if (!this.engine) return;
+    if (!this.engine || this.disposed) return;
     const e = this.engine;
     this.pushIntent();
     this.hud.sync(e, {
@@ -217,12 +216,12 @@ export class LacuradaGame {
     if (!this.engine) return;
     if (this.busy) { this.hud.setHint("Тьма думает…"); return; }
     if (this.selectedUid !== null) {
-      this.hud.setHint("Выбрана атака. Кликните врага вверху по центру или по его фигуре на столе.");
+      this.hud.setHint("Коснитесь существа — или выберите эту карту ещё раз.");
       return;
     }
     if (this.engine.phase === "player") {
       this.hud.setHint(this.engine.turn <= 1 && this.depthIndex === 0
-        ? "Клик по карте: навыки сыграются сразу, атаки — затем клик по врагу."
+        ? "Выберите карту. Пусть камень запомнит."
         : "");
     } else {
       this.hud.setHint("");
@@ -232,6 +231,10 @@ export class LacuradaGame {
   /* ---------------- input ---------------- */
 
   private onKey(e: KeyboardEvent): void {
+    if (e.repeat || this.hud.hasOverlay || document.body.classList.contains("inspecting")) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.matches("input, select, textarea, [contenteditable=true]")) return;
+    if (e.key.toLowerCase() === "h" || e.key.toLowerCase() === "р") { this.hud.showHelp(() => {}); return; }
     if (!this.engine || !this.inCombat) {
       if (e.key.toLowerCase() === "m") this.toggleMusic();
       return;
@@ -285,12 +288,14 @@ export class LacuradaGame {
   }
 
   private syncCursorOnly(): void {
+    if (this.disposed) return;
     const canvas = this.table.engine.getRenderingCanvas() as HTMLCanvasElement;
     canvas.style.cursor = this.selectedUid !== null ? "crosshair" : this.enemyHover ? "pointer" : "default";
   }
 
   onCardClicked(uid: number): void {
-    if (!this.engine || this.busy || !this.inCombat || this.engine.phase !== "player") return;
+    if (!this.engine || this.busy || this.hud.hasOverlay || !this.inCombat || this.engine.phase !== "player") return;
+    if (!this.audio.muted) this.audio.start();
     const inst = this.engine.hand.find((c) => c.uid === uid);
     if (!inst) return;
     const def = cardDef(inst.defId);
@@ -317,7 +322,7 @@ export class LacuradaGame {
   }
 
   onCardDblClicked(uid: number): void {
-    if (!this.engine || this.busy || !this.inCombat) return;
+    if (!this.engine || this.busy || this.hud.hasOverlay || !this.inCombat) return;
     const inst = this.engine.hand.find((c) => c.uid === uid);
     if (!inst) return;
     this.selectedUid = uid;
@@ -325,7 +330,9 @@ export class LacuradaGame {
   }
 
   onEnemyClicked(): void {
+    if (this.hud.hasOverlay || this.busy || !this.inCombat) return;
     if (this.selectedUid !== null) void this.playCardFlow(this.selectedUid);
+    else this.hud.setHint("Сначала выберите карту атаки. Затем укажите на существо.");
   }
 
   on3DCardPicked(uid: number): void {
@@ -360,6 +367,7 @@ export class LacuradaGame {
     await this.table.playCardAnim(uid, def.exhaust || def.type === "power");
     if (session !== this.session) return;
     await this.processEvents(result.events, session);
+    if (session !== this.session) return;
     this.busy = false;
     this.sync();
     const phase = this.currentPhase();
@@ -369,22 +377,25 @@ export class LacuradaGame {
   }
 
   private async endTurnFlow(): Promise<void> {
-    if (!this.engine || this.busy || !this.inCombat || this.engine.phase !== "player") return;
+    if (!this.engine || this.busy || this.hud.hasOverlay || !this.inCombat || this.engine.phase !== "player") return;
+    if (!this.audio.muted) this.audio.start();
     const session = this.session;
     this.busy = true;
-    this.turnsPlayed++;
     this.selectedUid = null;
     this.table.setSelected(null);
     this.hud.hideTooltip();
     this.sync();
     this.refreshHint();
     const oldHand = this.engine.hand.map((c) => c.uid);
+    const previousTurn = this.engine.turn;
     const events = this.engine.endPlayerTurn();
+    this.turnsPlayed += this.engine.turn - previousTurn;
     this.audio.shuffleSfx();
     this.hud.banner("ХОД ВРАГА", this.engine.enemyDef.name, this.engine.enemyDef.boss ? "boss" : "enemy");
     await this.table.discardHandAnim(oldHand);
     if (session !== this.session) return;
     await this.processEvents(events, session);
+    if (session !== this.session) return;
     this.busy = false;
     this.sync();
     const phase = this.currentPhase();
@@ -546,6 +557,7 @@ export class LacuradaGame {
     this.hud.banner(def.boss ? "ТИРАН ПОВЕРЖЕН" : "ВРАГ ПОВЕРЖЕН", def.flavor);
     this.audio.victory();
     await sleep(900);
+    if (session !== this.session) return;
     if (def.boss) {
       this.audio.intensity = 0.35;
       this.hud.showGameOver(
@@ -554,7 +566,7 @@ export class LacuradaGame {
         [
           `Глубин пройдено: ${this.depthIndex + 1} из ${ENCOUNTERS.length}`,
           `Убито тварей Вермиса: ${this.kills}`,
-          `Ходов сыграно: ${this.turnsPlayed + this.engine.turn}`,
+          `Ходов сыграно: ${this.turnsPlayed}`,
           `Осталось HP: ${this.engine.player.hp} · Карт в колоде: ${this.runDeck.length}`,
         ],
         () => void this.restartRun(),
@@ -589,7 +601,9 @@ export class LacuradaGame {
   }
 
   private async advanceDepth(): Promise<void> {
+    const session = this.session;
     await sleep(250);
+    if (session !== this.session) return;
     await this.startDepth(this.depthIndex + 1, true);
   }
 
@@ -610,11 +624,18 @@ export class LacuradaGame {
       [
         `Достигнутая глубина: ${this.depthIndex + 1} из ${ENCOUNTERS.length} (${def.name})`,
         `Убито тварей: ${this.kills}`,
-        `Ходов сыграно: ${this.turnsPlayed + this.engine.turn}`,
+        `Ходов сыграно: ${this.turnsPlayed}`,
         `Карт в колоде было: ${this.runDeck.length}`,
       ],
       () => void this.restartRun(),
     );
     this.busy = false;
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    this.session++;
+    this.abort.abort();
+    this.hud.dispose();
   }
 }

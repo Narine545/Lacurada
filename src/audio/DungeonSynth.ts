@@ -37,6 +37,15 @@ export class DungeonSynth {
   intensity = 0.35;
   muted = false;
   private started = false;
+  private abort = new AbortController();
+
+  constructor() {
+    document.addEventListener("visibilitychange", () => {
+      if (!this.ctx) return;
+      if (document.hidden) void this.ctx.suspend().catch(() => {});
+      else { this.nextStepTime = this.ctx.currentTime + 0.1; void this.ctx.resume().catch(() => {}); }
+    }, { signal: this.abort.signal });
+  }
 
   /* ---------------- lifecycle ---------------- */
 
@@ -287,4 +296,13 @@ export class DungeonSynth {
   }
   reward(): void { if (!this.ctx) return; const t = this.now(); [659, 880].forEach((f, i) => this.bell(f, t + i * 0.12, 0.25, 1.0, 0.7)); }
   error(): void { this.tone(140, 0.16, 0.2, "square", 90); }
+
+  dispose(): void {
+    this.abort.abort();
+    if (this.timer !== null) window.clearInterval(this.timer);
+    this.timer = null;
+    this.master?.disconnect();
+    if (this.ctx) void this.ctx.close().catch(() => {});
+    this.ctx = null; this.started = false;
+  }
 }

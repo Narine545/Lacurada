@@ -2,19 +2,23 @@
 <html lang="ru">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>LACURADA — спуск к трону Желчи</title>
-    <meta name="description" content="Тёмное фентези, dungeon synth и карточная битва на Babylon.js 9. Восемь глубин Вермиса. Один Читатель." />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0d0b" />
+    <meta name="description" content="LACURADA — ритуальная камера. Пошаговая карточная битва на оживших страницах запретного гайдбука. Восемь глубин. Один Читатель." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>LACURADA — Ритуальная камера</title>
   </head>
   <body>
     <div id="app">
-      <canvas id="renderCanvas" aria-label="3D стол Lacurada"></canvas>
-      <div id="vignette"></div>
+      <div id="scene-stage"><canvas id="renderCanvas" aria-label="Трёхмерная ритуальная камера" tabindex="0"></canvas></div>
+      <div id="vignette" aria-hidden="true"></div>
       <div id="hud"></div>
       <div id="overlays"></div>
-      <div id="tooltip" class="hidden"></div>
-      <div id="floaters"></div>
+      <div id="tooltip" class="hidden" role="tooltip"></div>
+      <div id="floaters" aria-hidden="true"></div>
+      <div class="context-notice" role="status">СВЕТ ПОГАС. ВОССТАНАВЛИВАЕМ КАМЕРУ…</div>
     </div>
+    <noscript><div style="position:fixed;inset:0;display:grid;place-content:center;background:#0b0d0b;color:#d6d0b9;padding:30px;font:20px Georgia,serif;text-align:center"><h1>LACURADA</h1><p>Чтобы зажечь свечи, разрешите JavaScript.</p></div></noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

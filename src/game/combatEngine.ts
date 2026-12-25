@@ -24,6 +24,9 @@ export interface CombatSetup {
   playerHp?: number;
   deckDefIds: string[];
   enemy: EnemyDef;
+  /** Optional authored tutorial draw, taken from this deck without creating cards. */
+  openingHand?: readonly string[];
+  openingMoveId?: string;
 }
 
 export class CombatEngine {
@@ -54,7 +57,16 @@ export class CombatEngine {
       lastMoveId: null, phase: 1,
     };
     this.drawPile = shuffle(setup.deckDefIds.map(makeCard), rng);
-    this.enemy.intent = this.rollMove();
+    if (setup.openingHand) {
+      const opening: CardInstance[] = [];
+      for (const id of setup.openingHand) {
+        const index = this.drawPile.findIndex((card) => card.defId === id);
+        if (index >= 0) opening.push(this.drawPile.splice(index, 1)[0]);
+      }
+      this.drawPile.push(...opening.reverse());
+    }
+    const rolledMove = this.rollMove();
+    this.enemy.intent = setup.enemy.moves.find((move) => move.id === setup.openingMoveId) ?? rolledMove;
   }
 
   /* ---------------- helpers ---------------- */

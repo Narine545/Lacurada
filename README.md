@@ -1,196 +1,118 @@
-# LACURADA
+# LACURADA — Ритуальная камера
 
-A playable dark-fantasy card battler on **Babylon.js 9** (TypeScript, Vite),
-built as a love letter to *Vermis* — Plastiboo's fictional Souls-like
-dungeon crawler that exists only as a series of "official strategy guide"
-art books (*Vermis I–III*, Hollow Press) — and to the lo-fi world of
-**dungeon synth**.
+A playable, dark-fantasy card battler presented as a forbidden field guide. **Babylon.js 9.40 · TypeScript · Vite.** The chamber and editorial HUD have been rebuilt; the isolated, deterministic combat engine remains the source of truth.
 
-You are the **Reader**. Descend through eight depths of Vermis — Greengrave,
-the Silver Swamp, the Pestilient Mines, the Green Sun Ruins — and read the
-**King of Bile** to his end: *"…for from her pages poured a thing most grand
-and hungry."*
+## Run
 
-![stack](https://img.shields.io/badge/Babylon.js-9.40-black?style=flat-square)
-![lang](https://img.shields.io/badge/TypeScript-5.9-black?style=flat-square)
-![tests](https://img.shields.io/badge/tests-3%20passing-brightgreen?style=flat-square)
+Requires **Node.js 22.15+** and npm.
 
-## Run it
-
-```bash
-npm install
-npm run dev        # http://localhost:5173
-npm run build      # typecheck + production build into dist/
-npm test           # deterministic auto-play balance tests (vitest)
+```sh
+npm ci
+npm run dev       # http://localhost:5173; binds to 0.0.0.0
+npm run check     # TypeScript + unit tests + production build
+npm run test:e2e  # real Chromium / WebGL browser regression tests
+npm run preview  # production build preview, port 4173
 ```
 
-Sound (the generative dungeon synth) starts when you press **СПУСТИТЬСЯ ↓** —
-browser autoplay rules require the gesture.
+No API key, account, CDN, remote font, audio file or runtime network service is needed. Vite accepts the proxied preview host. No browser-facing localhost API requests are made.
 
-## How to play
+## The new visual module
 
-A full roguelite run, start to victory/defeat without reloading:
+### A living diorama
 
-- **8 encounters**: Dubious Friend → False Witch → Goblin Knight → Stench
-  Champion → Ghost Mother → Lost Paladin (elite) → Hemlet's Beast (elite) →
-  **The King of Bile** (3-phase boss).
-- Each turn: draw 5, spend **◆ Ember** (3/turn) on cards, then end turn.
-  Enemy intent is telegraphed on the HUD and on a floating sigil over the
-  3D horror.
-- Statuses: **Block ⛉**, **Vulnerable** (+50% damage taken), **Weak**
-  (−25% dealt), **Rot** (damage-over-time, −1 each own turn), **Strength**
-  (+damage per hit), plus permanent Powers (Flame Watch, Deep Reader).
-- Between depths choose **one**: a card from 3 (24-card library: attacks,
-  skills, powers; common/uncommon/rare), heal 16 HP, or +6 max HP.
-- Controls: click a card (skills play instantly, attacks ask for a target —
-  click the enemy, or double-click the card), keys **1–5**, **E** end turn,
-  **M** music, drag to orbit the camera, hover for tooltips.
+- **Real 3D foreground:** bevelled basalt altar, concentric bronze moldings, 56 rim carvings, ribbed columns, equilateral pointed Gothic vault ribs, ten wax candles with modeled drips and wicks, physical card meshes and draw/discard stacks.
+- **Procedural materials:** seeded mineral grain, chisel fractures, twelve carved stone voussoirs, tangent-space normal maps and a copperplate summoning circle. The invented runes are drawn as strokes, so they never depend on missing Unicode glyphs.
+- **Lighting:** cold vault fill, a shadow-casting moon spotlight, crimson rim light, two independently flickering candle pools, selective candle halation, suspended embers and low incense.
+- **Illustrated depth:** a new, locally stored, AI-generated Gothic vault matte painting and pre-cut illustrated bestiary plates. The enemies are intentionally illustrated 2.5D apparitions, **not rigged 3D character models**. Their state-driven movement, picking, impacts and dissolution happen in the 3D scene.
+- **Camera:** smooth pointer parallax, restrained drag orbit, aspect-aware framing and a full inspection mode. The background uses texture-matrix cover cropping, not stretching: the eclipse remains circular on portrait screens.
 
-## Architecture
+### The print pass
 
-```
+`PrintPostProcess.ts` is a real Babylon GLSL post-process, applied to the scene, not the readable DOM text:
+
+1. Desaturated colour grade with oxidised teal shadows.
+2. Unbiased **4×4 Bayer ordered dithering** and 72-level quantisation.
+3. A rotated, luminance-modulated **halftone screen**.
+4. Fine, low-rate film grain and a soft vignette.
+
+A small deterministic paper-grain tile ties the interface to the scene. Grain strength is adjustable. Ordered dithering remains enabled at zero grain.
+
+Palette: ink black, arterial crimson, **acid lime `#b7e64a`**, bone stock and cold turquoise. The original **UnifrakturMaguntia** identity is preserved, with Cinzel, Cyrillic Cormorant Garamond, IBM Plex Mono and VT323. All fonts ship locally through Fontsource.
+
+### An editorial, functional HUD
+
+The screen is laid out as a printed spread: chapter and margin notes on the left, the live chamber in the middle, a bestiary entry and readable intent on the right, and the Reader's resources and tarot-like hand below.
+
+- DOM cards and physical cards share selection, hover, play and discard events.
+- Bestiary: eight illustrated entries, intentions, statistics and keyboard-navigable tabs.
+- Inventory: complete run deck plus accurate draw, discard and exhausted pile views.
+- Native codex dialogs: focus containment, Escape, focus restoration, inert background; combat shortcuts do not leak through dialogs. Rewards and outcomes cannot be dismissed accidentally.
+- Live life, block, ember, status, intent and turn displays; chronological combat notes.
+- Print settings: grain, quality, reduced motion and opt-in procedural dungeon synth. Visual preferences persist in local storage and respect the system motion preference by default.
+- Confirmation before restarting, context-loss feedback, a retry screen when WebGL is unavailable, and a no-JavaScript explanation.
+- Phone layout: horizontally scrollable, snap-aligned hand, reachable turn action and visible player life. Tablet and desktop layouts retain finite-height printed margins; growing status rows and later chapter notes cannot overlap life or the turn action. Large hands scroll instead of shrinking to unreadable strips.
+
+## Play
+
+The first chamber opens directly into combat; there is no title overlay hiding the module. Sound starts muted and is enabled only by a user gesture.
+
+| Input | Action |
+|---|---|
+| Click a card / `1–5` | Choose an attack; self-targeted rituals play immediately |
+| Click the creature or its name | Play the selected attack |
+| Click the selected attack again | Play it without a separate target click |
+| `Escape` | Cancel selection / close an optional codex page / leave inspection |
+| `E` / `У` | End turn |
+| `M` / `Ь` | Toggle dungeon synth and effects |
+| `H` / `Р` | Open the guide |
+| Drag the chamber | Look around |
+| **Осмотреть** | Hide the margins and inspect the same live 3D scene |
+
+Each turn starts with **3 embers** and five cards. Block absorbs damage and expires at your next dawn. Read the enemy's intent before committing your hand.
+
+The authored opening hand introduces attack, defence, draw, weakening and exhaustion using five different illustrations. It reorders cards from the actual starter deck; it does not invent additional cards. Subsequent draws and encounters use the seeded random engine.
+
+There are **24 card definitions, eight depths, elite guardians and a three-phase final boss**. After each victory, choose one card, heal 16 life, or gain 6 maximum life. Statuses include vulnerable, weak, rot and strength, plus persistent combat powers.
+
+## Structure
+
+```text
 src/
-  main.ts                  entry: Babylon engine + table + audio + game wiring
-  game/
-    types.ts               domain types, seeded RNG (mulberry32), shuffle
-    cards.ts               24 card definitions + starter deck + reward rolls
-    enemies.ts             bestiary + the 8 depths with Vermis lore text
-    combatEngine.ts        PURE combat state machine (no DOM/Babylon):
-                           events out, deterministic for a seed — unit tested
-    LacuradaGame.ts        run orchestration (title → depths → rewards →
-                           victory/defeat), bridges engine ↔ 3D ↔ HUD,
-                           sequences every animation, session-guarded restarts
-    combatEngine.test.ts   auto-play bot proves the run is winnable
+  main.ts                        guarded boot, preferences and lifecycle
+  preferences.ts                 validated, persisted print preferences
   scene/
-    TableScene.ts          the Babylon 9 ritual chamber: teal stone walls,
-                           twin flickering torches, rune table, card meshes
-                           (deck→hand→play→discard flights), particles,
-                           picking, drag-orbit + parallax camera rig,
-                           boss auto-framing, portrait-aspect compensation
-    (assets/)              generated illustration plates: 8 bestiary
-                           horrors (the King's eight red arms clutching
-                           crowns, the Witch's hair and tongue, the
-                           Hemlet's stone gaze…) black-keyed into cutout
-                           sprites, animated by a single procedural
-                           state machine (idle/attack/hit/death)
-    textures.ts            procedural canvas art (halftone lime figure,
-                           tomb stone, banners, rune table) PLUS the
-                           preloaded illustration plates: card faces,
-                           chamber backdrop, enemy cutouts
-    tween.ts               promise-based micro tween engine
-  audio/
-    DungeonSynth.ts        generative dungeon synth via WebAudio (zero files):
-                           Phrygian Dm–C–B♭–A descent, FM bell arpeggio,
-                           detuned saw pads, sub pulse, tape hiss, generated
-                           cave-impulse reverb; boss intensity raises tempo
-                           and adds kick/hats. Plus full synth SFX.
+    TableScene.ts                camera, interactions, physical cards, enemy presenter
+    RitualChamber.ts             geometry, materials, lights, shadows, particles, batching
+    PrintPostProcess.ts          Bayer / halftone / grain / vignette GLSL
+    textures.ts                  artwork URLs and seeded canvas texture generators
+    tween.ts                     cancellable, promise-based animation clock
   ui/
-    Hud.ts                 DOM HUD in Vermis-guide typography: bars, ember
-                           pips, intent, chronicle log, mirrored card hand,
-                           reward/interlude/help/deck/game-over overlays
-  style.css                blackletter + Cinzel + VT323, thorn frames, grain
-                           vignette, hurt flash
+    Hud.ts                       editorial spread, cards, codex and settings
+    icons.ts                     original SVG symbols and printer's ornament
+  game/
+    combatEngine.ts               pure deterministic state machine
+    LacuradaGame.ts               guarded asynchronous presentation director
+    cards.ts / enemies.ts         content and encounter progression
+  audio/DungeonSynth.ts           local WebAudio synthesis
+  assets/                        WebP plates and a small paper-grain tile
+scripts/browser.mjs               portable browser launch helper for restricted Linux CI
+tests/ritual.spec.mjs              real browser interaction and responsive regression tests
 ```
 
-Design notes worth knowing:
+## Rendering and test notes
 
-- **Hybrid hand**: cards exist as 3D meshes on the table *and* as DOM cards;
-  they mirror each other (hover/select/play in one highlights the other).
-  Attacks accept a click on the 3D sculpture, the HUD enemy panel, a
-  double-click, or keys 1–5.
-- **Event-sourced presentation**: the engine mutates state and returns an
-  ordered `GameEvent[]`; the director animates them hit-by-hit (floating
-  numbers, lunge, shake, rot ticks) before unlocking input.
-- **Babylon 9 specifics**: physical light units (spot ≈110, points ≈16),
-  `range` instead of `distance`, `Texture(url, scene)` argument order,
-  shadows via `shadowGenerator.addShadowCaster` (no per-mesh `castShadow`),
-  `receiveShadows` (plural), `Light.range`, `HemisphericLight.diffuse`.
-- **Files shipped**: zero audio. 34 illustration plates ship as JPGs under
-  `src/assets/` (AI-generated for this game): 8 enemies, the chamber
-  backdrop, the card back, and all 24 cards. `textures.ts` still keeps a
-  tinted-crop fallback as a safety net, but every card now loads its own
-  plate from `src/assets/cards/<cardId>.jpg`.
+- Static chamber geometry is **batched by material**; the opening scene has approximately 42 meshes, including interactive cards and animated candle flames, rather than hundreds of independent masonry draw objects.
+- High quality caps render density at 1.6× device-independent resolution and uses a 1024² moon shadow map. Balanced uses 1× and 512² shadows. The WebGL render loop pauses when the document is hidden.
+- The visual asset set is approximately **6.3 MB**, down from the previous roughly 17 MB of JPEG plates. Only the establishing image, first apparition and card back are critical preloads; other illustrations load as needed.
+- Browser tests use registry-distributed Chromium on Linux x64, including software WebGL. On other platforms install a Playwright browser with `npx playwright install chromium`, or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to an existing Chromium executable.
+- Development only: `window.__lacuradaScene` allows scene inspection and browser-level assertions. It is removed from production by Vite's build-time environment branch.
+- Unit tests cover deterministic balance, a complete eight-depth run through the real director and combat engine, all three boss phases, victory/defeat and restart, in-flight disposal, authored opening deck integrity, duplicate/stale input, block timing, preference validation and the Bayer threshold distribution. Browser tests cover WebGL/shader startup, real scene picking, combat, codex focus, saved settings, audio opt-in, rewards, defeat/restart, missing-WebGL recovery, and ten viewport sizes from 320×568 to 1920×1080. A layout fixture checks all 24 card rules and long margin notes with simultaneous status rows.
+- `.artifacts/`, `test-results/` and `playwright-report/` are ignored. Builds and browser binaries are not committed.
 
-## Theme & inspiration — Vermis
+## Art direction and provenance
 
-LACURADA is built as a love letter to **Vermis** — Hollow Press's faux
-strategy guides (by Plastiboo) to a first-person dungeon crawler that
-does not exist: *"the official guide to a game that doesn't exist."*
-The whole run is framed that way — a guidebook page you are playing
-inside. The opening narration is borrowed in spirit from the books:
+Inspired by the unease and editorial language of *Vermis* (Plastiboo / Hollow Press), vintage fantasy paperback painting and the supplied celestial / Gothic atmosphere references. The new vault is generated artwork, not a copied reference image. Existing project card and enemy illustrations have been retained as content, optimized to WebP, and the enemies' black backgrounds have been removed. The previous chamber plate, scene implementation, title overlay and HUD stylesheet have been replaced.
 
-> «Двое факелов мерцают на дальней стороне комнаты, в которой ты
-> сидишь. Ноги затекли, но остальное медленно понимает тупую боль
-> и сырой воздух каменной палаты.»
+This is a stylised, playable visual module, not a claim of a complete AAA production or a photorealistic character pipeline.
 
-### The descent — eight depths
-
-Each depth is named after a Vermis place, with an ambient "whisper"
-foreshadowing its guardian:
-
-| Depth | Place | Guardian |
-|---|---|---|
-| I | Greengrave — Могильник Гринграйв | Сомнительный друг (Dubious Friend) |
-| II | Silver Swamp — Серебряное болото | Ложная ведьма (False Witch) |
-| III | Pestilent Mines — Чумные рудники | Гоблин-рыцарь (Goblin Knight) |
-| IV | Forbidden Woods — Забытые леса | Чемпион вони (Stench Champion) |
-| V | Green Sun Ruins — Развалины Зелёного Солнца | Мать-призрак (Ghost Mother) |
-| VI | The Bridge Knight — Мост павшего паладина | Потерянный паладин (elite) |
-| VII | The Hemlet's Pit — Яма Гемлета | Зверь Гемлета (elite) |
-| VIII | Lost City Books — Лост-Сити, трон Желчи | **Король Желчи (King of Bile, boss)** |
-
-The boss keeps the poster line from the *Lost City Books* art:
-*«И король Желчи, тот мерзкий тиран, боялся Читателя, ибо из её
-страниц вылилось нечто огромное и голодное»* — the King fights in
-three HP phases as the book-throne's hunger grows.
-
-### Bestiary — taken from Vermis lore
-
-- **Dubious Friend** — the dancing man-shape whose hug is a threat.
-- **False Witch** — a severed head living on its own hair; the books'
-  tip becomes a card (*«Отрежь язык ведьмы»*): *«Встретив голову
-  ведьмы, помни: отрежь ей язык»*.
-- **Goblin Knight** — remove the goblin-visage helm after victory and
-  a human shows inside; goblins were once a civilization.
-- **Stench Champion** — a corpse amalgam still trying to imitate the
-  warrior it used to be.
-- **Ghost Mother (With Newborn)**, **Lost Paladin** waiting forever
-  on his bridge, **Hemlet's Beast** whose gaze petrifies skin —
-  hence the whisper *«Не смотри ему в глаза»*.
-
-### Mechanics as lore
-
-- **Уголь (ember)** is the energy currency — you spend burning coal,
-  not mana. **Rot** is Vermis rot: poison that ticks at dawn.
-- **Flame Guard** (*«чтобы сохранить свет, надо охранять пламя»*)
-  and **Deep Reader**: *«Книга дочитала читателя»* — the book finishes
-  reading you, and you draw deeper because of it.
-- Status names follow the guidebook voice: Уязвимость, Слабость,
-  Сила; the chronicle narrates every blow like a lore entry.
-
-### Art, palette, sound
-
-- 34 plates in one style: grainy halftone photocopy, PS1-era
-  guidebook illustration — ink black, arterial red, acid lime
-  `#b7e64a`, bone white, tomb teal. The card back quotes the
-  reference poster directly: praying figure in lime halftone, hands
-  forming a triangle around a divine eye.
-- Enemies are full-body plates on pure black, cut out with a
-  luminance key + opacity mask and mounted on billboard sprites sheer
-  of the arch; the chamber is a single painted backdrop plate.
-- Sound is 100% generative WebAudio dungeon synth (Phrygian
-  Dm–C–B♭–A, FM bells, cave reverb, tape hiss) — no audio files ship.
-
-### Sources
-
-- Hollow Press — *Vermis I: Lost Dungeons and Forbidden Woods* (Plastiboo):
-  <https://hollow-press.net/products/vermis-i>
-- Dicebreaker, "Vermis, a guidebook to a Dark Souls-like video game that
-  doesn't exist" (2023): <https://www.dicebreaker.com/categories/roleplaying-game/news/vermis-book-dnd-inspiration-dark-souls-horror-fantasy>
-- Visual references used during development (lime halftone praying figure,
-  *Lost City Books* / King of Bile poster art, red sun-face, `bstrqst`
-  pixel dungeon, skeleton knight vs. serpent) informed the palette and
-  compositions, but no reference artwork is redistributed in this
-  repository — every plate here was generated for this game.
-
-*«avoid looking up»*
+*Камень помнит тех, кто не вернулся.*
