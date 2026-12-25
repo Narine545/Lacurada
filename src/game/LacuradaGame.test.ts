@@ -52,7 +52,7 @@ function presentation() {
   const canvas = { style: { cursor: "default" } };
   const table = {
     engine: { getRenderingCanvas: () => canvas },
-    clearHandInstant: vi.fn(), setSelected: vi.fn(), setHover: vi.fn(), setDepth: vi.fn(),
+    clearHandInstant: vi.fn(), setSelected: vi.fn(), setHover: vi.fn(), setDepth: vi.fn(), setTargeting: vi.fn(), setEnemyHover: vi.fn(),
     spawnEnemy: vi.fn(async (_enemy: EnemyDef) => {}), setIntent: vi.fn(), syncHand: vi.fn(), setPiles: vi.fn(),
     projectEnemy: () => ({ x: 0, y: 0 }), projectPlayer: () => ({ x: 0, y: 0 }),
     playCardAnim: vi.fn(async () => {}), discardHandAnim: vi.fn(async () => {}),

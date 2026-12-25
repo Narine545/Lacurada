@@ -2,8 +2,8 @@
 /*  LACURADA — generative dungeon synth (WebAudio, zero audio files)  */
 /*                                                                     */
 /*  Phrygian Andalusian descent Dm–C–B♭–A, FM bell arpeggio, detuned */
-/*  saw pads through a low-pass, a sub pulse, tape hiss and a         */
-/*  procedurally generated cave impulse reverb. Boss intensity adds   */
+/*  saw pads through a low-pass, a sub pulse and a procedurally       */
+/*  generated cave impulse reverb. No continuous noise bed. Boss adds */
 /*  a synth kick / noise hats and raises the tempo.                   */
 /* ------------------------------------------------------------------ */
 
@@ -26,7 +26,6 @@ export class DungeonSynth {
   private sfxBus: GainNode | null = null;
   private reverb: ConvolverNode | null = null;
   private reverbGain: GainNode | null = null;
-  private hissGain: GainNode | null = null;
 
   private timer: number | null = null;
   private step = 0;
@@ -76,7 +75,6 @@ export class DungeonSynth {
     this.reverb.connect(this.reverbGain);
     this.reverbGain.connect(this.master);
 
-    this.startHiss();
     this.nextStepTime = ctx.currentTime + 0.1;
     this.timer = window.setInterval(() => this.schedule(), 80);
     this.started = true;
@@ -109,16 +107,6 @@ export class DungeonSynth {
     const data = buffer.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
     return buffer;
-  }
-
-  private startHiss(): void {
-    const ctx = this.ctx!;
-    const src = ctx.createBufferSource();
-    src.buffer = this.noiseBuffer(3); src.loop = true;
-    const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 5200;
-    this.hissGain = ctx.createGain(); this.hissGain.gain.value = 0.012;
-    src.connect(hp); hp.connect(this.hissGain); this.hissGain.connect(this.master!);
-    src.start();
   }
 
   /* ---------------- music scheduler ---------------- */

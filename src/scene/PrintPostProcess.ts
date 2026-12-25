@@ -16,6 +16,7 @@ uniform sampler2D textureSampler;
 uniform vec2 resolution;
 uniform float time;
 uniform float grainAmount;
+uniform float inkImpact;
 
 float bayer(vec2 p) {
   vec2 q = mod(floor(p), 4.0);
@@ -29,6 +30,13 @@ float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); 
 void main(void) {
   vec2 uv = vUV;
   vec3 color = texture2D(textureSampler, uv).rgb;
+  // A momentary subpixel plate misregistration on impact. No continual screen
+  // warp; the readable HUD is outside this pass. Disabled with reduced motion.
+  if (inkImpact > 0.001) {
+    vec2 slip = vec2(0.9, 0.35) * inkImpact / resolution;
+    color.r = mix(color.r, texture2D(textureSampler, uv + slip).r, inkImpact * 0.4);
+    color.b = mix(color.b, texture2D(textureSampler, uv - slip).b, inkImpact * 0.4);
+  }
   float luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
   // Cold oxidised shadows, desaturated bone highlights. Keep the blood-red moon intact.
   color = mix(vec3(luma), color, 0.81);
@@ -51,19 +59,22 @@ void main(void) {
 export class PrintPostProcess {
   private post: PostProcess;
   private time = 0;
+  private inkImpact = 0;
   private preferences: Preferences;
 
   constructor(camera: Camera, preferences: Preferences) {
     this.preferences = preferences;
-    this.post = new PostProcess("Copperplate print", "lacuradaPrint", ["resolution", "time", "grainAmount"], null, 1, camera);
+    this.post = new PostProcess("Copperplate print", "lacuradaPrint", ["resolution", "time", "grainAmount", "inkImpact"], null, 1, camera);
     this.post.onApply = (effect) => {
       effect.setFloat2("resolution", this.post.width, this.post.height);
       effect.setFloat("time", this.preferences.reducedMotion ? 0 : this.time);
       effect.setFloat("grainAmount", this.preferences.grain);
+      effect.setFloat("inkImpact", this.preferences.reducedMotion ? 0 : this.inkImpact);
     };
   }
 
-  update(delta: number): void { this.time += delta; }
+  impact(strength: number): void { this.inkImpact = Math.max(this.inkImpact, Math.min(1, Math.max(0, strength))); }
+  update(delta: number): void { this.time += delta; this.inkImpact *= Math.exp(-delta * 9); }
   configure(preferences: Preferences): void { this.preferences = preferences; }
   dispose(): void { this.post.dispose(); }
 }

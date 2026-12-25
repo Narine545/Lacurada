@@ -12,6 +12,7 @@ export interface HudCallbacks {
   onCardHover: (uid: number | null) => void;
   onEndTurn: () => void;
   onEnemyClick: () => void;
+  onEnemyHover: (hover: boolean) => void;
   onMusicToggle: () => void;
   onHelp: () => void;
   onDeck: () => void;
@@ -53,10 +54,12 @@ export function cardHTML(def: CardDef, opts?: { uid?: number; selected?: boolean
   return `<${tag} ${interactive ? `type="button" data-uid="${opts.uid}" aria-pressed="${!!opts?.selected}" aria-label="${def.name}. Цена ${def.cost}. ${def.text}"` : ""}
     class="hcard card-${def.type} rarity-${def.rarity} ${def.text.length > 49 ? "card-long" : ""} ${opts?.big ? "big" : ""} ${opts?.selected ? "selected" : ""} ${opts?.playable === false ? "unplayable" : ""}"
     style="--card-angle:${(index - 2) * 1.6}deg;--accent:${def.type === "attack" ? "#ae7770" : def.type === "power" ? "#b7e64a" : "#819f96"}">
-    <span class="card-heading"><span class="cost">${def.cost}<span class="sr-only"> угля</span></span><span class="cname">${def.name}</span></span>
-    <span class="hart-wrap"><img class="hart" src="${cardArtURL(def)}" alt="" draggable="false" loading="${interactive ? "eager" : "lazy"}"/><span class="art-corner top-left"></span><span class="art-corner bottom-right"></span></span>
-    <span class="ctext">${def.text.replace(/(\d+)/g, '<b>$1</b>')}</span>
-    <span class="card-bottom"><span class="ctype">${icon(typeIcon)}${TYPE_RU[def.type]}</span><span class="card-rarity" title="${RARITY_RU[def.rarity]}">${def.rarity === "rare" ? "✦" : def.rarity === "uncommon" ? "◇" : "·"}</span>${interactive ? `<kbd>${index + 1}</kbd>` : `<span class="reward-rarity">${RARITY_RU[def.rarity]}</span>`}</span>
+    <span class="card-leaf">
+      <span class="hart-wrap"><img class="hart" src="${cardArtURL(def)}" alt="" draggable="false" loading="${interactive ? "eager" : "lazy"}"/></span>
+      <span class="card-heading"><span class="cost">${def.cost}<span class="sr-only"> угля</span></span></span>
+      <span class="card-copy"><span class="cname">${def.name}</span><span class="ctext">${def.text.replace(/(\d+)/g, '<b>$1</b>')}</span></span>
+      <span class="card-bottom"><span class="ctype">${icon(typeIcon)}${TYPE_RU[def.type]}</span><span class="card-rarity" title="${RARITY_RU[def.rarity]}">${def.rarity === "rare" ? "✦" : def.rarity === "uncommon" ? "◇" : "·"}</span>${interactive ? `<kbd>${index + 1}</kbd>` : `<span class="reward-rarity">${RARITY_RU[def.rarity]}</span>`}</span>
+    </span>
   </${tag}>`;
 }
 
@@ -182,6 +185,8 @@ export class Hud {
     }, { signal });
     hand.addEventListener("focusout", (event) => { if (!hand.contains(event.relatedTarget as Node | null)) this.cb.onCardHover(null); }, { signal });
     click("endTurn", this.cb.onEndTurn); click("enemyTarget", this.cb.onEnemyClick);
+    for (const event of ["pointerenter", "focus"] as const) el("enemyTarget").addEventListener(event, () => this.cb.onEnemyHover(true), { signal });
+    for (const event of ["pointerleave", "blur"] as const) el("enemyTarget").addEventListener(event, () => this.cb.onEnemyHover(false), { signal });
     click("btnMusic", this.cb.onMusicToggle); click("btnHelp", this.cb.onHelp); click("btnFootnote", this.cb.onHelp);
     click("btnDeck", this.cb.onDeck); click("btnRestart", this.cb.onRestart);
     click("btnBestiary", () => this.showBestiary()); click("btnReadEnemy", () => this.showBestiary());

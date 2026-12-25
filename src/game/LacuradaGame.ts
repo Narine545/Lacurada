@@ -53,6 +53,7 @@ export class LacuradaGame {
       onCardHover: (uid) => this.setHover(uid, this.lastMouse.x, this.lastMouse.y),
       onEndTurn: () => void this.endTurnFlow(),
       onEnemyClick: () => this.onEnemyClicked(),
+      onEnemyHover: (hover) => this.on3DEnemyHover(hover),
       onMusicToggle: () => this.toggleMusic(),
       onHelp: () => this.hud.showHelp(() => {}),
       onDeck: () => this.hud.showDeck(this.runDeck, () => {}),
@@ -194,6 +195,7 @@ export class LacuradaGame {
       targeting: this.selectedUid !== null && e.phase === "player",
     });
     this.table.setPiles(e.drawPile.length, e.discardPile.length);
+    this.table.setTargeting(this.selectedUid !== null && !this.busy && e.phase === "player" && this.inCombat);
     // dungeon synth follows the danger
     this.audio.intensity = e.enemyDef.boss
       ? (e.enemy.phase >= 3 ? 1 : 0.92)
@@ -284,6 +286,7 @@ export class LacuradaGame {
 
   on3DEnemyHover(hover: boolean): void {
     this.enemyHover = hover;
+    this.table.setEnemyHover(hover);
     this.syncCursorOnly();
   }
 

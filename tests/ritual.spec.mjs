@@ -228,7 +228,7 @@ test('printed margins stay separated and every card keeps its rules inside the s
         enemyGap: box('.turn-panel').top - box('.bestiary-panel').bottom,
         overflow: document.documentElement.scrollWidth > innerWidth,
         clippedCards: [...document.querySelectorAll('#hand .hcard')].filter(card => {
-          const bottom = card.getBoundingClientRect().bottom;
+          const bottom = card.querySelector('.card-leaf').getBoundingClientRect().bottom;
           return card.querySelector('.ctext').getBoundingClientRect().bottom > bottom + 1 || card.querySelector('.card-bottom').getBoundingClientRect().bottom > bottom + 1;
         }).map(card => card.querySelector('.cname').textContent),
       };
