@@ -6,6 +6,19 @@ export const easeInCubic: EaseFn = (t) => t * t * t;
 export const easeInOut: EaseFn = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 export const easeOutBack: EaseFn = (t) => { const c = 1.70158; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
 export const easeOutQuad: EaseFn = (t) => 1 - (1 - t) * (1 - t);
+/** smooth acceleration then a soft elastic settle — card flights */
+export const easeInOutQuint: EaseFn = (t) => (t < 0.5 ? 16 * t * t * t * t * t : 1 - Math.pow(-2 * t + 2, 5) / 2);
+export const easeOutExpo: EaseFn = (t) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
+export const easeInBack: EaseFn = (t) => { const c = 1.70158; return (c + 1) * t * t * t - c * t * t; };
+/** quadratic bezier point helper for arc paths */
+export function bezier2(p0: number[], p1: number[], p2: number[], k: number): number[] {
+  const u = 1 - k;
+  return [
+    u * u * p0[0] + 2 * u * k * p1[0] + k * k * p2[0],
+    u * u * p0[1] + 2 * u * k * p1[1] + k * k * p2[1],
+    u * u * p0[2] + 2 * u * k * p1[2] + k * k * p2[2],
+  ];
+}
 
 interface ActiveTween {
   tag?: string;
