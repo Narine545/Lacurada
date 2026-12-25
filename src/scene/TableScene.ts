@@ -59,7 +59,7 @@ const ENEMY_POS = new Vector3(0, -0.64, -3.05);
 
 const ENEMY_HEIGHTS: Record<string, number> = {
   dubious: 3.4, witch: 3.9, goblin: 3.1, stench: 4.1,
-  ghostMother: 4.2, paladin: 4.0, hemlet: 2.6, kingOfBile: 5.6,
+  ghostMother: 4.2, paladin: 4.0, hemlet: 2.6, kingOfBile: 5.1,
 };
 const FLOATY: Record<string, number> = { witch: 0.16, ghostMother: 0.11 };
 
@@ -81,6 +81,7 @@ export class TableScene {
   private enemyDef: EnemyDef | null = null;
   private enemyBaseY = ENEMY_POS.y;
   private enemyHitOffset = 0;
+  private enemyYLock = false;
   private intentMesh: Mesh;
   private intentMat: StandardMaterial;
   private intentTex: Texture | null = null;
@@ -110,6 +111,10 @@ export class TableScene {
   private smParallaxY = 0;
   private smYaw = 0;
   private smElev = 0;
+  private camRadius = 7.9;
+  private smRadius = 7.9;
+  private camTargetY = 0.75;
+  private smTargetY = 0.75;
   private shake = 0;
   private time = 0;
 
@@ -270,9 +275,8 @@ export class TableScene {
       const rim = CreateBox("rim", { width: 8.85, height: 0.12, depth: 0.16 }, scene);
       rim.position = new Vector3(0, 0.02, 0.45 + dir * 2.42); rim.material = rimMat;
       const rim2 = CreateBox("rim2", { width: 0.16, height: 0.12, depth: 4.9 }, scene);
-      rim2.position = new Vector3(dir * 4.37, 0.02, 0.45); rim2.material = rim2Mat(rimMat);
+      rim2.position = new Vector3(dir * 4.37, 0.02, 0.45); rim2.material = rimMat;
     }
-    function rim2Mat(m: StandardMaterial): StandardMaterial { return m; }
     for (const [lx, lz] of [[-4, -1.4], [4, -1.4], [-4, 2.4], [4, 2.4]] as const) {
       const leg = CreateBox("tableLeg", { width: 0.5, height: 1.1, depth: 0.5 }, scene);
       leg.position = new Vector3(lx, -0.85, lz); leg.material = tableMat;
@@ -567,7 +571,10 @@ export class TableScene {
   }
 
   private disposeCard(cm: CardMesh): void {
-    cm.root.getChildMeshes(false).forEach((m) => m.dispose(false, false));
+    cm.root.getChildMeshes(false).forEach((m) => {
+      try { this.shadowGen.removeShadowCaster(m); } catch { /* already gone */ }
+      m.dispose(false, false);
+    });
     cm.mats.forEach((m) => m.dispose());
     cm.root.dispose();
     this.cardMeshes.delete(cm.uid);
@@ -579,7 +586,7 @@ export class TableScene {
     const off = index - center;
     const t = count > 0 ? Math.abs(off) / Math.max(1, center) : 0;
     return {
-      pos: new Vector3(off * spacing, 0.1 + t * 0.05, 2.08 + t * 0.22),
+      pos: new Vector3(off * spacing, 0.1 + t * 0.05, 1.6 + t * 0.3),
       rotX: -1.1 + t * 0.08,
       rotZ: -off * 0.055,
       lift: t,
@@ -733,12 +740,17 @@ export class TableScene {
     void model;
     this.intentMesh.isVisible = true;
     this.updateIntentPosition();
+    const isBoss = !!def.boss;
+    this.camRadius = isBoss ? 10.6 : 7.9;
+    this.camTargetY = isBoss ? 1.55 : 0.75;
+    this.enemyYLock = true;
     // rise from the pit of the dais
     const fromY = model.root.position.y;
     this.burst(new Vector3(ENEMY_POS.x, ENEMY_POS.y + 0.3, ENEMY_POS.z), def.accent, 60, 1.4);
     await tweenValue(this.tweens, fromY, ENEMY_POS.y, 850, (v) => {
       if (this.enemyModel) this.enemyModel.root.position.y = v;
     }, easeOutBack);
+    this.enemyYLock = false;
     if (this.enemyModel) this.enemyModel.root.position.y = ENEMY_POS.y;
     void s;
   }
@@ -783,6 +795,7 @@ export class TableScene {
 
   async enemyAttackAnim(): Promise<void> {
     if (!this.enemyModel) return;
+    this.enemyYLock = true;
     const root = this.enemyModel.root;
     const baseZ = ENEMY_POS.z;
     await this.tweens.add(240, (k) => {
@@ -797,6 +810,7 @@ export class TableScene {
     }, { ease: easeInOut });
     root.position.z = baseZ;
     root.rotation.x = 0;
+    this.enemyYLock = false;
   }
 
   async enemyBlockAnim(): Promise<void> {
@@ -813,6 +827,7 @@ export class TableScene {
 
   async enemyDeathAnim(): Promise<void> {
     if (!this.enemyModel) return;
+    this.enemyYLock = false;
     const model = this.enemyModel;
     this.intentMesh.isVisible = false;
     this.enemyHitOffset = 0;
@@ -859,7 +874,10 @@ export class TableScene {
   private disposeEnemy(): void {
     if (!this.enemyModel) return;
     const model = this.enemyModel;
-    model.root.getChildMeshes(false).forEach((m) => m.dispose(false, false));
+    model.root.getChildMeshes(false).forEach((m) => {
+      try { this.shadowGen.removeShadowCaster(m); } catch { /* already gone */ }
+      m.dispose(false, false);
+    });
     model.mats.forEach((m) => { try { m.dispose(); } catch { /* already gone */ } });
     model.root.dispose();
     this.enemyModel = null;
@@ -975,7 +993,7 @@ export class TableScene {
       const floatAmp = this.enemyDef ? (FLOATY[this.enemyDef.archetype] ?? 0.045) : 0.045;
       const baseY = this.enemyBaseY;
       // only bob when no exclusive tween owns the Y (spawn/death set it directly; bob re-applied each frame)
-      if (root.rotation.x > -0.05 && root.rotation.x < 0.05) {
+      if (!this.enemyYLock && root.rotation.x > -0.05 && root.rotation.x < 0.05) {
         root.position.y = baseY + Math.sin(t * 1.3) * floatAmp;
       }
       root.position.x = ENEMY_POS.x + this.enemyHitOffset * Math.sin(t * 55) * 0.4;
@@ -992,10 +1010,16 @@ export class TableScene {
     this.smElev += (this.camElevOff - this.smElev) * 0.08;
     const yaw = this.smYaw + this.smParallaxX * 0.055;
     const elev = 0.62 + this.smElev + this.smParallaxY * -0.02;
-    const radius = 7.9;
+    this.smRadius += (this.camRadius - this.smRadius) * 0.045;
+    this.smTargetY += (this.camTargetY - this.smTargetY) * 0.045;
+    const canvasEl = this.engine.getRenderingCanvas() as HTMLCanvasElement;
+    const aspect = canvasEl.clientWidth > 0 ? canvasEl.clientWidth / Math.max(1, canvasEl.clientHeight) : 1.6;
+    const aspectScale = aspect >= 1.15 ? 1 : Math.min(1.85, 1.3 / Math.max(0.45, aspect));
+    const radius = this.smRadius * aspectScale;
+    const ty = this.smTargetY;
     const pos = new Vector3(
       this.camTarget.x + Math.sin(yaw) * Math.cos(elev) * radius,
-      this.camTarget.y + Math.sin(elev) * radius,
+      ty + Math.sin(elev) * radius,
       this.camTarget.z + Math.cos(yaw) * Math.cos(elev) * radius,
     );
     if (this.shake > 0.002) {
@@ -1005,6 +1029,6 @@ export class TableScene {
       this.shake *= Math.pow(0.86, dtMs / 16.7);
     }
     this.camera.position = pos;
-    this.camera.setTarget(this.camTarget);
+    this.camera.setTarget(new Vector3(this.camTarget.x, ty, this.camTarget.z));
   }
 }

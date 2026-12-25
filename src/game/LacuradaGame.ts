@@ -39,6 +39,8 @@ export class LacuradaGame {
   private turnsPlayed = 0;
   private lastIntentKey = "";
   private lastMouse = { x: 0, y: 0 };
+  /** incremented on every restart/new depth; stale async flows abort */
+  private session = 0;
 
   constructor(table: TableScene, audio: DungeonSynth) {
     this.table = table;
@@ -67,6 +69,7 @@ export class LacuradaGame {
   /* ---------------- run lifecycle ---------------- */
 
   async showTitle(): Promise<void> {
+    document.body.classList.add("pre-run");
     this.resetRunState();
     this.createEngineForDepth(0);
     const depth = DEPTHS[0];
@@ -80,6 +83,7 @@ export class LacuradaGame {
   }
 
   private async beginRun(): Promise<void> {
+    document.body.classList.remove("pre-run");
     this.audio.start();
     this.hud.setMusicMuted(this.audio.muted);
     this.resetRunState();
@@ -87,6 +91,7 @@ export class LacuradaGame {
   }
 
   private async restartRun(): Promise<void> {
+    document.body.classList.remove("pre-run");
     this.hud.hideOverlays();
     this.hud.hideTooltip();
     this.audio.start();
@@ -97,6 +102,7 @@ export class LacuradaGame {
   }
 
   private resetRunState(): void {
+    this.session++;
     this.runDeck = [...STARTER_DECK];
     this.playerMaxHp = START_HP;
     this.playerHp = START_HP;
@@ -123,6 +129,7 @@ export class LacuradaGame {
   }
 
   private async startDepth(idx: number, interlude: boolean): Promise<void> {
+    this.session++;
     this.depthIndex = idx;
     this.inCombat = false;
     this.selectedUid = null;
@@ -330,6 +337,7 @@ export class LacuradaGame {
 
   private async playCardFlow(uid: number): Promise<void> {
     if (!this.engine || this.busy) return;
+    const session = this.session;
     const inst = this.engine.hand.find((c) => c.uid === uid);
     if (!inst) return;
     const def: CardDef = cardDef(inst.defId);
@@ -350,7 +358,8 @@ export class LacuradaGame {
     }
     this.audio.playCard();
     await this.table.playCardAnim(uid, def.exhaust || def.type === "power");
-    await this.processEvents(result.events);
+    if (session !== this.session) return;
+    await this.processEvents(result.events, session);
     this.busy = false;
     this.sync();
     const phase = this.currentPhase();
@@ -361,6 +370,7 @@ export class LacuradaGame {
 
   private async endTurnFlow(): Promise<void> {
     if (!this.engine || this.busy || !this.inCombat || this.engine.phase !== "player") return;
+    const session = this.session;
     this.busy = true;
     this.turnsPlayed++;
     this.selectedUid = null;
@@ -373,7 +383,8 @@ export class LacuradaGame {
     this.audio.shuffleSfx();
     this.hud.banner("ХОД ВРАГА", this.engine.enemyDef.name, this.engine.enemyDef.boss ? "boss" : "enemy");
     await this.table.discardHandAnim(oldHand);
-    await this.processEvents(events);
+    if (session !== this.session) return;
+    await this.processEvents(events, session);
     this.busy = false;
     this.sync();
     const phase = this.currentPhase();
@@ -383,8 +394,9 @@ export class LacuradaGame {
   }
 
   /** Animate/load an engine event batch, in order. */
-  private async processEvents(events: GameEvent[]): Promise<void> {
+  private async processEvents(events: GameEvent[], session = this.session): Promise<void> {
     for (const ev of events) {
+      if (session !== this.session) return;
       const ep = this.table.projectEnemy();
       const pp = this.table.projectPlayer();
       const jitter = () => (Math.random() - 0.5) * 70;
@@ -519,6 +531,7 @@ export class LacuradaGame {
 
   private async onVictory(): Promise<void> {
     if (!this.engine) return;
+    const session = this.session;
     const def = this.engine.enemyDef;
     this.busy = true;
     this.inCombat = false;
@@ -527,7 +540,9 @@ export class LacuradaGame {
     this.hud.setHint("");
     this.sync();
     await this.table.enemyDeathAnim();
+    if (session !== this.session) return;
     await sleep(650);
+    if (session !== this.session) return;
     this.hud.banner(def.boss ? "ТИРАН ПОВЕРЖЕН" : "ВРАГ ПОВЕРЖЕН", def.flavor);
     this.audio.victory();
     await sleep(900);
@@ -580,6 +595,7 @@ export class LacuradaGame {
 
   private async onDefeat(): Promise<void> {
     if (!this.engine) return;
+    const session = this.session;
     const def = this.engine.enemyDef;
     this.busy = true;
     this.inCombat = false;
@@ -587,6 +603,7 @@ export class LacuradaGame {
     this.hud.setHint("");
     this.sync();
     await sleep(1100);
+    if (session !== this.session) return;
     this.hud.showGameOver(
       false,
       `Читатель закрывает глаза на глубине ${DEPTHS[this.depthIndex].depth} — ${DEPTHS[this.depthIndex].place}. ${def.name} остался сторожить страницы.`,

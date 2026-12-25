@@ -45,6 +45,8 @@ button { font-family: inherit; }
 /* ---------------- HUD frame ---------------- */
 
 #hud { position: absolute; inset: 0; z-index: 10; pointer-events: none; }
+body.pre-run #topbar, body.pre-run #handWrap, body.pre-run #endTurn,
+body.pre-run #logPanel, body.pre-run #pilesInfo { display: none; }
 #hud button, #hud .panel, #hand, #logPanel { pointer-events: auto; }
 
 .panel {

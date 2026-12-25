@@ -116,7 +116,7 @@ export const ENCOUNTERS: EnemyDef[] = [
   },
   {
     id: "king_of_bile", name: "Король Желчи", title: "THE KING OF BILE",
-    hp: 128, archetype: "kingOfBile", accent: "#ff3a2a", boss: true, scale: 1.35,
+    hp: 128, archetype: "kingOfBile", accent: "#ff3a2a", boss: true, scale: 1.18,
     intro: "И король Желчи, тот мерзкий тиран, страшился Читателя. Восемь красных рук тянутся к коронам, которых нет.",
     flavor: "«…ибо из её страниц вылилось нечто огромное и голодное». Это нечто — ты. Дочитай его до конца.",
     moves: [

@@ -191,7 +191,8 @@ export class DungeonSynth {
 
   /** FM bell: sine carrier modulated by a brighter sine. */
   private bell(freq: number, t: number, vol: number, decay: number, verb: number): void {
-    const ctx = this.ctx!;
+    if (!this.ctx || !this.reverb || !this.musicBus) return;
+    const ctx = this.ctx;
     const car = ctx.createOscillator(); car.type = "sine"; car.frequency.value = freq;
     const mod = ctx.createOscillator(); mod.type = "sine"; mod.frequency.value = freq * 2.76;
     const modGain = ctx.createGain();
