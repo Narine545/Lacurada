@@ -1,0 +1,61 @@
+/* Promise-based micro tween engine, driven by the render loop. */
+
+export type EaseFn = (t: number) => number;
+export const easeOutCubic: EaseFn = (t) => 1 - Math.pow(1 - t, 3);
+export const easeInCubic: EaseFn = (t) => t * t * t;
+export const easeInOut: EaseFn = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+export const easeOutBack: EaseFn = (t) => { const c = 1.70158; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
+export const easeOutQuad: EaseFn = (t) => 1 - (1 - t) * (1 - t);
+
+interface ActiveTween {
+  elapsed: number;
+  duration: number;
+  delay: number;
+  ease: EaseFn;
+  update: (k: number) => void;
+  resolve: () => void;
+}
+
+export class TweenManager {
+  private tweens: ActiveTween[] = [];
+
+  add(durationMs: number, update: (k: number) => void, opts?: { ease?: EaseFn; delay?: number }): Promise<void> {
+    return new Promise((resolve) => {
+      this.tweens.push({
+        elapsed: 0, duration: Math.max(1, durationMs), delay: opts?.delay ?? 0,
+        ease: opts?.ease ?? easeInOut, update, resolve,
+      });
+    });
+  }
+
+  delay(ms: number): Promise<void> {
+    return this.add(ms, () => {});
+  }
+
+  update(dtMs: number): void {
+    for (let i = this.tweens.length - 1; i >= 0; i--) {
+      const tw = this.tweens[i];
+      if (tw.delay > 0) { tw.delay -= dtMs; continue; }
+      tw.elapsed += dtMs;
+      const k = Math.min(1, tw.elapsed / tw.duration);
+      tw.update(tw.ease(k));
+      if (k >= 1) {
+        this.tweens.splice(i, 1);
+        tw.resolve();
+      }
+    }
+  }
+
+  clear(): void {
+    for (const tw of this.tweens) tw.resolve();
+    this.tweens = [];
+  }
+}
+
+/** tween a numeric value through a callback */
+export function tweenValue(
+  tm: TweenManager, from: number, to: number, durationMs: number,
+  fn: (v: number) => void, ease: EaseFn = easeInOut, delay = 0,
+): Promise<void> {
+  return tm.add(durationMs, (k) => fn(from + (to - from) * k), { ease, delay });
+}

@@ -20,6 +20,8 @@ export function makeCard(defId: string): CardInstance {
 
 export interface CombatSetup {
   playerMaxHp: number;
+  /** starting HP when carrying damage between depths (defaults to max) */
+  playerHp?: number;
   deckDefIds: string[];
   enemy: EnemyDef;
 }
@@ -40,7 +42,7 @@ export class CombatEngine {
     this.rng = rng;
     this.enemyDef = setup.enemy;
     this.player = {
-      hp: setup.playerMaxHp, maxHp: setup.playerMaxHp,
+      hp: setup.playerHp ?? setup.playerMaxHp, maxHp: setup.playerMaxHp,
       block: 0, energy: 3, maxEnergy: 3,
       status: newStatus(), flameGuard: 0, drawBonus: 0, emberBonus: 0,
     };
