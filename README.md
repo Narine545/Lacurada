@@ -105,12 +105,83 @@ Design notes worth knowing:
   `range` instead of `distance`, `Texture(url, scene)` argument order,
   shadows via `shadowGenerator.addShadowCaster` (no per-mesh `castShadow`),
   `receiveShadows` (plural), `Light.range`, `HemisphericLight.diffuse`.
-- **Files shipped**: zero audio. Illustration plates for enemies and the
-  chamber ship as JPGs under `src/assets/` (AI-generated for this game);
-  card plates prefer their own file in `src/assets/cards/<cardId>.jpg`
-  and fall back to tinted bestiary crops, then to procedural motifs.
+- **Files shipped**: zero audio. 34 illustration plates ship as JPGs under
+  `src/assets/` (AI-generated for this game): 8 enemies, the chamber
+  backdrop, the card back, and all 24 cards. `textures.ts` still keeps a
+  tinted-crop fallback as a safety net, but every card now loads its own
+  plate from `src/assets/cards/<cardId>.jpg`.
 
-## Vermis sources & inspiration
+## Theme & inspiration — Vermis
+
+LACURADA is built as a love letter to **Vermis** — Hollow Press's faux
+strategy guides (by Plastiboo) to a first-person dungeon crawler that
+does not exist: *"the official guide to a game that doesn't exist."*
+The whole run is framed that way — a guidebook page you are playing
+inside. The opening narration is borrowed in spirit from the books:
+
+> «Двое факелов мерцают на дальней стороне комнаты, в которой ты
+> сидишь. Ноги затекли, но остальное медленно понимает тупую боль
+> и сырой воздух каменной палаты.»
+
+### The descent — eight depths
+
+Each depth is named after a Vermis place, with an ambient "whisper"
+foreshadowing its guardian:
+
+| Depth | Place | Guardian |
+|---|---|---|
+| I | Greengrave — Могильник Гринграйв | Сомнительный друг (Dubious Friend) |
+| II | Silver Swamp — Серебряное болото | Ложная ведьма (False Witch) |
+| III | Pestilent Mines — Чумные рудники | Гоблин-рыцарь (Goblin Knight) |
+| IV | Forbidden Woods — Забытые леса | Чемпион вони (Stench Champion) |
+| V | Green Sun Ruins — Развалины Зелёного Солнца | Мать-призрак (Ghost Mother) |
+| VI | The Bridge Knight — Мост павшего паладина | Потерянный паладин (elite) |
+| VII | The Hemlet's Pit — Яма Гемлета | Зверь Гемлета (elite) |
+| VIII | Lost City Books — Лост-Сити, трон Желчи | **Король Желчи (King of Bile, boss)** |
+
+The boss keeps the poster line from the *Lost City Books* art:
+*«И король Желчи, тот мерзкий тиран, боялся Читателя, ибо из её
+страниц вылилось нечто огромное и голодное»* — the King fights in
+three HP phases as the book-throne's hunger grows.
+
+### Bestiary — taken from Vermis lore
+
+- **Dubious Friend** — the dancing man-shape whose hug is a threat.
+- **False Witch** — a severed head living on its own hair; the books'
+  tip becomes a card (*«Отрежь язык ведьмы»*): *«Встретив голову
+  ведьмы, помни: отрежь ей язык»*.
+- **Goblin Knight** — remove the goblin-visage helm after victory and
+  a human shows inside; goblins were once a civilization.
+- **Stench Champion** — a corpse amalgam still trying to imitate the
+  warrior it used to be.
+- **Ghost Mother (With Newborn)**, **Lost Paladin** waiting forever
+  on his bridge, **Hemlet's Beast** whose gaze petrifies skin —
+  hence the whisper *«Не смотри ему в глаза»*.
+
+### Mechanics as lore
+
+- **Уголь (ember)** is the energy currency — you spend burning coal,
+  not mana. **Rot** is Vermis rot: poison that ticks at dawn.
+- **Flame Guard** (*«чтобы сохранить свет, надо охранять пламя»*)
+  and **Deep Reader**: *«Книга дочитала читателя»* — the book finishes
+  reading you, and you draw deeper because of it.
+- Status names follow the guidebook voice: Уязвимость, Слабость,
+  Сила; the chronicle narrates every blow like a lore entry.
+
+### Art, palette, sound
+
+- 34 plates in one style: grainy halftone photocopy, PS1-era
+  guidebook illustration — ink black, arterial red, acid lime
+  `#b7e64a`, bone white, tomb teal. The card back quotes the
+  reference poster directly: praying figure in lime halftone, hands
+  forming a triangle around a divine eye.
+- Enemies are full-body plates on pure black, cut out with a
+  luminance key + opacity mask and mounted on billboard sprites sheer
+  of the arch; the chamber is a single painted backdrop plate.
+- Sound is 100% generative WebAudio dungeon synth (Phrygian
+  Dm–C–B♭–A, FM bells, cave reverb, tape hiss) — no audio files ship.
+
+### Sources
 
 - Hollow Press — *Vermis I: Lost Dungeons and Forbidden Woods* (Plastiboo):
   <https://hollow-press.net/products/vermis-i>
@@ -118,8 +189,8 @@ Design notes worth knowing:
   doesn't exist" (2023): <https://www.dicebreaker.com/categories/roleplaying-game/news/vermis-book-dnd-inspiration-dark-souls-horror-fantasy>
 - Visual references used during development (lime halftone praying figure,
   *Lost City Books* / King of Bile poster art, red sun-face, `bstrqst`
-  pixel dungeon, skeleton knight vs. serpent) informed the palette — ink
-  black, arterial red, acid lime, tomb teal — but no reference artwork is
-  redistributed in this repository.
+  pixel dungeon, skeleton knight vs. serpent) informed the palette and
+  compositions, but no reference artwork is redistributed in this
+  repository — every plate here was generated for this game.
 
 *«avoid looking up»*
