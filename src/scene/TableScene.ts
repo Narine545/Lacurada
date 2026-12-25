@@ -27,7 +27,7 @@ import { TweenManager, easeInOut, easeOutBack, easeOutCubic, tweenValue } from "
 import {
   bannerCanvas, cardBackCanvas, cardFaceCanvas, flameCanvas,
   intentCanvas, softDotCanvas, stoneCanvas, tableTopCanvas,
-  CHAMBER_URL, getEnemyCutoutCanvas,
+  CHAMBER_URL, CARD_BACK_URL, getEnemyImageURL, getEnemyMaskCanvas,
 } from "./textures";
 
 /* ------------------------------------------------------------------ */
@@ -151,18 +151,18 @@ export class TableScene {
     this.camera.maxZ = 80;
 
     // textures shared across the scene
-    this.backTex = this.texFromCanvas(cardBackCanvas(), "cardBack");
+    this.backTex = CARD_BACK_URL ? new Texture(CARD_BACK_URL, scene) : this.texFromCanvas(cardBackCanvas(), "cardBack");
     this.dotTex = this.texFromCanvas(softDotCanvas(), "dot");
 
     /* lights — physical units in Babylon 9 */
     this.hemi = new HemisphericLight("hemi", new Vector3(0, 1, 0), scene);
     this.hemi.diffuse = new Color3(0.32, 0.42, 0.42);
     this.hemi.groundColor = new Color3(0.05, 0.045, 0.04);
-    this.hemi.intensity = 0.5;
+    this.hemi.intensity = 0.38;
 
     this.keySpot = new SpotLight("key", new Vector3(0, 6.8, 2.2), new Vector3(0, 1, -3.1).subtract(new Vector3(0, 6.8, 2.2)).normalize(), 0.72, 1.6, scene);
     this.keySpot.diffuse = new Color3(0.92, 0.88, 0.78);
-    this.keySpot.intensity = 110;
+    this.keySpot.intensity = 55;
     this.keySpot.shadowMinZ = 2; this.keySpot.shadowMaxZ = 16;
     this.shadowGen = new ShadowGenerator(1024, this.keySpot);
     this.shadowGen.useBlurExponentialShadowMap = true;
@@ -171,7 +171,7 @@ export class TableScene {
 
     const runeLight = new PointLight("rune", new Vector3(0, 1.5, 0.6), scene);
     runeLight.diffuse = new Color3(0.62, 0.9, 0.3);
-    runeLight.intensity = 7; runeLight.range = 8;
+    runeLight.intensity = 2.2; runeLight.range = 8;
 
     const moonLight = new DirectionalLight("moonDir", new Vector3(0.15, -0.5, 1), scene);
     moonLight.diffuse = new Color3(0.55, 0.16, 0.12);
@@ -244,7 +244,9 @@ export class TableScene {
     }
 
     // pillars + torches
-    const pillarMat = this.stdMat("pillar", stoneTex, "#8b9a9c");
+    const pillarTex = this.texFromCanvas(stoneCanvas("pillar", 512, 512, 10), "pillarTex");
+    pillarTex.uScale = 1; pillarTex.vScale = 3;
+    const pillarMat = this.stdMat("pillar", pillarTex, "#6d7a7c");
     const flameTex = this.texFromCanvas(flameCanvas(), "flame");
     this.flameTexCache = flameTex;
     for (const dir of [-1, 1]) {
@@ -264,7 +266,7 @@ export class TableScene {
       void flame;
       const pl = new PointLight("torchLight" + dir, new Vector3(px - dir * 0.45, 3.2, pz + 0.7), scene);
       pl.diffuse = new Color3(1, 0.55, 0.22);
-      pl.intensity = 16; pl.range = 13;
+      pl.intensity = 9; pl.range = 13;
       this.torchLights.push(pl);
       this.embers(new Vector3(px - dir * 0.45, 3.1, pz + 0.5), 60, new Color4(1, 0.55, 0.18, 1), 0.35);
     }
@@ -274,7 +276,7 @@ export class TableScene {
     const table = CreateBox("table", { width: 8.8, height: 0.36, depth: 4.9 }, scene);
     table.position = new Vector3(0, -0.18, 0.45);
     table.material = tableMat; table.receiveShadows = true; this.shadowGen.addShadowCaster(table, false);
-    const rimMat = this.stdMat("tableRim", null, "#4a4132", 0.7);
+    const rimMat = this.stdMat("tableRim", null, "#2c2820", 0.75);
     for (const dir of [-1, 1]) {
       const rim = CreateBox("rim", { width: 8.85, height: 0.12, depth: 0.16 }, scene);
       rim.position = new Vector3(0, 0.02, 0.45 + dir * 2.42); rim.material = rimMat;
@@ -376,7 +378,7 @@ export class TableScene {
   private cardTopPlane(name: string, pos: Vector3): Mesh {
     const mat = new StandardMaterial(name + "Mat", this.scene);
     mat.diffuseTexture = this.backTex; mat.emissiveTexture = this.backTex;
-    mat.emissiveColor = new Color3(0.5, 0.5, 0.5);
+    mat.emissiveColor = new Color3(0.38, 0.38, 0.38);
     const p = CreatePlane(name, { width: 1.12, height: 1.58 }, this.scene);
     p.position = new Vector3(pos.x, 0.34, pos.z);
     p.rotation.x = -Math.PI / 2 + 0.04;
@@ -477,8 +479,8 @@ export class TableScene {
     this.bannerTex = tex;
     // mood shifts with the depths
     this.keySpot.diffuse = isBoss ? new Color3(1, 0.62, 0.52) : new Color3(0.92, 0.88, 0.78);
-    this.keySpot.intensity = isBoss ? 140 : 110;
-    this.hemi.intensity = isBoss ? 0.34 : 0.5;
+    this.keySpot.intensity = isBoss ? 90 : 55;
+    this.hemi.intensity = isBoss ? 0.3 : 0.38;
   }
 
   setPiles(drawCount: number, discardCount: number): void {
@@ -525,7 +527,7 @@ export class TableScene {
     const faceTex = this.faceTexture(inst.defId);
     const faceMat = new StandardMaterial("face" + inst.uid, scene);
     faceMat.diffuseTexture = faceTex; faceMat.emissiveTexture = faceTex;
-    faceMat.emissiveColor = new Color3(0.62, 0.62, 0.62);
+    faceMat.emissiveColor = new Color3(0.48, 0.48, 0.48);
     faceMat.specularColor = new Color3(0.12, 0.12, 0.1);
     mats.push(faceMat);
     const front = CreatePlane("cardFront", { width: 1.0, height: 1.42 }, scene);
@@ -533,7 +535,7 @@ export class TableScene {
 
     const backMat = new StandardMaterial("back" + inst.uid, scene);
     backMat.diffuseTexture = this.backTex; backMat.emissiveTexture = this.backTex;
-    backMat.emissiveColor = new Color3(0.55, 0.55, 0.55);
+    backMat.emissiveColor = new Color3(0.4, 0.4, 0.4);
     mats.push(backMat);
     const back = CreatePlane("cardBack", { width: 1.0, height: 1.42 }, scene);
     back.parent = flip; back.position = new Vector3(0, 0, -0.02); back.rotation.y = Math.PI; back.material = backMat;
@@ -561,7 +563,7 @@ export class TableScene {
     const off = index - center;
     const t = count > 0 ? Math.abs(off) / Math.max(1, center) : 0;
     return {
-      pos: new Vector3(off * spacing, 0.1 + t * 0.05, 1.6 + t * 0.3),
+      pos: new Vector3(off * spacing, 0.1 + t * 0.05, 1.12 + t * 0.22),
       rotX: -1.1 + t * 0.08,
       rotZ: -off * 0.055,
       lift: t,
@@ -591,9 +593,9 @@ export class TableScene {
       const slot = this.slotFor(i, order.length);
       let { pos } = slot;
       let rotX = slot.rotX;
-      let scale = 1;
-      if (uid === this.hoverUid) { pos = pos.add(new Vector3(0, 0.62, -0.22)); rotX = -0.82; scale = 1.16; }
-      else if (uid === this.selectedUid) { pos = pos.add(new Vector3(0, 0.34, -0.1)); rotX = -0.94; scale = 1.1; }
+      let scale = 0.92;
+      if (uid === this.hoverUid) { pos = pos.add(new Vector3(0, 0.62, -0.22)); rotX = -0.82; scale = 1.06; }
+      else if (uid === this.selectedUid) { pos = pos.add(new Vector3(0, 0.34, -0.1)); rotX = -0.94; scale = 1.0; }
       if (animate) void this.tweenCard(cm, pos, rotX, slot.rotZ, scale, 260);
       else {
         cm.root.position = pos; cm.root.rotation.x = rotX; cm.root.rotation.z = slot.rotZ;
@@ -617,7 +619,7 @@ export class TableScene {
         if (opts?.fromDeck && !opts?.instant) {
           const idx = this.handOrder.indexOf(inst.uid);
           const slot = this.slotFor(idx, instances.length);
-          void this.tweenCard(cm, slot.pos, slot.rotX, slot.rotZ, 1, 540, 0, stagger * 90);
+          void this.tweenCard(cm, slot.pos, slot.rotX, slot.rotZ, 0.92, 540, 0, stagger * 90);
           stagger++;
         }
       }
@@ -631,8 +633,8 @@ export class TableScene {
         if (stagger > 0 && this.handOrder.indexOf(uid) >= instances.length - stagger) return;
         const cm = this.cardMeshes.get(uid)!;
         const slot = this.slotFor(i, held.length);
-        if (uid === this.selectedUid) void this.tweenCard(cm, slot.pos.add(new Vector3(0, 0.34, -0.1)), -0.94, slot.rotZ, 1.1, 300);
-        else void this.tweenCard(cm, slot.pos, slot.rotX, slot.rotZ, 1, 300);
+        if (uid === this.selectedUid) void this.tweenCard(cm, slot.pos.add(new Vector3(0, 0.34, -0.1)), -0.94, slot.rotZ, 1.0, 300);
+        else void this.tweenCard(cm, slot.pos, slot.rotX, slot.rotZ, 0.92, 300);
       });
     }
   }
@@ -655,20 +657,20 @@ export class TableScene {
     this.handOrder = this.handOrder.filter((u) => u !== uid);
     this.layoutHand(true);
     const def = cardDef(cm.defId);
-    await this.tweenCard(cm, PLAY_POS, -0.55, 0, 1.5, 430, 0);
+    await this.tweenCard(cm, PLAY_POS, -0.55, 0, 1.28, 430, 0);
     this.burst(PLAY_POS.clone().add(new Vector3(0, 0.2, 0)), def.accent, 46, 1.1);
     await this.tweens.delay(210);
     if (exhaust) {
       const from = cm.root.position.clone();
       await this.tweens.add(480, (k) => {
         cm.root.position = from.add(new Vector3(0, k * 0.9, 0));
-        const s = 1.5 * (1 - k * 0.75);
+        const s = 1.28 * (1 - k * 0.75);
         cm.root.scaling = new Vector3(s, s, s);
         cm.flip.rotation.y = k * Math.PI * 2;
       }, { ease: easeInOut });
       this.burst(cm.root.position.clone(), def.accent, 30, 0.7);
     } else {
-      await this.tweenCard(cm, DISCARD_POS.clone().add(new Vector3(0, 0.25, 0)), -Math.PI / 2 + 0.25, 0.3, 1, 460, Math.PI);
+      await this.tweenCard(cm, DISCARD_POS.clone().add(new Vector3(0, 0.25, 0)), -Math.PI / 2 + 0.25, 0.3, 0.92, 460, Math.PI);
     }
     this.leaving.delete(uid);
     this.disposeCard(cm);
@@ -682,7 +684,7 @@ export class TableScene {
       if (!cm) return;
       this.leaving.add(uid);
       const target = DISCARD_POS.clone().add(new Vector3((i % 3 - 1) * 0.12, 0.16 + i * 0.012, (i % 2) * 0.1));
-      jobs.push(this.tweenCard(cm, target, -Math.PI / 2 + 0.25, 0.25 + i * 0.05, 1, 420, Math.PI, i * 45));
+      jobs.push(this.tweenCard(cm, target, -Math.PI / 2 + 0.25, 0.25 + i * 0.05, 0.92, 420, Math.PI, i * 45));
     });
     this.handOrder = [];
     await Promise.all(jobs);
@@ -759,11 +761,13 @@ export class TableScene {
 
     // the illustrated horror itself
     const mat = new StandardMaterial("enemySprite_" + def.id, this.scene);
-    const cutout = getEnemyCutoutCanvas(def.archetype);
-    if (cutout) {
-      const tex = this.texFromCanvas(cutout, "enemy-" + def.archetype);
-      this.enemyTex = tex;
-      mat.diffuseTexture = tex;
+    const imgUrl = getEnemyImageURL(def.archetype);
+    const maskCanvas = getEnemyMaskCanvas(def.archetype);
+    if (imgUrl && maskCanvas) {
+      mat.diffuseTexture = new Texture(imgUrl, this.scene);
+      const maskTex = this.texFromCanvas(maskCanvas, "enemyMask-" + def.archetype);
+      this.enemyTex = maskTex;
+      mat.opacityTexture = maskTex;
     } else {
       mat.diffuseColor = new Color3(this.enemyAccent.r * 0.6, this.enemyAccent.g * 0.6, this.enemyAccent.b * 0.6);
       mat.emissiveColor = new Color3(this.enemyAccent.r * 0.4, this.enemyAccent.g * 0.4, this.enemyAccent.b * 0.4);
@@ -797,7 +801,7 @@ export class TableScene {
   }
 
   private updateIntentPosition(): void {
-    this.intentMesh.position = new Vector3(ENEMY_POS.x, ENEMY_POS.y + this.enemyPlaneH + 0.4, ENEMY_POS.z + 0.2);
+    this.intentMesh.position = new Vector3(ENEMY_POS.x + this.enemyPlaneH * 0.58, ENEMY_POS.y + this.enemyPlaneH * 0.92, ENEMY_POS.z + 0.35);
   }
 
   setIntent(label: string, accent: string): void {
@@ -882,7 +886,8 @@ export class TableScene {
       this.enemyMat.alpha = alpha;
       this.enemyFlash = Math.max(0, this.enemyFlash - dtSec * 2.6);
       const f = this.enemyFlash;
-      this.enemyMat.diffuseColor.set(1 + f * 1.3, 1 + f * 0.5, 1 + f * 0.4);
+      const fade = this.enemyState === "dying" ? Math.max(0, 1 - (1 - alpha) * 1.4) : alpha < 1 ? Math.max(0.25, alpha) : 1;
+      this.enemyMat.diffuseColor.set((1 + f * 1.3) * fade, (1 + f * 0.5) * fade, (1 + f * 0.4) * fade);
     }
     if (this.enemyRingMat) {
       this.enemyRingBoost = Math.max(0, this.enemyRingBoost - dtSec * 1.8);
@@ -1083,14 +1088,14 @@ export class TableScene {
     // torch + candle flicker
     this.torchLights.forEach((pl, i) => {
       const fl = 1 + Math.sin(t * 11 + i * 4) * 0.09 + Math.sin(t * 23 + i * 9) * 0.05;
-      pl.intensity = 16 * fl;
+      pl.intensity = 9 * fl;
     });
     for (const f of this.flames) {
       const s = 1 + Math.sin(t * 9 + f.phase * 7) * 0.12 + Math.sin(t * 17 + f.phase * 13) * 0.06;
       f.mesh.scaling = new Vector3(2 - s > 0 ? 1 / Math.sqrt(s) : 1, s, 1);
     }
     // ritual circle breathing
-    const pulse = 0.42 + Math.sin(t * 1.7) * 0.05;
+    const pulse = 0.3 + Math.sin(t * 1.7) * 0.04;
     this.runeMat.emissiveColor = new Color3(pulse, pulse, pulse);
 
     // enemy presenter owns its transform

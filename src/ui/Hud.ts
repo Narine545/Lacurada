@@ -102,7 +102,7 @@ export class Hud {
           <div id="eStatus"></div>
         </section>
         <nav id="sysButtons">
-          <button id="btnDeck" class="sysBtn" title="Колода (просмотр)">🂠 <span id="deckCount">0</span></button>
+          <button id="btnDeck" class="sysBtn wideBtn" title="Колода (просмотр)">КОЛОДА · <span id="deckCount">0</span></button>
           <button id="btnMusic" class="sysBtn" title="Dungeon synth вкл/выкл (M)">♪</button>
           <button id="btnHelp" class="sysBtn" title="Справка">?</button>
           <button id="btnRestart" class="sysBtn danger" title="Начать спуск заново">↺</button>

@@ -128,6 +128,7 @@ body.pre-run #logPanel, body.pre-run #pilesInfo { display: none; }
   transition: all 0.15s;
 }
 .sysBtn:hover { border-color: var(--lime); color: var(--lime); }
+.sysBtn.wideBtn { width: auto; padding: 0 10px; font-size: 11px; font-weight: 700; letter-spacing: 1px; white-space: nowrap; }
 .sysBtn.off { color: #6a6a5e; text-decoration: line-through; }
 .sysBtn.danger:hover { border-color: var(--red); color: var(--red); }
 
@@ -189,7 +190,7 @@ body.pre-run #logPanel, body.pre-run #pilesInfo { display: none; }
 #hand.busy .hcard { pointer-events: none; }
 
 .hcard {
-  position: relative; width: 134px; height: 206px; flex: 0 0 auto;
+  position: relative; width: 134px; height: 216px; flex: 0 0 auto;
   background: linear-gradient(180deg, #181b13, #0a0c08 70%);
   border: 1px solid var(--accent, #b9c4c9);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.75), 0 0 0 3px rgba(0, 0, 0, 0.5);
@@ -218,15 +219,15 @@ body.pre-run #logPanel, body.pre-run #pilesInfo { display: none; }
   color: #ffd75e; font-family: "VT323", monospace; font-size: 21px; line-height: 25px; text-align: center;
   box-shadow: 0 0 10px rgba(0,0,0,.8);
 }
-.hcard .ctype { font-size: 8.5px; letter-spacing: 1.6px; font-weight: 700; color: var(--accent, #aaa); text-align: center; margin-top: 5px; }
+.hcard .ctype { font-size: 8px; letter-spacing: 0.8px; font-weight: 700; color: var(--accent, #aaa); text-align: center; margin-top: 5px; white-space: nowrap; }
 .hcard .cname {
-  font-weight: 700; font-size: 12.5px; line-height: 1.15; color: #ece1bd;
+  font-weight: 700; font-size: 12px; line-height: 1.12; color: #ece1bd;
   text-align: center; padding: 2px 7px 0; height: 32px;
   display: flex; align-items: center; justify-content: center;
 }
 .hcard .ctext {
   font-family: Georgia, serif; font-size: 11.5px; line-height: 1.28; color: #cfc8a8;
-  text-align: center; padding: 2px 9px 0; height: 42px; overflow: hidden;
+  text-align: center; padding: 2px 9px 0; height: 48px; overflow: hidden;
 }
 .hcard .cflavor {
   font-family: "Cormorant Garamond", serif; font-style: italic; font-size: 10.5px; line-height: 1.15;
@@ -429,7 +430,7 @@ body.pre-run #logPanel, body.pre-run #pilesInfo { display: none; }
   #handWrap { left: 0; transform: none; width: 100%; bottom: 4px; }
   #hand { justify-content: flex-start; overflow-x: auto; padding: 26px 12px 2px; scrollbar-width: none; }
   #hand::-webkit-scrollbar { display: none; }
-  .hcard { width: 96px; height: 152px; }
+  .hcard { width: 96px; height: 160px; }
   .hcard + .hcard { margin-left: -14px; }
   .hcard img.hart { height: 58px; }
   .hcard .cname { font-size: 10.5px; height: 27px; }

@@ -19,9 +19,23 @@ const chamberModules = import.meta.glob("../assets/chamber.jpg", {
 }) as Record<string, string>;
 export const CHAMBER_URL: string | undefined = Object.values(chamberModules)[0];
 
+const cardBackModules = import.meta.glob("../assets/card_back.jpg", {
+  eager: true, query: "?url", import: "default",
+}) as Record<string, string>;
+export const CARD_BACK_URL: string | undefined = Object.values(cardBackModules)[0];
+
+const enemyUrls = new Map<string, string>();
+for (const [path, url] of Object.entries(enemyModules)) {
+  enemyUrls.set(path.split("/").pop()!.replace(/\.[a-z]+$/i, ""), url);
+}
+export function getEnemyImageURL(archetype: string): string | undefined {
+  return enemyUrls.get(archetype);
+}
+
 const cardImages = new Map<string, HTMLImageElement>();
 const enemyRawImages = new Map<string, HTMLImageElement>();
 const enemyCutouts = new Map<string, HTMLCanvasElement>();
+const enemyMasks = new Map<string, HTMLCanvasElement>();
 
 function fileKey(path: string): string {
   const base = path.split("/").pop() ?? path;
@@ -37,7 +51,7 @@ function loadImageEl(url: string): Promise<HTMLImageElement> {
   });
 }
 
-/** cut black backgrounds to alpha (feathered luminance key) */
+/** cut black backgrounds to alpha (feathered luminance key) + build opacity mask */
 export function makeCutoutCanvas(img: HTMLImageElement, maxSize = 1024): HTMLCanvasElement {
   const scale = Math.min(1, maxSize / Math.max(img.naturalWidth, img.naturalHeight));
   const w = Math.max(2, Math.round(img.naturalWidth * scale));
@@ -48,8 +62,25 @@ export function makeCutoutCanvas(img: HTMLImageElement, maxSize = 1024): HTMLCan
   const px = data.data;
   for (let i = 0; i < px.length; i += 4) {
     const m = Math.max(px[i], px[i + 1], px[i + 2]);
-    const a = Math.max(0, Math.min(255, (m - 14) * 7));
+    const a = m <= 12 ? 0 : Math.max(0, Math.min(255, (m - 12) * 8));
     px[i + 3] = Math.min(px[i + 3], a);
+  }
+  ctx.putImageData(data, 0, 0);
+  return c;
+}
+
+export function makeMaskCanvas(img: HTMLImageElement, maxSize = 1024): HTMLCanvasElement {
+  const scale = Math.min(1, maxSize / Math.max(img.naturalWidth, img.naturalHeight));
+  const w = Math.max(2, Math.round(img.naturalWidth * scale));
+  const h = Math.max(2, Math.round(img.naturalHeight * scale));
+  const [c, ctx] = canvas(w, h);
+  ctx.drawImage(img, 0, 0, w, h);
+  const data = ctx.getImageData(0, 0, w, h);
+  const px = data.data;
+  for (let i = 0; i < px.length; i += 4) {
+    const m = Math.max(px[i], px[i + 1], px[i + 2]);
+    const a = m <= 12 ? 0 : Math.max(0, Math.min(255, (m - 12) * 8));
+    px[i] = a; px[i + 1] = a; px[i + 2] = a; px[i + 3] = 255;
   }
   ctx.putImageData(data, 0, 0);
   return c;
@@ -65,6 +96,7 @@ export async function preloadArtwork(): Promise<void> {
       const key = fileKey(path);
       enemyRawImages.set(key, img);
       enemyCutouts.set(key, makeCutoutCanvas(img));
+      enemyMasks.set(key, makeMaskCanvas(img));
     }).catch(() => {}));
   }
   await Promise.all(jobs);
@@ -72,6 +104,10 @@ export async function preloadArtwork(): Promise<void> {
 
 export function getEnemyCutoutCanvas(archetype: string): HTMLCanvasElement | null {
   return enemyCutouts.get(archetype) ?? null;
+}
+
+export function getEnemyMaskCanvas(archetype: string): HTMLCanvasElement | null {
+  return enemyMasks.get(archetype) ?? null;
 }
 
 export function getEnemyRawImage(archetype: string): HTMLImageElement | null {
@@ -280,9 +316,9 @@ export function bannerCanvas(placeEn: string, depth: string): HTMLCanvasElement 
 export function tableTopCanvas(): HTMLCanvasElement {
   const [c, ctx] = canvas(1024, 576);
   const rng = mulberry32(hashString("lacurada-table"));
-  ctx.fillStyle = "#14120e"; ctx.fillRect(0, 0, 1024, 576);
+  ctx.fillStyle = "#0c0b09"; ctx.fillRect(0, 0, 1024, 576);
   // stone slabs
-  const shades = ["#1b1a15", "#201d16", "#171611", "#22201a"];
+  const shades = ["#141310", "#171510", "#100f0d", "#191712"];
   for (let y = 0; y < 4; y++) for (let x = 0; x < 5; x++) {
     ctx.fillStyle = shades[Math.floor(rng() * shades.length)];
     ctx.fillRect(x * 205 + 4, y * 144 + 4, 197, 136);
@@ -728,20 +764,39 @@ export function cardBackCanvas(): HTMLCanvasElement {
 /* ---------------- misc sprites ---------------- */
 
 export function flameCanvas(): HTMLCanvasElement {
-  const [c, ctx] = canvas(128, 192);
-  const g = ctx.createRadialGradient(64, 140, 6, 64, 110, 70);
-  g.addColorStop(0, "rgba(255,230,160,1)");
-  g.addColorStop(0.35, "rgba(255,160,50,0.9)");
-  g.addColorStop(0.7, "rgba(220,60,20,0.45)");
-  g.addColorStop(1, "rgba(120,10,0,0)");
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.moveTo(64, 4);
-  ctx.quadraticCurveTo(108, 80, 92, 138);
-  ctx.quadraticCurveTo(80, 182, 64, 182);
-  ctx.quadraticCurveTo(48, 182, 36, 138);
-  ctx.quadraticCurveTo(20, 80, 64, 4);
-  ctx.fill();
+  const [c, ctx] = canvas(128, 224);
+  ctx.clearRect(0, 0, 128, 224);
+  const tongue = (baseX: number, lean: number, wdt: number, hgt: number, grad: CanvasGradient) => {
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(baseX - wdt / 2, 208);
+    ctx.quadraticCurveTo(baseX - wdt * 0.85, 208 - hgt * 0.45, baseX + lean, 208 - hgt);
+    ctx.quadraticCurveTo(baseX + wdt * 0.7, 208 - hgt * 0.5, baseX + wdt / 2, 208);
+    ctx.closePath(); ctx.fill();
+  };
+  const gOuter = ctx.createLinearGradient(0, 20, 0, 210);
+  gOuter.addColorStop(0, "rgba(255,64,8,0)");
+  gOuter.addColorStop(0.35, "rgba(255,84,12,0.75)");
+  gOuter.addColorStop(0.8, "rgba(255,140,24,0.98)");
+  gOuter.addColorStop(1, "rgba(255,170,40,1)");
+  tongue(64, -6, 62, 190, gOuter);
+  tongue(50, -16, 34, 150, gOuter);
+  tongue(80, 12, 30, 128, gOuter);
+  const gMid = ctx.createLinearGradient(0, 60, 0, 210);
+  gMid.addColorStop(0, "rgba(255,170,40,0)");
+  gMid.addColorStop(0.5, "rgba(255,190,60,0.95)");
+  gMid.addColorStop(1, "rgba(255,214,110,1)");
+  tongue(62, -4, 36, 120, gMid);
+  const gCore = ctx.createLinearGradient(0, 120, 0, 210);
+  gCore.addColorStop(0, "rgba(255,240,190,0)");
+  gCore.addColorStop(1, "rgba(255,246,210,1)");
+  tongue(62, 0, 18, 74, gCore);
+  // blue root
+  const gRoot = ctx.createRadialGradient(64, 204, 2, 64, 204, 20);
+  gRoot.addColorStop(0, "rgba(120,170,255,0.85)");
+  gRoot.addColorStop(1, "rgba(80,120,255,0)");
+  ctx.fillStyle = gRoot;
+  ctx.beginPath(); ctx.ellipse(64, 204, 20, 10, 0, 0, Math.PI * 2); ctx.fill();
   return c;
 }
 
