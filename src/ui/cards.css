@@ -33,8 +33,8 @@
 .card-long .card-copy { gap: 4px; }
 .card-long .ctext { font-size: 13px; line-height: 1.08; }
 .hand-colophon { display: flex; align-items: center; justify-content: space-between; min-width: 0; gap: 15px; padding-inline: 4px; }
-.hand-colophon > span { font: 5px var(--mono); letter-spacing: 1.3px; color: #78846a; text-align: center; }
-.pile-label { font: 6px var(--mono); letter-spacing: .8px; color: #929f82; padding: 2px 0; white-space: nowrap; }
+.hand-colophon > span { font: 5px var(--mono); letter-spacing: 1.3px; color: #9da98d; text-align: center; }
+.pile-label { font: 6px var(--mono); letter-spacing: .8px; color: #adb89c; padding: 2px 0; white-space: nowrap; }
 .pile-label b { color: #c5c7ab; font: 14px "VT323", monospace; margin-left: 6px; }
 .pile-label:hover { color: var(--lime); }
 /* Large hands scroll at a legible width. No layout compression at seven cards. */
@@ -125,3 +125,20 @@
   .hand-colophon { padding-inline: 5px; }
   #handCaption { display: none; }
 }
+
+/* Transient leaves bridge world piles and one, stationary, accessible HUD hand. */
+#cardFlights { position: fixed; inset: 0; pointer-events: none; z-index: 24; overflow: hidden; perspective: 1000px; }
+.card-flight.hcard { position: absolute; display: block; min-width: 0; max-width: none; margin: 0; padding: 0; transform-origin: 50% 50%; transform-style: preserve-3d; pointer-events: none; will-change: transform, opacity; }
+.card-flight .card-leaf { transform: none !important; transition: none !important; backface-visibility: hidden; box-shadow: 0 14px 28px #000b; }
+.card-flight-back { position: absolute; inset: 0; display: block; backface-visibility: hidden; transform: rotateY(180deg); background-size: 100% 100%; background-color: #141c13; border: 1px solid #aba47f; box-shadow: 0 8px 20px #0009; }
+.card-flight.burning .card-leaf { border-color: #b6885b; }
+.burn-seam { position: absolute; inset-inline: 0; height: 7px; background: var(--cinder); opacity: 0; filter: blur(4px); box-shadow: 0 0 18px var(--cinder); mix-blend-mode: screen; clip-path: polygon(0 35%,15% 65%,30% 20%,48% 80%,65% 30%,82% 70%,100% 20%,100% 100%,0 100%); }
+.card-cinder { position: absolute; width: 2px; height: 4px; background: #e6ac70; box-shadow: 0 0 6px #e6713a65; pointer-events: none; }
+.card-cinder.cold { background: #a6d1c1; box-shadow: 0 0 6px #82b8ba45; }
+.card-archive { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 22px; margin-top: 24px; }
+.card-archive .hcard.big { height: 315px; }
+.archive-link { font-size: 8px; color: #bdad8e; margin-bottom: 22px; }
+.card-archive .big .cname { font-size: 21px; }
+.card-archive .big .ctext { font-size: 16px; }
+.card-archive .big.card-long .ctext { font-size: 14px; }
+@media (max-width: 600px) { .card-archive { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 13px; }.card-archive .hcard.big { height: 265px; }.card-archive .big .cname { font-size: 19px; }.card-archive .big .ctext { font-size: 14px; }.card-archive .big.card-long .ctext { font-size: 12px; } }

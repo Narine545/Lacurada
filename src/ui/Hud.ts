@@ -1,10 +1,12 @@
 import type { CardDef, EnemyDef, EnemyMove } from "../game/types";
 import type { CombatEngine } from "../game/combatEngine";
-import { cardDef } from "../game/cards";
+import { CARDS, cardDef } from "../game/cards";
 import { cardArtURL, getEnemyImageURL } from "../scene/textures";
 import { ENCOUNTERS, type DepthInfo } from "../game/enemies";
 import { icon, seal } from "./icons";
 import { readPreferences, savePreferences } from "../preferences";
+import { HandMotion, type ScreenPoint } from "./HandMotion";
+import { newRunSeed } from "../game/runStorage";
 
 export interface HudCallbacks {
   onCardClick: (uid: number) => void;
@@ -71,6 +73,11 @@ export class Hud {
   private dialog: HTMLDialogElement;
   private handSignature = "";
   private muted = true;
+  private motion: HandMotion;
+  private handFrozen = false;
+  private pileSource: () => ScreenPoint = () => ({ x: innerWidth / 3, y: innerHeight / 2 });
+  private runSeed = 0;
+  private runSaved = false;
   private currentEnemy = ENCOUNTERS[0];
   private logCount = 0;
   private canCloseDialog = true;
@@ -149,9 +156,10 @@ export class Hud {
       </div>
 
       <section id="handWrap" aria-label="Карты в руке"><div id="hint" class="hand-hint" role="status" aria-live="polite">Выберите карту. Пусть камень запомнит.</div><div id="hand" class="hand"></div><div class="hand-colophon"><button id="btnDrawPile" class="pile-label">ДОБОР <b id="drawCount">05</b></button><span id="handCaption">КОСТИ, ПЕПЕЛ И НЕСКОЛЬКО ОБЕЩАНИЙ</span><button id="btnExhaustPile" class="pile-label hidden">ИСТЛЕЛО <b id="exhaustCount">00</b></button><button id="btnDiscardPile" class="pile-label">СБРОС <b id="discardCount">00</b></button></div></section>
-      <footer class="colophon"><span>LACURADA <i>©</i> ЗАПРЕТНЫЙ АРХИВ</span><span class="key-legend"><kbd>1—5</kbd> КАРТА <span>·</span><kbd>КЛИК</kbd> ЦЕЛЬ <span>·</span><kbd>E</kbd> КОНЕЦ ХОДА</span><span>ТОМ I <i>✦</i> СТР. <b id="pageNumber">001</b> / 008</span></footer>
+      <footer class="colophon"><span class="archive-imprint">LACURADA <i>©</i> ЗАПРЕТНЫЙ АРХИВ</span><button id="btnRunInfo" class="run-imprint" title="Seed и память спуска">SEED <b id="runSeed">—</b><i class="save-dot"></i><span id="saveState">ПАМЯТЬ КАМНЯ</span></button><span class="key-legend"><kbd>1—5</kbd> КАРТА <span>·</span><kbd>КЛИК</kbd> ЦЕЛЬ <span>·</span><kbd>E</kbd> КОНЕЦ ХОДА</span><span>ТОМ I <i>✦</i> СТР. <b id="pageNumber">001</b> / 008</span></footer>
       <div id="banner" class="battle-banner" aria-live="polite"><span id="bannerMain"></span><em id="bannerSub"></em></div>
     `;
+    this.motion = new HandMotion();
     this.dialog = document.createElement("dialog");
     this.dialog.id = "codexDialog";
     this.dialog.setAttribute("aria-labelledby", "dialogTitle");
@@ -190,7 +198,7 @@ export class Hud {
     click("btnMusic", this.cb.onMusicToggle); click("btnHelp", this.cb.onHelp); click("btnFootnote", this.cb.onHelp);
     click("btnDeck", this.cb.onDeck); click("btnRestart", this.cb.onRestart);
     click("btnBestiary", () => this.showBestiary()); click("btnReadEnemy", () => this.showBestiary());
-    click("btnSettings", () => this.showSettings());
+    click("btnSettings", () => this.showSettings()); click("btnRunInfo", () => this.showSettings());
     click("btnDrawPile", () => this.cb.onPile("draw")); click("btnDiscardPile", () => this.cb.onPile("discard")); click("btnExhaustPile", () => this.cb.onPile("exhaust"));
     click("btnInspect", () => this.toggleInspect());
     const ritual = () => { if (document.body.classList.contains("inspecting")) this.toggleInspect(); this.hideTooltip(); };
@@ -199,7 +207,7 @@ export class Hud {
       if (!this.dialog.open && event.key === "Escape" && document.body.classList.contains("inspecting")) this.toggleInspect();
     }, { signal });
     this.dialog.addEventListener("cancel", (event) => { if (!this.canCloseDialog) event.preventDefault(); }, { signal });
-    this.dialog.addEventListener("close", () => { document.body.classList.remove("modal-open"); this.onDialogClose?.(); this.onDialogClose = null; }, { signal });
+    this.dialog.addEventListener("close", () => { if (this.dialog.open) return; document.body.classList.remove("modal-open"); this.onDialogClose?.(); this.onDialogClose = null; }, { signal });
     this.dialog.addEventListener("click", (event) => {
       if ((event.target as Element).closest("[data-close-dialog]")) this.hideOverlays();
       // A click on the backdrop closes optional codex pages, never rewards or outcomes.
@@ -229,7 +237,7 @@ export class Hud {
   }
   isMuted(): boolean { return this.muted; }
 
-  sync(engine: CombatEngine, info: { depth: DepthInfo; selectedUid: number | null; busy: boolean; drawCount: number; discardCount: number; exhaustCount: number; deckTotal: number; targeting: boolean }): void {
+  sync(engine: CombatEngine, info: { depth: DepthInfo; selectedUid: number | null; busy: boolean; drawCount: number; discardCount: number; exhaustCount: number; deckTotal: number; targeting: boolean; instantHand?: boolean }): void {
     const p = engine.player, e = engine.enemy, def = engine.enemyDef;
     const depthIndex = ENCOUNTERS.findIndex((entry) => entry.id === def.id);
     this.currentEnemy = def;
@@ -277,12 +285,30 @@ export class Hud {
     document.body.classList.toggle("is-targeting", info.targeting && !info.busy);
     const signature = engine.hand.map((card) => `${card.uid}:${card.defId}`).join("|");
     const hand = el("hand");
-    if (signature !== this.handSignature) {
-      const focused = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.uid : undefined;
+    if (!this.handFrozen && signature !== this.handSignature) {
+      const before = this.handBounds();
+      const keep = new Set(engine.hand.map(card => String(card.uid)));
+      for (const node of [...hand.children] as HTMLElement[]) if (!keep.has(node.dataset.uid!)) node.remove();
       this.handSignature = signature;
-      hand.innerHTML = engine.hand.map((card, index) => cardHTML(cardDef(card.defId), { uid: card.uid, index })).join("");
+      const added: HTMLElement[] = [];
+      engine.hand.forEach((card, index) => {
+        let node = hand.querySelector<HTMLButtonElement>(`[data-uid="${card.uid}"]`);
+        if (!node) {
+          const template = document.createElement("template");
+          template.innerHTML = cardHTML(cardDef(card.defId), { uid: card.uid, index });
+          node = template.content.firstElementChild as HTMLButtonElement;
+          added.push(node);
+        }
+        node.style.setProperty("--card-angle", `${(index - 2) * 1.6}deg`);
+        node.querySelector("kbd")!.textContent = String(index + 1);
+        hand.appendChild(node);
+      });
       hand.style.setProperty("--hand-count", String(engine.hand.length));
-      if (focused) hand.querySelector<HTMLButtonElement>(`[data-uid="${focused}"]`)?.focus({ preventScroll: true });
+      if (!info.instantHand) {
+        this.motion.reflow(before);
+        const source = this.pileSource();
+        added.forEach((card, index) => this.motion.deal(card, source, index));
+      }
     }
     for (const instance of engine.hand) {
       const card = hand.querySelector<HTMLButtonElement>(`[data-uid="${instance.uid}"]`);
@@ -293,13 +319,44 @@ export class Hud {
       card.disabled = info.busy;
     }
     hand.classList.toggle("busy", info.busy);
-    for (const id of ["btnHelp", "btnDeck", "btnBestiary", "btnSettings", "btnReadEnemy", "btnRestart", "btnDrawPile", "btnDiscardPile", "btnExhaustPile"]) {
+    hand.setAttribute("aria-busy", String(info.busy));
+    for (const id of ["btnHelp", "btnDeck", "btnBestiary", "btnSettings", "btnReadEnemy", "btnRestart", "btnDrawPile", "btnDiscardPile", "btnExhaustPile", "btnRunInfo"]) {
       (el(id) as HTMLButtonElement).disabled = info.busy;
     }
     const largeHand = engine.hand.length > 6;
     hand.classList.toggle("large-hand", largeHand);
     hand.setAttribute("aria-label", `Карты в руке: ${engine.hand.length}.${largeHand ? " Листайте по горизонтали." : ""}`);
     el("handCaption").textContent = largeHand ? `КАРТ В РУКЕ: ${engine.hand.length} · ЛИСТАЙТЕ →` : "КОСТИ, ПЕПЕЛ И НЕСКОЛЬКО ОБЕЩАНИЙ";
+  }
+
+  setPileSource(project: () => ScreenPoint): void { this.pileSource = project; }
+  freezeHand(frozen: boolean): void { this.handFrozen = frozen; }
+  whenHandSettled(): Promise<void> { return this.motion.settled(); }
+  clearHandInstant(): void {
+    this.motion.clear(); el("hand").replaceChildren(); this.handSignature = ""; this.handFrozen = false;
+  }
+  private handBounds(): Map<HTMLElement, DOMRect> {
+    return new Map([...el("hand").children].map(node => [node as HTMLElement, node.getBoundingClientRect()]));
+  }
+  playCardAnim(uid: number, def: CardDef, altar: ScreenPoint, enemy: ScreenPoint, discard: ScreenPoint): Promise<void> {
+    const card = el("hand").querySelector<HTMLElement>(`[data-uid="${uid}"]`);
+    if (!card) return Promise.resolve();
+    const before = this.handBounds(); before.delete(card);
+    const animation = this.motion.play(card, def, altar, enemy, discard);
+    card.remove(); this.motion.reflow(before); this.handSignature = "";
+    return animation;
+  }
+  discardHandAnim(pile: ScreenPoint): Promise<void> {
+    const animation = this.motion.discard([...el("hand").children] as HTMLElement[], pile);
+    el("hand").replaceChildren(); this.handSignature = "";
+    return animation;
+  }
+  setRunInfo(seed: number, saved: boolean): void {
+    this.runSeed = seed; this.runSaved = saved;
+    el("runSeed").textContent = String(seed);
+    el("saveState").textContent = saved ? "СОХРАНЕНО" : "БЕЗ ЗАПИСИ";
+    el("btnRunInfo").classList.toggle("unsaved", !saved);
+    el("btnRunInfo").setAttribute("aria-label", `Seed ${seed}. ${saved ? "Спуск сохранён в этом браузере." : "Браузер не разрешает сохранять спуск."} Открыть свойства спуска.`);
   }
 
   setHint(text: string): void { el("hint").textContent = text || "Выберите карту. Пусть камень запомнит."; }
@@ -335,12 +392,14 @@ export class Hud {
 
   private openDialog(title: string, body: string, options?: { closable?: boolean; className?: string; eyebrow?: string }): void {
     this.hideTooltip();
-    if (this.dialog.open) this.dialog.close();
+    const wasOpen = this.dialog.open;
+    if (wasOpen) { this.onDialogClose?.(); this.onDialogClose = null; }
     this.canCloseDialog = options?.closable !== false;
     this.dialog.className = `codex-dialog ${options?.className ?? ""}`;
     this.dialog.innerHTML = `<div class="dialog-topline"><span>ЗАПРЕТНЫЙ АРХИВ <i>✦</i> ${options?.eyebrow ?? "ЛИСТЫ ЧИТАТЕЛЯ"}</span>${this.canCloseDialog ? `<button class="icon-button" data-close-dialog aria-label="Закрыть">${icon("cross")}</button>` : ""}</div><h2 id="dialogTitle">${title}</h2>${body}<div class="dialog-footer">LACURADA <span>НЕ ОСТАВЛЯЙТЕ СТРАНИЦЫ ОТКРЫТЫМИ</span> VOL. I</div>`;
     document.body.classList.add("modal-open");
-    this.dialog.showModal();
+    if (!wasOpen) this.dialog.showModal();
+    else this.dialog.querySelector<HTMLElement>("button, input, select")?.focus();
   }
   hideOverlays(): void { if (this.dialog.open) this.dialog.close(); el("overlays").innerHTML = ""; }
 
@@ -356,9 +415,10 @@ export class Hud {
     el("rwMaxHp").addEventListener("click", () => { this.hideOverlays(); onMaxHp(); }, { once: true });
   }
 
-  showGameOver(won: boolean, sub: string, stats: string[], onRestart: () => void): void {
-    this.openDialog(won ? "Страница дочитана" : "Книга захлопнулась", `<div class="outcome-seal ${won ? "won" : "lost"}">${won ? seal : icon("skull")}</div><p class="dialog-lore">${sub}</p><dl class="outcome-stats">${stats.map((stat) => `<div>${stat}</div>`).join("")}</dl><button class="primary-button" id="btnAgain">ЕЩЁ ОДИН СПУСК ${icon("restart")}</button>`, { closable: false, className: "outcome-dialog", eyebrow: won ? "КОНЕЦ ПЕРВОГО ТОМА" : "ПАМЯТЬ КАМНЯ" });
+  showGameOver(won: boolean, sub: string, stats: string[], onRestart: (seed?: number) => void): void {
+    this.openDialog(won ? "Страница дочитана" : "Книга захлопнулась", `<div class="outcome-seal ${won ? "won" : "lost"}">${won ? seal : icon("skull")}</div><p class="dialog-lore">${sub}</p><dl class="outcome-stats">${stats.map((stat) => `<div>${stat}</div>`).join("")}</dl><div class="outcome-actions"><button class="primary-button" id="btnAgain">ЕЩЁ ОДИН СПУСК ${icon("restart")}</button><button class="text-button" id="btnReplaySeed">ПОВТОРИТЬ SEED ${this.runSeed}</button></div>`, { closable: false, className: "outcome-dialog", eyebrow: won ? "КОНЕЦ ПЕРВОГО ТОМА" : "ПАМЯТЬ КАМНЯ" });
     el("btnAgain").addEventListener("click", () => { this.hideOverlays(); onRestart(); }, { once: true });
+    el("btnReplaySeed").addEventListener("click", () => { this.hideOverlays(); onRestart(this.runSeed); }, { once: true });
   }
 
   showHelp(onClose: () => void): void {
@@ -368,8 +428,14 @@ export class Hud {
 
   showDeck(ids: string[], onClose: () => void, title = "Колода Читателя"): void {
     const counts = new Map<string, number>(); ids.forEach((id) => counts.set(id, (counts.get(id) ?? 0) + 1));
-    this.openDialog(title, `<p class="dialog-intro">${ids.length} карт. Столько способов не вернуться.</p><div class="deck-list">${[...counts].map(([id, count]) => { const card = cardDef(id); return `<div class="deck-row"><img src="${cardArtURL(card)}" alt="" loading="lazy"/><span class="deck-cost">${card.cost}</span><div><h3>${card.name}</h3><span class="micro-label">${TYPE_RU[card.type]} · ${RARITY_RU[card.rarity]}</span><p>${card.text}</p></div><span class="deck-quantity">×${count}</span></div>`; }).join("") || '<p class="empty-pile">Пока здесь только пепел.</p>'}</div>`, { className: "deck-dialog", eyebrow: "ИНВЕНТАРЬ" });
+    this.openDialog(title, `<p class="dialog-intro">${ids.length} карт. Столько способов не вернуться.</p>${title === "Колода Читателя" ? `<button id="btnCardArchive" class="text-button archive-link">КАРТОТЕКА · ВСЕ ${Object.keys(CARDS).length} ГРАВЮР ${icon("arrow")}</button>` : ""}<div class="deck-list">${[...counts].map(([id, count]) => { const card = cardDef(id); return `<div class="deck-row"><img src="${cardArtURL(card)}" alt="" loading="lazy"/><span class="deck-cost">${card.cost}</span><div><h3>${card.name}</h3><span class="micro-label">${TYPE_RU[card.type]} · ${RARITY_RU[card.rarity]}</span><p>${card.text}</p></div><span class="deck-quantity">×${count}</span></div>`; }).join("") || '<p class="empty-pile">Пока здесь только пепел.</p>'}</div>`, { className: "deck-dialog", eyebrow: "ИНВЕНТАРЬ" });
     this.onDialogClose = onClose;
+    document.getElementById("btnCardArchive")?.addEventListener("click", () => this.showCardArchive());
+  }
+
+  showCardArchive(): void {
+    const cards = [CARDS.cinnabar_vow, ...Object.values(CARDS).filter(card => card.id !== "cinnabar_vow")];
+    this.openDialog("Листы, найденные под камнем", `<p class="dialog-intro">${cards.length} гравюр. Это каталог, а не содержимое вашей колоды.</p><div class="card-archive">${cards.map(card => cardHTML(card, { big: true })).join("")}</div>`, { className: "archive-dialog", eyebrow: "КАРТОТЕКА" });
   }
 
   showBestiary(): void {
@@ -395,17 +461,26 @@ export class Hud {
 
   showSettings(): void {
     const prefs = readPreferences();
-    this.openDialog("Свойства оттиска", `<p class="dialog-intro">Настройте то, как темнота смотрит на вас.</p><div class="settings-form"><div class="setting-row"><label for="settingGrain"><strong>Зерно бумаги</strong><span>Печатный полутон и плёночная зернистость</span></label><output id="grainValue" for="settingGrain">${Math.round(prefs.grain * 100)}%</output><input id="settingGrain" type="range" min="0" max="100" value="${Math.round(prefs.grain * 100)}"/></div><div class="setting-row"><label for="settingQuality"><strong>Детализация камеры</strong><span>Разрешение рендера и мягкость теней</span></label><select id="settingQuality"><option value="high" ${prefs.quality === "high" ? "selected" : ""}>Высокая</option><option value="balanced" ${prefs.quality === "balanced" ? "selected" : ""}>Сбалансированная</option></select></div><div class="setting-row"><label for="settingMotion"><strong>Спокойная темнота</strong><span>Убрать параллакс, тряску и мерцание</span></label><input id="settingMotion" type="checkbox" ${prefs.reducedMotion ? "checked" : ""}/></div><div class="setting-row"><div><strong>Голоса под камнем</strong><span>Процедурный dungeon synth и звуки ритуала</span></div><button class="secondary-button" id="settingSound" aria-pressed="${!this.muted}">${this.muted ? "ВКЛЮЧИТЬ ЗВУК" : "ВЫКЛЮЧИТЬ ЗВУК"}</button></div></div><p class="settings-note">Изменения сохраняются автоматически. Bayer-дизеринг остаётся включённым для мягких переходов в тенях.</p><button class="primary-button" data-close-dialog>СОХРАНИТЬ ТИШИНУ ${icon("arrow")}</button>`, { className: "settings-dialog", eyebrow: "НАСТРОЙКИ" });
+    this.openDialog("Свойства оттиска", `<p class="dialog-intro">Настройте то, как темнота смотрит на вас.</p><div class="settings-form"><div class="setting-row run-setting"><label for="seedValue"><strong>Память спуска</strong><span>${this.runSaved ? "Сохранено в этом браузере. Можно закрыть страницу." : "Хранилище недоступно: спуск живёт только в этой вкладке."}</span></label><input id="seedValue" aria-label="Seed текущего спуска" value="${this.runSeed}" readonly/><p>Одинаковый seed и одинаковые решения дают один и тот же путь. Свой seed можно ввести перед новым спуском.</p></div><div class="setting-row"><label for="settingGrain"><strong>Зерно бумаги</strong><span>Печатный полутон и плёночная зернистость</span></label><output id="grainValue" for="settingGrain">${Math.round(prefs.grain * 100)}%</output><input id="settingGrain" type="range" min="0" max="100" value="${Math.round(prefs.grain * 100)}"/></div><div class="setting-row"><label for="settingQuality"><strong>Детализация камеры</strong><span>Разрешение рендера и мягкость теней</span></label><select id="settingQuality"><option value="high" ${prefs.quality === "high" ? "selected" : ""}>Высокая</option><option value="balanced" ${prefs.quality === "balanced" ? "selected" : ""}>Сбалансированная</option></select></div><div class="setting-row"><label for="settingMotion"><strong>Спокойная темнота</strong><span>Убрать параллакс, тряску и мерцание</span></label><input id="settingMotion" type="checkbox" ${prefs.reducedMotion ? "checked" : ""}/></div><div class="setting-row"><div><strong>Голоса под камнем</strong><span>Процедурный dungeon synth и звуки ритуала</span></div><button class="secondary-button" id="settingSound" aria-pressed="${!this.muted}">${this.muted ? "ВКЛЮЧИТЬ ЗВУК" : "ВЫКЛЮЧИТЬ ЗВУК"}</button></div></div><p class="settings-note">Изменения сохраняются автоматически. Bayer-дизеринг остаётся включённым для мягких переходов в тенях.</p><button class="primary-button" data-close-dialog>СОХРАНИТЬ ТИШИНУ ${icon("arrow")}</button>`, { className: "settings-dialog", eyebrow: "НАСТРОЙКИ" });
     el("settingGrain").addEventListener("input", () => { prefs.grain = Number((el("settingGrain") as HTMLInputElement).value) / 100; el("grainValue").textContent = `${Math.round(prefs.grain * 100)}%`; savePreferences(prefs); });
     el("settingQuality").addEventListener("change", () => { prefs.quality = (el("settingQuality") as HTMLSelectElement).value === "balanced" ? "balanced" : "high"; savePreferences(prefs); });
     el("settingMotion").addEventListener("change", () => { prefs.reducedMotion = (el("settingMotion") as HTMLInputElement).checked; savePreferences(prefs); });
     el("settingSound").addEventListener("click", this.cb.onMusicToggle);
   }
 
-  confirmRestart(onRestart: () => void): void {
-    this.openDialog("Переписать эту страницу?", `<p class="dialog-lore">Текущий спуск будет забыт. Все собранные карты останутся под камнем.</p><div class="confirm-actions"><button class="secondary-button" data-close-dialog>ОСТАТЬСЯ</button><button class="primary-button" id="confirmRestart">НАЧАТЬ ЗАНОВО ${icon("restart")}</button></div>`, { className: "confirm-dialog", eyebrow: "НОВЫЙ СПУСК" });
-    el("confirmRestart").addEventListener("click", () => { this.hideOverlays(); onRestart(); }, { once: true });
+  confirmRestart(seed: number, onRestart: (seed: number) => void): void {
+    this.openDialog("Переписать эту страницу?", `<p class="dialog-lore">Текущий спуск будет забыт. Все собранные карты останутся под камнем.</p><div class="seed-form"><label for="restartSeed" class="micro-label">SEED СЛЕДУЮЩЕГО СПУСКА</label><div><input id="restartSeed" type="text" inputmode="numeric" maxlength="10" value="${seed}" autocomplete="off" spellcheck="false"/><button class="secondary-button" id="randomizeSeed">ДРУГОЙ SEED</button></div><p>Оставьте прежний номер, чтобы повторить путь. Допустимы целые числа от 0 до 4294967295.</p></div><div class="confirm-actions"><button class="secondary-button" data-close-dialog>ОСТАТЬСЯ</button><button class="primary-button" id="confirmRestart">НАЧАТЬ ЗАНОВО ${icon("restart")}</button></div>`, { className: "confirm-dialog", eyebrow: "НОВЫЙ СПУСК" });
+    const input = el("restartSeed") as HTMLInputElement;
+    el("randomizeSeed").addEventListener("click", () => { input.value = String(newRunSeed(Number(input.value))); input.setCustomValidity(""); });
+    input.addEventListener("input", () => input.setCustomValidity(""));
+    el("confirmRestart").addEventListener("click", () => {
+      const value = input.value.trim(); const next = Number(value);
+      if (!/^\d{1,10}$/.test(value) || !Number.isSafeInteger(next) || next < 0 || next > 0xffffffff) {
+        input.setCustomValidity("Введите целый seed от 0 до 4294967295."); input.reportValidity(); return;
+      }
+      this.hideOverlays(); onRestart(next);
+    });
   }
 
-  dispose(): void { this.abort.abort(); window.clearTimeout(this.bannerTimer); this.dialog.remove(); }
+  dispose(): void { this.motion.dispose(); this.abort.abort(); window.clearTimeout(this.bannerTimer); this.dialog.remove(); }
 }

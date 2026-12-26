@@ -13,32 +13,21 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { Layer } from "@babylonjs/core/Layers/layer";
 import "@babylonjs/core/Culling/ray";
-import type { CardInstance, EnemyDef } from "../game/types";
-import { cardDef } from "../game/cards";
+import type { EnemyDef } from "../game/types";
 import { TweenManager, easeOutCubic, easeInOut } from "./tween";
-import { CHAMBER_URL, CARD_BACK_URL, cardArtURL, getEnemyImageURL } from "./textures";
+import { CHAMBER_URL, CARD_BACK_URL, getEnemyImageURL } from "./textures";
 import { RitualChamber, material } from "./RitualChamber";
 import { PrintPostProcess } from "./PrintPostProcess";
 import { RitualSeal } from "./RitualSeal";
-import { CARD_REST_PITCH, CARD_READER_PITCH, CARD_LIFT, CARD_ADVANCE, physicalHandSlot } from "./handLayout";
 import { readPreferences, type Preferences } from "../preferences";
 
 export interface TableCallbacks {
-  onCardPicked: (uid: number) => void;
-  onCardHover: (uid: number | null, x: number, y: number) => void;
   onEnemyPicked: () => void;
   onEnemyHover: (hover: boolean) => void;
 }
-interface PhysicalCard {
-  uid: number;
-  root: TransformNode;
-  face: Mesh;
-  hit: Mesh;
-  mats: StandardMaterial[];
-}
 type EnemyAnimation = "spawn" | "idle" | "hit" | "attack" | "block" | "death";
-const DRAW = new Vector3(2.0, 0.48, 0.95);
-const DISCARD = new Vector3(-2.0, 0.48, 0.95);
+const DRAW = new Vector3(1.72, 0.48, 1.25);
+const DISCARD = new Vector3(-1.72, 0.48, 1.25);
 
 /** The presentation boundary. The deterministic combat engine never knows about Babylon. */
 export class TableScene {
@@ -53,12 +42,7 @@ export class TableScene {
   private prefs = readPreferences();
   private observer: ResizeObserver;
   private abort = new AbortController();
-  private cards = new Map<number, PhysicalCard>();
-  private cardOrder: number[] = [];
-  private leaving = new Set<number>();
   private textureCache = new Map<string, Texture>();
-  private selected: number | null = null;
-  private hovered: number | null = null;
   private enemyRoot: TransformNode | null = null;
   private enemyMat: StandardMaterial | null = null;
   private enemyTex: Texture | null = null;
@@ -100,9 +84,9 @@ export class TableScene {
     this.scene.imageProcessingConfiguration.toneMappingType = 1;
     this.scene.imageProcessingConfiguration.exposure = 1.12;
     this.scene.imageProcessingConfiguration.contrast = 1.12;
-    this.camera = new FreeCamera("Reader's view", new Vector3(0, 3.35, 8.6), this.scene);
+    this.camera = new FreeCamera("Reader's view", new Vector3(0, 3.3, 7.35), this.scene);
     this.camera.minZ = 0.08; this.camera.maxZ = 45; this.camera.fov = 0.67;
-    this.camera.setTarget(new Vector3(0, 1.55, 0));
+    this.camera.setTarget(new Vector3(0, 1.95, 0));
     this.background = new Layer("The distant vault — illustrated matte", CHAMBER_URL, this.scene, true, new Color4(0.91, 0.94, 0.91, 1));
     this.background.texture!.wrapU = Texture.CLAMP_ADDRESSMODE;
     this.background.texture!.wrapV = Texture.CLAMP_ADDRESSMODE;
@@ -149,10 +133,10 @@ export class TableScene {
     this.yaw += (this.targetYaw + this.pointer.x * parallax - this.yaw) * smooth;
     this.pitch += (this.targetPitch + this.pointer.y * parallax * 0.5 - this.pitch) * smooth;
     const aspect = this.engine.getAspectRatio(this.camera);
-    const radius = aspect < 1.1 ? 8.6 * Math.min(1.35, 1.12 / aspect) : 8.6;
+    const radius = aspect < 1.1 ? 7.35 * Math.min(1.35, 1.12 / aspect) : 7.35;
     const shake = this.prefs.reducedMotion ? 0 : this.shake;
-    this.camera.position.set(Math.sin(this.yaw) * radius + Math.sin(this.time * 70) * shake, 3.35 + this.pitch * 4 + Math.cos(this.time * 83) * shake * 0.6, Math.cos(this.yaw) * radius);
-    this.camera.setTarget(new Vector3(0, 1.55, 0));
+    this.camera.position.set(Math.sin(this.yaw) * radius + Math.sin(this.time * 70) * shake, 3.3 + this.pitch * 3 + Math.cos(this.time * 83) * shake * 0.6, Math.cos(this.yaw) * radius);
+    this.camera.setTarget(new Vector3(0, 1.95, 0));
     this.shake *= Math.exp(-dt / 100);
     const backgroundTexture = this.background.texture;
     if (backgroundTexture instanceof Texture) {
@@ -167,7 +151,7 @@ export class TableScene {
     if (this.disposed) return;
     this.engine.resize();
     const aspect = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
-    this.camera.fov = Math.min(0.67, 0.53 + this.canvas.clientHeight / 2500);
+    this.camera.fov = Math.min(0.70, 0.65 + this.canvas.clientHeight / 8000);
     const imageAspect = 16 / 9;
     // Layer.scale changes clip-space geometry and UVs together; it does NOT implement cover.
     // Crop in the texture matrix, preserving circular moons and undistorted architecture.
@@ -194,15 +178,15 @@ export class TableScene {
   private buildPile(position: Vector3, discarded: boolean): TransformNode {
     const root = new TransformNode(discarded ? "Discard pile" : "Draw pile", this.scene);
     root.position.copyFrom(position);
-    const paper = material(this.scene, "Deck page edges", "#3a3c2e", 0.04);
-    const back = material(this.scene, "Printed deck back", "#747c59", 0.12);
+    const paper = material(this.scene, "Deck page edges", "#77735a", 0.12);
+    const back = material(this.scene, "Printed deck back", "#c4c3a1", 0.30);
     back.diffuseTexture = this.cachedTexture(CARD_BACK_URL);
     for (let i = 0; i < 5; i++) {
-      const card = CreateBox("Stacked card", { width: 0.49, height: 0.018, depth: 0.73 }, this.scene);
+      const card = CreateBox("Stacked card", { width: 0.58, height: 0.018, depth: 0.86 }, this.scene);
       card.parent = root; card.position.y = i * 0.02; card.rotation.y = (i - 2) * (discarded ? 0.09 : 0.018);
       card.material = paper; card.isPickable = false;
       if (i === 4) {
-        const top = CreatePlane("Top card back", { width: 0.475, height: 0.715 }, this.scene);
+        const top = CreatePlane("Top card back", { width: 0.56, height: 0.84 }, this.scene);
         top.parent = card; top.position.y = 0.010; top.rotation.x = Math.PI / 2;
         top.material = back; top.isPickable = false;
       }
@@ -217,118 +201,31 @@ export class TableScene {
     this.discardPile.scaling.y = Math.max(0.5, Math.min(2, discard / 5));
   }
 
-  private makeCard(instance: CardInstance): PhysicalCard {
-    const root = new TransformNode(`Physical card ${instance.uid}`, this.scene);
-    root.position.copyFrom(DRAW); root.rotation.x = Math.PI / 2;
-    const bodyMat = material(this.scene, "Charcoal card stock", "#25291f", 0.04);
-    const body = CreateBox("Card edge", { width: 0.47, height: 0.70, depth: 0.010 }, this.scene);
-    body.parent = root; body.material = bodyMat; body.isPickable = false;
-    const mat = material(this.scene, "Copperplate card face", "#b6b69c", 0.15);
-    mat.diffuseTexture = this.cachedTexture(cardArtURL(cardDef(instance.defId)));
-    mat.backFaceCulling = false;
-    const face = CreatePlane("Illustrated card face", { width: 0.47, height: 0.70 }, this.scene);
-    face.parent = root; face.position.z = -0.008; face.material = mat;
-    face.metadata = { uid: instance.uid, cardFace: true };
-    // This non-rendering plane is intentionally NOT parented to the animated
-    // card. Our explicit pick predicate opts it in despite isVisible=false.
-    // Keep the rest footprint selectable while the illustrated leaf lifts.
-    const hit = CreatePlane(`Card hit area ${instance.uid}`, { width: 0.49, height: 0.74 }, this.scene);
-    hit.isVisible = false;
-    hit.metadata = { uid: instance.uid, cardHit: true };
-    return { uid: instance.uid, root, face, hit, mats: [bodyMat, mat] };
+  projectPile(pile: "draw" | "discard"): { x: number; y: number; width: number } {
+    const world = (pile === "draw" ? DRAW : DISCARD).add(new Vector3(0, 0.1, 0));
+    const center = this.project(world);
+    const edge = this.project(world.add(new Vector3(0.29, 0, 0)));
+    return { ...center, width: Math.abs(edge.x - center.x) * 2 };
   }
 
-  private slot(index: number, count: number): { position: Vector3; angle: number } {
-    const slot = physicalHandSlot(index, count);
-    return { position: new Vector3(slot.x, slot.y, slot.z), angle: slot.angle };
+  pulsePile(pile: "draw" | "discard"): void {
+    if (this.prefs.reducedMotion) return;
+    const root = pile === "draw" ? this.drawPile : this.discardPile;
+    const angle = pile === "draw" ? 0.16 : -0.2;
+    void this.tweens.add(310, k => { root.rotation.y = angle + Math.sin(k * Math.PI) * 0.055; }, { tag: `pile:${pile}`, ease: easeOutCubic });
   }
 
-  private moveCard(card: PhysicalCard, position: Vector3, pitch: number, angle: number, scale: number, duration: number, delay = 0): Promise<void> {
-    const from = card.root.position.clone(), startRotation = card.root.rotation.clone(), startScale = card.root.scaling.x;
-    return this.tweens.add(this.prefs.reducedMotion ? 40 : duration, (k) => {
-      if (card.root.isDisposed()) return;
-      Vector3.LerpToRef(from, position, k, card.root.position);
-      card.root.rotation.x = startRotation.x + (pitch - startRotation.x) * k;
-      card.root.rotation.y = startRotation.y + (angle - startRotation.y) * k;
-      card.root.scaling.setAll(startScale + (scale - startScale) * k);
-    }, { tag: `card:${card.uid}`, ease: easeOutCubic, delay: this.prefs.reducedMotion ? 0 : delay });
-  }
-
-  private layoutHand(): void {
-    const order = this.cardOrder.filter((uid) => !this.leaving.has(uid));
-    order.forEach((uid, i) => {
-      const card = this.cards.get(uid);
-      if (!card) return;
-      const slot = this.slot(i, order.length), active = uid === this.hovered || uid === this.selected;
-      card.hit.position.copyFrom(slot.position);
-      card.hit.rotation.set(CARD_REST_PITCH, slot.angle, 0);
-      if (active) { slot.position.y += CARD_LIFT; slot.position.z += CARD_ADVANCE; }
-      card.mats[1].emissiveColor = Color3.FromHexString(uid === this.selected ? "#b7ce86" : "#c6c1a9").scale(active ? 0.28 : 0.12);
-      void this.moveCard(card, slot.position, active ? CARD_READER_PITCH : CARD_REST_PITCH, slot.angle, active ? 1.05 : 1, 180);
-    });
-  }
-
-  syncHand(instances: CardInstance[], options?: { fromDeck?: boolean; instant?: boolean }): void {
-    const keep = new Set(instances.map((card) => card.uid));
-    for (const [uid, card] of this.cards) if (!keep.has(uid) && !this.leaving.has(uid)) this.disposeCard(card);
-    this.cardOrder = instances.map((card) => card.uid);
-    instances.forEach((instance, i) => {
-      if (this.cards.has(instance.uid)) return;
-      const card = this.makeCard(instance); this.cards.set(instance.uid, card);
-      const slot = this.slot(i, instances.length);
-      card.hit.position.copyFrom(slot.position); card.hit.rotation.set(CARD_REST_PITCH, slot.angle, 0);
-      if (options?.instant) { card.root.position.copyFrom(slot.position); card.root.rotation.set(CARD_REST_PITCH, slot.angle, 0); }
-      else void this.moveCard(card, slot.position, CARD_REST_PITCH, slot.angle, 1, 420, i * 45);
-    });
-    if (!options?.fromDeck) this.layoutHand();
-  }
-
-  setSelected(uid: number | null): void { this.selected = uid; this.layoutHand(); }
-  setHover(uid: number | null): void { if (this.hovered !== uid) { this.hovered = uid; this.layoutHand(); } }
-
-  async playCardAnim(uid: number, exhaust: boolean): Promise<void> {
-    const card = this.cards.get(uid);
-    if (!card) return;
-    this.leaving.add(uid); card.hit.setEnabled(false); this.cardOrder = this.cardOrder.filter((id) => id !== uid); this.layoutHand();
-    await this.moveCard(card, new Vector3(0, 1.3, 0.8), 0.35, 0, 1.65, 250);
-    if (card.root.isDisposed()) return;
-    this.burst(new Vector3(0, 1.3, 0.8), exhaust ? "#b7e64a" : "#bdb69c", 28, 0.65);
-    await this.moveCard(card, exhaust ? new Vector3(0, 2.2, 0.2) : DISCARD, exhaust ? -0.3 : Math.PI / 2, -0.25, exhaust ? 0 : 1, 270);
-    this.leaving.delete(uid); this.disposeCard(card);
-  }
-
-  async discardHandAnim(uids: number[]): Promise<void> {
-    this.cardOrder = [];
-    await Promise.all(uids.map(async (uid, i) => {
-      const card = this.cards.get(uid); if (!card) return;
-      this.leaving.add(uid); card.hit.setEnabled(false);
-      await this.moveCard(card, DISCARD, Math.PI / 2, -0.2, 1, 260, i * 24);
-      this.leaving.delete(uid); this.disposeCard(card);
-    }));
-  }
-
-  clearHandInstant(): void {
-    this.tweens.clear();
-    for (const card of [...this.cards.values()]) this.disposeCard(card);
-    this.cardOrder = []; this.leaving.clear(); this.selected = null; this.hovered = null;
-  }
-
-  private disposeCard(card: PhysicalCard): void {
-    this.tweens.cancelTag(`card:${card.uid}`);
-    card.hit.dispose(); card.root.dispose(false, false);
-    for (const mat of card.mats) mat.dispose(false, false);
-    this.cards.delete(card.uid);
-  }
+  hideDefeatedEnemy(): void { this.enemyRoot?.setEnabled(false); }
 
   async spawnEnemy(def: EnemyDef): Promise<void> {
     this.disposeEnemy();
     const root = new TransformNode(def.title, this.scene);
     root.position.set(0, 0.40, -0.30);
     this.enemyRoot = root;
-    const height = def.boss ? 3.25 : def.elite ? 3.1 : 2.9;
+    const height = def.boss ? 3.85 : def.elite ? 3.75 : 3.65;
     const texture = new Texture(getEnemyImageURL(def.archetype), this.scene, false, true);
     texture.hasAlpha = true; this.enemyTex = texture;
-    const mat = material(this.scene, "Printed bestiary apparition", "#bbbfa7", 0.5);
+    const mat = material(this.scene, "Printed bestiary apparition", "#c5c7b1", 0.5);
     mat.diffuseTexture = texture; mat.emissiveTexture = texture;
     mat.useAlphaFromDiffuseTexture = true;
     mat.transparencyMode = Material.MATERIAL_ALPHATESTANDBLEND;
@@ -409,7 +306,7 @@ export class TableScene {
     particles.start();
   }
 
-  projectEnemy(): { x: number; y: number } { return this.project(new Vector3(0, 2.0, -0.1)); }
+  projectEnemy(): { x: number; y: number } { return this.project(new Vector3(0, 2.5, -0.1)); }
   projectPlayer(): { x: number; y: number } { return this.project(new Vector3(0, 0.65, 1.8)); }
   private project(world: Vector3): { x: number; y: number } {
     const p = Vector3.TransformCoordinates(world, this.scene.getTransformMatrix());
@@ -431,15 +328,7 @@ export class TableScene {
   private bindPointer(): void {
     const signal = this.abort.signal;
     let down = new Vector2(), origin = new Vector2(), pointerId: number | null = null, dragging = false;
-    const pick = (x: number, y: number) => this.scene.pick(x, y, (mesh) => {
-      if (!mesh.isEnabled()) return false;
-      const meta = mesh.metadata;
-      if (meta?.enemy) return true;
-      if (meta?.uid === undefined || this.leaving.has(meta.uid)) return false;
-      // Stable resting footprint + the visible raised face. The union cannot
-      // fall out from under a stationary pointer when a hover tween runs.
-      return !!meta.cardHit || !!meta.cardFace && (meta.uid === this.hovered || meta.uid === this.selected);
-    });
+    const pick = (x: number, y: number) => this.scene.pick(x, y, (mesh) => mesh.isEnabled() && !!mesh.metadata?.enemy);
     this.canvas.addEventListener("pointerdown", (event) => {
       if (event.button !== 0 || pointerId !== null) return;
       down.set(event.clientX, event.clientY); origin.set(this.targetYaw, this.targetPitch);
@@ -458,20 +347,18 @@ export class TableScene {
       const hit = pick(event.clientX - rect.left, event.clientY - rect.top);
       const meta = hit?.pickedMesh?.metadata;
       this.cb.onEnemyHover(!!meta?.enemy);
-      this.cb.onCardHover(meta?.uid ?? null, event.clientX, event.clientY);
     }, { signal });
     this.canvas.addEventListener("pointerup", (event) => {
       if (pointerId !== event.pointerId) return;
       if (!dragging) {
         const rect = this.canvas.getBoundingClientRect(), hit = pick(event.clientX - rect.left, event.clientY - rect.top), meta = hit?.pickedMesh?.metadata;
-        if (meta?.uid !== undefined) this.cb.onCardPicked(meta.uid);
-        else if (meta?.enemy) this.cb.onEnemyPicked();
+        if (meta?.enemy) this.cb.onEnemyPicked();
       }
       if (this.canvas.hasPointerCapture(event.pointerId)) this.canvas.releasePointerCapture(event.pointerId);
       pointerId = null;
     }, { signal });
     this.canvas.addEventListener("pointercancel", () => { pointerId = null; dragging = false; }, { signal });
-    this.canvas.addEventListener("pointerleave", () => { this.pointer.set(0, 0); this.cb.onEnemyHover(false); this.cb.onCardHover(null, 0, 0); }, { signal });
+    this.canvas.addEventListener("pointerleave", () => { this.pointer.set(0, 0); this.cb.onEnemyHover(false); }, { signal });
   }
 
   dispose(): void {

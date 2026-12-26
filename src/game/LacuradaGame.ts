@@ -4,8 +4,9 @@ import { Hud, intentLabel } from "../ui/Hud";
 import { CombatEngine } from "./combatEngine";
 import { STARTER_DECK, cardDef, rollRewards } from "./cards";
 import { DEPTHS, ENCOUNTERS } from "./enemies";
-import type { CardDef, CombatPhase, GameEvent } from "./types";
+import type { CardDef, CombatPhase, GameEvent, SeededRandom } from "./types";
 import { mulberry32 } from "./types";
+import { RUN_FORMAT, newRunSeed, readRun, writeRun, type RunSnapshot, type RunStage } from "./runStorage";
 
 /* ------------------------------------------------------------------ */
 /*  LACURADA — run orchestration: chamber → 8 depths → rewards →         */
@@ -24,7 +25,11 @@ export class LacuradaGame {
   private audio: DungeonSynth;
   private hud: Hud;
 
-  private rng: () => number = mulberry32((Date.now() % 2147483647) || 1);
+  private seed = newRunSeed();
+  private rng: SeededRandom = mulberry32(this.seed);
+  private stage: RunStage = "interlude";
+  private rewardIds: string[] = [];
+  private reveal: (() => Promise<void>) | undefined;
   private engine: CombatEngine | null = null;
   private runDeck: string[] = [...STARTER_DECK];
   private playerMaxHp = START_HP;
@@ -63,8 +68,9 @@ export class LacuradaGame {
         const title = pile === "draw" ? "Колода добора" : pile === "discard" ? "То, что вернулось в прах" : "Истлевшие страницы";
         this.hud.showDeck(cards.map(card => card.defId), () => {}, title);
       },
-      onRestart: () => this.hud.confirmRestart(() => void this.restartRun()),
+      onRestart: () => this.hud.confirmRestart(this.seed, (seed) => void this.restartRun(seed)),
     });
+    this.hud.setPileSource(() => this.table.projectPile("draw"));
     window.addEventListener("mousemove", (e) => {
       this.lastMouse = { x: e.clientX, y: e.clientY };
       if (this.hoverUid !== null && this.engine) {
@@ -77,39 +83,88 @@ export class LacuradaGame {
 
   /* ---------------- run lifecycle ---------------- */
 
-  /** Open directly onto the playable spread. Audio is opt-in, never autoplayed. */
-  async start(): Promise<void> {
+  /** Audio remains opt-in even when restoring a saved descent. Reveal the
+   * chamber BEFORE the first deal, not underneath the loading screen. */
+  async start(onReveal?: () => Promise<void>): Promise<void> {
+    this.reveal = onReveal;
     this.audio.setMuted(true);
     this.hud.setMusicMuted(true);
-    this.resetRunState();
     this.hud.clearLog();
+    const saved = readRun();
+    if (saved.run) { await this.restoreRun(saved.run); return; }
+    this.resetRunState(this.seed);
+    if (saved.issue === "invalid") this.hud.log("Повреждённая или устаревшая запись отложена. Открыт новый спуск.", "sys");
+    if (saved.issue === "unavailable") this.hud.log("Браузер не разрешает запись. Этот спуск сохранится только до закрытия вкладки.", "sys");
     await this.startDepth(0, false);
   }
 
-  private async restartRun(): Promise<void> {
+  private async revealOnce(): Promise<void> {
+    const reveal = this.reveal; this.reveal = undefined;
+    await reveal?.();
+  }
+
+  private async restartRun(seed = newRunSeed(this.seed)): Promise<void> {
     document.body.classList.remove("pre-run");
-    this.hud.hideOverlays();
-    this.hud.hideTooltip();
+    this.hud.hideOverlays(); this.hud.hideTooltip(); this.hud.clearHandInstant();
     if (!this.audio.muted) this.audio.start();
-    this.resetRunState();
+    this.resetRunState(seed);
     this.hud.clearLog();
-    this.table.clearHandInstant();
     await this.startDepth(0, false);
   }
 
-  private resetRunState(): void {
+  private resetRunState(seed: number): void {
     this.session++;
+    this.seed = seed >>> 0; this.rng = mulberry32(this.seed);
+    this.stage = "interlude"; this.rewardIds = [];
     this.runDeck = [...STARTER_DECK];
-    this.playerMaxHp = START_HP;
-    this.playerHp = START_HP;
-    this.depthIndex = 0;
-    this.selectedUid = null;
-    this.hoverUid = null;
-    this.busy = false;
-    this.inCombat = false;
-    this.kills = 0;
-    this.turnsPlayed = 0;
-    this.lastIntentKey = "";
+    this.playerMaxHp = START_HP; this.playerHp = START_HP;
+    this.depthIndex = 0; this.selectedUid = null; this.hoverUid = null;
+    this.busy = false; this.inCombat = false;
+    this.kills = 0; this.turnsPlayed = 0; this.lastIntentKey = "";
+  }
+
+  /** Commit the complete result of one rules action synchronously. Presentation
+   * is cancellable; the rules and reward roll have already happened exactly once. */
+  private checkpoint(): void {
+    if (!this.engine || this.disposed) return;
+    if (this.stage === "combat") {
+      this.playerHp = Math.max(0, this.engine.player.hp);
+      if (this.engine.phase === "won") {
+        this.kills++;
+        this.stage = this.engine.enemyDef.boss ? "won" : "reward";
+        this.rewardIds = this.stage === "reward" ? rollRewards(this.rng, 3).map(card => card.id) : [];
+      } else if (this.engine.phase === "lost") this.stage = "lost";
+    }
+    const run: RunSnapshot = { ...RUN_FORMAT, seed: this.seed, rngState: this.rng.state, stage: this.stage,
+      depthIndex: this.depthIndex, runDeck: [...this.runDeck], playerHp: this.playerHp, playerMaxHp: this.playerMaxHp,
+      kills: this.kills, turnsPlayed: this.turnsPlayed, rewardIds: [...this.rewardIds], combat: this.engine.snapshot() };
+    this.hud.setRunInfo(this.seed, writeRun(run));
+  }
+
+  private async restoreRun(run: RunSnapshot): Promise<void> {
+    const session = ++this.session;
+    this.seed = run.seed; this.rng = mulberry32(run.rngState);
+    this.stage = run.stage; this.rewardIds = [...run.rewardIds];
+    this.runDeck = [...run.runDeck]; this.playerHp = run.playerHp; this.playerMaxHp = run.playerMaxHp;
+    this.depthIndex = run.depthIndex; this.kills = run.kills; this.turnsPlayed = run.turnsPlayed;
+    this.engine = CombatEngine.restore(run.combat, ENCOUNTERS[this.depthIndex], this.rng);
+    this.inCombat = this.stage === "combat"; this.busy = true; this.lastIntentKey = "";
+    this.hud.clearHandInstant();
+    const depth = DEPTHS[this.depthIndex], def = this.engine.enemyDef;
+    this.table.setDepth(depth.placeEn, depth.depth, !!def.boss);
+    this.sync(true);
+    await this.table.spawnEnemy(def);
+    if (session !== this.session) return;
+    if (this.stage === "reward" || this.stage === "won") this.table.hideDefeatedEnemy();
+    await this.revealOnce();
+    if (session !== this.session) return;
+    this.busy = false; this.sync(true);
+    this.checkpoint();
+    this.hud.log(`Камень помнит. Глубина ${depth.depth}, ход ${this.engine.turn}. Seed ${this.seed}.`, "sys");
+    if (this.stage === "interlude") this.hud.showInterlude(depth, def, () => void this.beginCombat());
+    else if (this.stage === "reward") this.presentReward();
+    else if (this.stage === "won" || this.stage === "lost") this.presentOutcome(this.stage === "won");
+    else this.refreshHint();
   }
 
   private createEngineForDepth(idx: number): void {
@@ -129,49 +184,42 @@ export class LacuradaGame {
 
   private async startDepth(idx: number, interlude: boolean): Promise<void> {
     const session = ++this.session;
-    this.depthIndex = idx;
-    this.inCombat = false;
-    this.selectedUid = null;
-    this.busy = true;
-    this.table.clearHandInstant();
-    this.table.setSelected(null);
-    const depth = DEPTHS[idx];
-    const def = ENCOUNTERS[idx];
+    this.depthIndex = idx; this.inCombat = false; this.selectedUid = null; this.hoverUid = null;
+    this.busy = true; this.stage = "interlude"; this.rewardIds = [];
+    this.hud.clearHandInstant(); this.hud.hideTooltip();
+    const depth = DEPTHS[idx], def = ENCOUNTERS[idx];
     this.createEngineForDepth(idx);
     this.table.setDepth(depth.placeEn, depth.depth, !!def.boss);
+    this.lastIntentKey = "";
+    this.checkpoint(); // commits a reward selection / new seed before spawning
+    this.sync();
     await this.table.spawnEnemy(def);
     if (session !== this.session) return;
-    this.lastIntentKey = "";
-    this.pushIntent(true);
-    this.sync();
+    await this.revealOnce();
+    if (session !== this.session) return;
     this.hud.log(`— Глубина ${depth.depth}: ${depth.place} —`, "sys");
-    this.busy = false;
     if (interlude) {
+      this.busy = false; this.sync();
       this.hud.showInterlude(depth, def, () => void this.beginCombat());
-    } else {
-      await this.beginCombat();
-    }
+    } else await this.beginCombat();
   }
 
   private async beginCombat(): Promise<void> {
-    if (!this.engine || this.inCombat) return;
-    this.inCombat = true;
+    if (!this.engine || this.inCombat || this.disposed) return;
+    const session = this.session;
+    this.inCombat = true; this.busy = true; this.stage = "combat";
     this.turnsPlayed++;
     const def = this.engine.enemyDef;
     const events = this.engine.startCombat();
-    this.audio.draw();
-    this.table.syncHand(this.engine.hand, { fromDeck: true });
+    this.checkpoint();
+    this.audio.draw(); this.table.pulsePile("draw");
     for (const ev of events) if (ev.message) this.hud.log(ev.message, "sys");
     if (this.depthIndex > 0) this.hud.banner(def.name, DEPTHS[this.depthIndex].place, def.boss ? "boss" : "enemy");
     this.sync();
-    if (this.depthIndex === 0 && this.engine.turn === 1) {
-      this.hud.setHint("Выберите карту. Пусть камень запомнит.");
-      this.hud.log("Подсказка: клик по карте выбирает её. Атаки требуют клика по врагу сверху.", "sys");
-    } else {
-      this.refreshHint();
-    }
-    await sleep(450);
-    this.sync();
+    await this.hud.whenHandSettled();
+    if (session !== this.session) return;
+    this.busy = false; this.sync(); this.refreshHint();
+    if (this.depthIndex === 0 && this.engine.turn === 1) this.hud.log("Подсказка: клик по карте выбирает её. Атаки требуют клика по врагу сверху.", "sys");
   }
 
   private currentPhase(): CombatPhase {
@@ -180,19 +228,20 @@ export class LacuradaGame {
 
   /* ---------------- synchronisation ---------------- */
 
-  private sync(): void {
+  private sync(instantHand = false): void {
     if (!this.engine || this.disposed) return;
     const e = this.engine;
     this.pushIntent();
     this.hud.sync(e, {
       depth: DEPTHS[this.depthIndex],
       selectedUid: this.selectedUid,
-      busy: this.busy,
+      busy: this.busy || !this.inCombat,
       drawCount: e.drawPile.length,
       discardCount: e.discardPile.length,
       exhaustCount: e.exhaustPile.length,
       deckTotal: this.runDeck.length,
       targeting: this.selectedUid !== null && e.phase === "player",
+      instantHand,
     });
     this.table.setPiles(e.drawPile.length, e.discardPile.length);
     this.table.setTargeting(this.selectedUid !== null && !this.busy && e.phase === "player" && this.inCombat);
@@ -251,7 +300,6 @@ export class LacuradaGame {
       this.toggleMusic();
     } else if (e.key === "Escape") {
       this.selectedUid = null;
-      this.table.setSelected(null);
       this.hud.hideTooltip();
       this.sync();
       this.refreshHint();
@@ -269,7 +317,6 @@ export class LacuradaGame {
   setHover(uid: number | null, x: number, y: number): void {
     if (this.hoverUid !== uid) {
       this.hoverUid = uid;
-      this.table.setHover(uid);
     }
     if (uid !== null && this.engine) {
       const inst = this.engine.hand.find((c) => c.uid === uid);
@@ -277,11 +324,6 @@ export class LacuradaGame {
     } else {
       this.hud.hideTooltip();
     }
-  }
-
-  on3DCardHover(uid: number | null, x: number, y: number): void {
-    this.lastMouse = { x, y };
-    this.setHover(uid, x, y);
   }
 
   on3DEnemyHover(hover: boolean): void {
@@ -316,7 +358,6 @@ export class LacuradaGame {
       }
       this.selectedUid = uid;
       this.audio.select();
-      this.table.setSelected(uid);
       this.sync();
       this.refreshHint();
       return;
@@ -338,11 +379,6 @@ export class LacuradaGame {
     else this.hud.setHint("Сначала выберите карту атаки. Затем укажите на существо.");
   }
 
-  on3DCardPicked(uid: number): void {
-    this.lastMouse = { x: this.lastMouse.x, y: this.lastMouse.y };
-    this.onCardClicked(uid);
-  }
-
   /* ---------------- flows ---------------- */
 
   private async playCardFlow(uid: number): Promise<void> {
@@ -353,7 +389,6 @@ export class LacuradaGame {
     const def: CardDef = cardDef(inst.defId);
     this.busy = true;
     this.selectedUid = null;
-    this.table.setSelected(null);
     this.hud.hideTooltip();
     this.sync();
     this.refreshHint();
@@ -366,10 +401,17 @@ export class LacuradaGame {
       this.sync();
       return;
     }
+    this.hud.freezeHand(true);
+    this.checkpoint();
     this.audio.playCard();
-    await this.table.playCardAnim(uid, def.exhaust || def.type === "power");
+    await this.hud.playCardAnim(uid, def, this.table.projectPlayer(), this.table.projectEnemy(), this.table.projectPile("discard"));
     if (session !== this.session) return;
+    if (!def.exhaust && def.type !== "power") this.table.pulsePile("discard");
     await this.processEvents(result.events, session);
+    if (session !== this.session) return;
+    this.hud.freezeHand(false);
+    this.sync();
+    await this.hud.whenHandSettled();
     if (session !== this.session) return;
     this.busy = false;
     this.sync();
@@ -385,19 +427,24 @@ export class LacuradaGame {
     const session = this.session;
     this.busy = true;
     this.selectedUid = null;
-    this.table.setSelected(null);
     this.hud.hideTooltip();
     this.sync();
     this.refreshHint();
-    const oldHand = this.engine.hand.map((c) => c.uid);
     const previousTurn = this.engine.turn;
     const events = this.engine.endPlayerTurn();
     this.turnsPlayed += this.engine.turn - previousTurn;
+    this.hud.freezeHand(true);
+    this.checkpoint();
     this.audio.shuffleSfx();
     this.hud.banner("ХОД ВРАГА", this.engine.enemyDef.name, this.engine.enemyDef.boss ? "boss" : "enemy");
-    await this.table.discardHandAnim(oldHand);
+    await this.hud.discardHandAnim(this.table.projectPile("discard"));
     if (session !== this.session) return;
+    this.table.pulsePile("discard");
     await this.processEvents(events, session);
+    if (session !== this.session) return;
+    this.hud.freezeHand(false);
+    this.sync();
+    await this.hud.whenHandSettled();
     if (session !== this.session) return;
     this.busy = false;
     this.sync();
@@ -513,10 +560,11 @@ export class LacuradaGame {
         }
         case "draw": {
           this.audio.draw();
-          if (this.engine) this.table.syncHand(this.engine.hand, { fromDeck: true });
+          this.hud.freezeHand(false);
+          this.table.pulsePile("draw");
           if (ev.message) this.hud.log(ev.message, "sys");
           this.sync();
-          await sleep(420);
+          await this.hud.whenHandSettled();
           break;
         }
         case "discardHand":
@@ -549,8 +597,6 @@ export class LacuradaGame {
     const def = this.engine.enemyDef;
     this.busy = true;
     this.inCombat = false;
-    this.playerHp = Math.max(1, this.engine.player.hp);
-    this.kills++;
     this.hud.setHint("");
     this.sync();
     await this.table.enemyDeathAnim();
@@ -561,24 +607,13 @@ export class LacuradaGame {
     this.audio.victory();
     await sleep(900);
     if (session !== this.session) return;
-    if (def.boss) {
-      this.audio.intensity = 0.35;
-      this.hud.showGameOver(
-        true,
-        "«…ибо из её страниц вылилось нечто огромное и голодное». Ты дочитал Короля Желчи до конца — и он закрылся сам.",
-        [
-          `Глубин пройдено: ${this.depthIndex + 1} из ${ENCOUNTERS.length}`,
-          `Убито тварей Вермиса: ${this.kills}`,
-          `Ходов сыграно: ${this.turnsPlayed}`,
-          `Осталось HP: ${this.engine.player.hp} · Карт в колоде: ${this.runDeck.length}`,
-        ],
-        () => void this.restartRun(),
-      );
-      this.busy = false;
-      return;
-    }
     this.busy = false;
-    const choices = rollRewards(this.rng, 3);
+    if (def.boss) { this.audio.intensity = 0.35; this.presentOutcome(true); }
+    else this.presentReward();
+  }
+
+  private presentReward(): void {
+    const choices = this.rewardIds.map(cardDef);
     this.hud.showReward(
       choices, HEAL_REWARD, MAXHP_REWARD,
       (chosen) => {
@@ -604,16 +639,12 @@ export class LacuradaGame {
   }
 
   private async advanceDepth(): Promise<void> {
-    const session = this.session;
-    await sleep(250);
-    if (session !== this.session) return;
     await this.startDepth(this.depthIndex + 1, true);
   }
 
   private async onDefeat(): Promise<void> {
     if (!this.engine) return;
     const session = this.session;
-    const def = this.engine.enemyDef;
     this.busy = true;
     this.inCombat = false;
     this.audio.intensity = 0.22;
@@ -621,18 +652,27 @@ export class LacuradaGame {
     this.sync();
     await sleep(1100);
     if (session !== this.session) return;
-    this.hud.showGameOver(
-      false,
-      `Читатель закрывает глаза на глубине ${DEPTHS[this.depthIndex].depth} — ${DEPTHS[this.depthIndex].place}. ${def.name} остался сторожить страницы.`,
-      [
-        `Достигнутая глубина: ${this.depthIndex + 1} из ${ENCOUNTERS.length} (${def.name})`,
-        `Убито тварей: ${this.kills}`,
-        `Ходов сыграно: ${this.turnsPlayed}`,
-        `Карт в колоде было: ${this.runDeck.length}`,
-      ],
-      () => void this.restartRun(),
-    );
     this.busy = false;
+    this.presentOutcome(false);
+  }
+
+  private presentOutcome(won: boolean): void {
+    if (!this.engine) return;
+    const def = this.engine.enemyDef;
+    this.hud.showGameOver(won,
+      won ? "«…ибо из её страниц вылилось нечто огромное и голодное». Ты дочитал Короля Желчи до конца — и он закрылся сам."
+        : `Читатель закрывает глаза на глубине ${DEPTHS[this.depthIndex].depth} — ${DEPTHS[this.depthIndex].place}. ${def.name} остался сторожить страницы.`,
+      won ? [
+        `Глубин пройдено: ${this.depthIndex + 1} из ${ENCOUNTERS.length}`,
+        `Убито тварей Вермиса: ${this.kills}`, `Ходов сыграно: ${this.turnsPlayed}`,
+        `Осталось HP: ${this.engine.player.hp} · Карт в колоде: ${this.runDeck.length}`, `Seed: ${this.seed}`,
+      ] : [
+        `Достигнутая глубина: ${this.depthIndex + 1} из ${ENCOUNTERS.length} (${def.name})`,
+        `Убито тварей: ${this.kills}`, `Ходов сыграно: ${this.turnsPlayed}`,
+        `Карт в колоде было: ${this.runDeck.length}`, `Seed: ${this.seed}`,
+      ],
+      (seed) => void this.restartRun(seed),
+    );
   }
 
   dispose(): void {

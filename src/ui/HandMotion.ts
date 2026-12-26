@@ -1,0 +1,154 @@
+import type { CardDef } from "../game/types";
+import { CARD_BACK_URL } from "../scene/textures";
+import { readPreferences } from "../preferences";
+
+export interface ScreenPoint { x: number; y: number; width?: number }
+const EASE = "cubic-bezier(.2,.72,.22,1)";
+
+/** One hand, not a second row of tiny 3D cards. Temporary, unpickable printed
+ * leaves bridge the actual world-space piles and the real HUD hit areas. */
+export class HandMotion {
+  private layer = document.createElement("div");
+  private animations = new Set<Animation>();
+  private pending = new Set<Promise<void>>();
+  private hidden = new Set<HTMLElement>();
+  private abort = new AbortController();
+  private generation = 0;
+
+  constructor() {
+    this.layer.id = "cardFlights";
+    this.layer.setAttribute("aria-hidden", "true");
+    this.layer.inert = true;
+    document.body.appendChild(this.layer);
+    const signal = this.abort.signal;
+    window.addEventListener("resize", () => this.clear(), { signal });
+    window.addEventListener("lacurada:preferences", () => { if (this.reduced) this.clear(); }, { signal });
+    document.addEventListener("visibilitychange", () => { if (document.hidden) this.clear(); }, { signal });
+  }
+
+  private get reduced(): boolean { return readPreferences().reducedMotion; }
+
+  private animate(node: HTMLElement, frames: Keyframe[], duration: number, delay = 0, easing = EASE): Promise<void> {
+    if (this.reduced || !node.isConnected || typeof node.animate !== "function") return Promise.resolve();
+    const animation = node.animate(frames, { duration, delay, easing, fill: "both" });
+    this.animations.add(animation);
+    const promise = animation.finished.catch(() => {}).then(() => {
+      this.animations.delete(animation); this.pending.delete(promise); animation.cancel();
+    });
+    this.pending.add(promise);
+    return promise;
+  }
+
+  private ghost(card: HTMLElement, kind: string): HTMLElement {
+    const rect = card.getBoundingClientRect();
+    const ghost = document.createElement("div");
+    ghost.className = `${card.className} card-flight flight-${kind}`;
+    ghost.style.cssText = card.style.cssText;
+    Object.assign(ghost.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` });
+    ghost.dataset.motion = kind;
+    ghost.innerHTML = `${card.innerHTML}<span class="card-flight-back"></span>`;
+    ghost.querySelector<HTMLElement>(".card-flight-back")!.style.backgroundImage = `url("${CARD_BACK_URL}")`;
+    this.layer.appendChild(ghost);
+    return ghost;
+  }
+
+  /** Keyed reconciliation calls this only for genuinely new UIDs. Repeat stat
+   * syncs never restart a deal or swap a node under a hovering pointer. */
+  deal(card: HTMLElement, source: ScreenPoint, index: number): void {
+    const rect = card.getBoundingClientRect();
+    if (this.reduced || rect.right <= 0 || rect.left >= innerWidth || !rect.width) return;
+    const ghost = this.ghost(card, "deal");
+    const dx = source.x - rect.left - rect.width / 2, dy = source.y - rect.top - rect.height / 2;
+    const scale = Math.max(0.12, Math.min(0.55, (source.width ?? 30) / rect.width));
+    const angle = parseFloat(card.style.getPropertyValue("--card-angle")) || 0;
+    ghost.dataset.originX = String(source.x); ghost.dataset.originY = String(source.y);
+    card.style.visibility = "hidden"; this.hidden.add(card);
+    const done = this.animate(ghost, [
+      { transform: `translate(${dx}px,${dy}px) scale(${scale}) rotateZ(-14deg) rotateY(180deg)`, opacity: 0.7 },
+      { transform: `translate(${dx * .44}px,${dy * .56 - 38}px) scale(.7) rotateZ(7deg) rotateY(74deg)`, opacity: 1, offset: .45 },
+      { transform: `translate(0,0) scale(1) rotateZ(${angle}deg) rotateY(0)`, opacity: 1 },
+    ], 470, index * 64);
+    void done.then(() => { card.style.removeProperty("visibility"); this.hidden.delete(card); ghost.remove(); });
+  }
+
+  reflow(before: Map<HTMLElement, DOMRect>): void {
+    if (this.reduced) return;
+    for (const [card, old] of before) {
+      if (!card.isConnected || this.hidden.has(card)) continue;
+      const rect = card.getBoundingClientRect(), dx = old.left - rect.left;
+      if (Math.abs(dx) > 1) void this.animate(card, [{ transform: `translateX(${dx}px)` }, { transform: "translateX(0)" }], 270);
+    }
+  }
+
+  async play(card: HTMLElement, def: CardDef, altar: ScreenPoint, enemy: ScreenPoint, discard: ScreenPoint): Promise<void> {
+    if (this.reduced) return;
+    const generation = this.generation;
+    const rect = card.getBoundingClientRect(), ghost = this.ghost(card, def.type === "attack" ? "strike" : "burn");
+    const destination = def.type === "attack" ? enemy : altar;
+    const dx = destination.x - rect.left - rect.width / 2, dy = destination.y - rect.top - rect.height / 2;
+    const pose = `translate(${dx}px,${dy}px) scale(.85) rotateZ(-5deg)`;
+    await this.animate(ghost, [{ transform: "translate(0,0) scale(1)" }, { transform: pose }], 205);
+    if (generation !== this.generation) { ghost.remove(); return; }
+    if (def.type === "attack") {
+      await this.animate(ghost, [
+        { transform: pose, opacity: 1 },
+        { transform: `translate(${discard.x - rect.left - rect.width / 2}px,${discard.y - rect.top - rect.height / 2}px) scale(.18) rotateZ(28deg) rotateY(70deg)`, opacity: 0 },
+      ], 200);
+    } else {
+      const hot = !!def.exhaust || def.type === "power";
+      ghost.classList.add("burning");
+      ghost.style.setProperty("--cinder", hot ? "#e89760" : "#9ac6b5");
+      const seam = document.createElement("span"); seam.className = "burn-seam"; ghost.appendChild(seam);
+      this.cinders(destination, hot);
+      const leaf = ghost.querySelector<HTMLElement>(".card-leaf")!;
+      await Promise.all([
+        this.animate(leaf, [
+          { clipPath: "polygon(0 0,100% 0,100% 100%,82% 100%,65% 100%,48% 100%,30% 100%,15% 100%,0 100%)", filter: "brightness(1.15)" },
+          { clipPath: "polygon(0 0,100% 0,100% 54%,82% 61%,65% 52%,48% 63%,30% 56%,15% 59%,0 51%)", filter: "sepia(.5) brightness(.9)", offset: .48 },
+          { clipPath: "polygon(0 0,100% 0,100% 0,82% 0,65% 0,48% 0,30% 0,15% 0,0 0)", filter: "sepia(1) brightness(.2)" },
+        ], 390, 0, "linear"),
+        this.animate(seam, [{ top: "96%", opacity: 0 }, { top: "55%", opacity: .9, offset: .45 }, { top: "0%", opacity: 0 }], 390, 0, "linear"),
+        this.animate(ghost, [{ transform: pose, opacity: 1 }, { transform: `translate(${dx}px,${dy - 26}px) scale(.82) rotateZ(-8deg)`, opacity: 0.4 }], 390),
+      ]);
+    }
+    ghost.remove();
+  }
+
+  discard(cards: HTMLElement[], pile: ScreenPoint): Promise<void> {
+    if (this.reduced) return Promise.resolve();
+    return Promise.all(cards.map(async (card, i) => {
+      const rect = card.getBoundingClientRect(), ghost = this.ghost(card, "discard");
+      const dx = pile.x - rect.left - rect.width / 2, dy = pile.y - rect.top - rect.height / 2;
+      await this.animate(ghost, [
+        { transform: "translate(0,0) scale(1)", opacity: 1 },
+        { transform: `translate(${dx}px,${dy}px) scale(.18) rotateZ(24deg) rotateY(160deg)`, opacity: 0 },
+      ], 310, i * 28);
+      ghost.remove();
+    })).then(() => {});
+  }
+
+  private cinders(point: ScreenPoint, hot: boolean): void {
+    if (this.reduced) return;
+    for (let i = 0; i < 14; i++) {
+      const speck = document.createElement("i"); speck.className = `card-cinder ${hot ? "hot" : "cold"}`;
+      speck.style.left = `${point.x + (i % 5 - 2) * 16}px`; speck.style.top = `${point.y + 46}px`;
+      this.layer.appendChild(speck);
+      void this.animate(speck, [
+        { transform: "translate(0,0) rotate(0)", opacity: 0 },
+        { opacity: .85, offset: .12 },
+        { transform: `translate(${Math.sin(i * 7) * 40}px,${-68 - i % 4 * 25}px) rotate(${i * 31}deg)`, opacity: 0 },
+      ], 460 + (i % 3) * 80, i * 12).then(() => speck.remove());
+    }
+  }
+
+  async settled(): Promise<void> { await Promise.all([...this.pending]); }
+
+  clear(): void {
+    this.generation++;
+    for (const animation of this.animations) animation.cancel();
+    this.animations.clear();
+    for (const card of this.hidden) card.style.removeProperty("visibility");
+    this.hidden.clear(); this.layer.replaceChildren();
+  }
+  dispose(): void { this.clear(); this.abort.abort(); this.layer.remove(); }
+}

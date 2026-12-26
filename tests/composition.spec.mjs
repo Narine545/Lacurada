@@ -7,28 +7,22 @@ async function ready(page) {
   await page.goto('/', { waitUntil: 'networkidle' });
   await expect(page.locator('body')).toHaveClass(/ready/, { timeout: 90_000 });
   await page.evaluate(() => document.fonts.ready);
-  // The authored deal is still allowed to finish after the page becomes ready.
-  await page.waitForFunction(() => {
-    const scene = window.__lacuradaScene;
-    return scene.meshes.filter(mesh => mesh.metadata?.cardFace).every(mesh => {
-      const hit = scene.meshes.find(target => target.metadata?.cardHit && target.metadata.uid === mesh.metadata.uid);
-      return Math.abs(mesh.parent.rotation.x - Math.PI / 2) < 0.002 && mesh.parent.position.subtract(hit.position).length() < 0.003;
-    });
-  });
+  await page.waitForFunction(() => !document.querySelector('#endTurn').disabled);
+  await page.waitForFunction(() => document.querySelector('#cardFlights').childElementCount === 0);
   return errors;
 }
 
-async function projectMesh(page, name, uid) {
-  return page.evaluate(({ name, uid }) => {
+async function projectMesh(page, name) {
+  return page.evaluate(name => {
     const scene = window.__lacuradaScene;
-    const mesh = uid === undefined ? scene.getMeshByName(name) : scene.meshes.find(mesh => mesh.metadata?.cardHit && mesh.metadata.uid === uid);
+    const mesh = scene.getMeshByName(name);
     mesh.computeWorldMatrix(true);
     const p = mesh.getAbsolutePosition(), m = scene.getTransformMatrix().m;
     const w = p.x*m[3]+p.y*m[7]+p.z*m[11]+m[15];
     const r = document.querySelector('canvas').getBoundingClientRect();
     return { x: r.left + ((p.x*m[0]+p.y*m[4]+p.z*m[8]+m[12])/w*.5+.5)*r.width,
       y: r.top + (-(p.x*m[1]+p.y*m[5]+p.z*m[9]+m[13])/w*.5+.5)*r.height };
-  }, { name, uid });
+  }, name);
 }
 
 async function composition(page) {
@@ -57,6 +51,8 @@ async function composition(page) {
       nameFits: wordBox.left >= panel.left - 1 && wordBox.right <= panel.right + 1,
       sceneHeight: stage.height, frameHeight: box('.scene-frame').height,
       enemyHeight: bottom - top,
+      duplicateHand: scene.meshes.some(mesh => mesh.metadata?.cardFace || mesh.metadata?.cardHit),
+      floatingColumns: scene.transformNodes.some(node => node.name === 'Ribbed column'),
       enemyFits: top >= stage.top - 1 && bottom <= stage.bottom + 1 && left >= stage.left && right <= stage.right,
       enemyUncovered: hit?.id === 'renderCanvas',
       handCardHeight: box('#hand .hcard').height,
@@ -80,6 +76,9 @@ function assertComposition(state, width, height) {
   expect(state.enemyUncovered, `${label}: creature not hidden behind the hand`).toBe(true);
   expect(state.handCardHeight / height, `${label}: hand height is budgeted`).toBeLessThan(0.34);
   expect(state.cardArtContained, `${label}: complete portrait art`).toBe(true);
+  expect(state.duplicateHand, `${label}: no dark duplicate hand`).toBe(false);
+  expect(state.floatingColumns, `${label}: no floating foreground columns`).toBe(false);
+  if (width >= 960) expect(state.enemyHeight / state.sceneHeight, `${label}: tighter creature framing`).toBeGreaterThan(.58);
 }
 
 test('real five-card compositions retain the creature, intent and life across wide, short and phone windows', async ({ page }) => {
@@ -116,35 +115,20 @@ test.describe('the reported scaled fullscreen window', () => {
   });
 });
 
-test('physical and printed card hover keep stable hit areas, lift towards the Reader and select the same plate', async ({ page }) => {
+test('the single printed hand has stable hover and real creature picking still arms the ritual seal', async ({ page }) => {
   const errors = await ready(page);
+  const contrast = await page.evaluate(() => {
+    const luminance = rgb => rgb.map(value => { const c = value / 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; }).reduce((sum, value, i) => sum + value * [.2126, .7152, .0722][i], 0);
+    const ink = luminance([11, 13, 11]);
+    return ['#marginQuote', '.folio-index', '.plate-number', '.plate-vertical', '.colophon', '#pageNumber'].map(selector => {
+      const rgb = getComputedStyle(document.querySelector(selector)).color.match(/[\d.]+/g).slice(0, 3).map(Number);
+      return { selector, ratio: (luminance(rgb) + .05) / (ink + .05) };
+    });
+  });
+  for (const text of contrast) expect(text.ratio, `${text.selector}: readable running ink`).toBeGreaterThan(4.5);
+  await page.locator('#endTurn').hover();
+  expect(await page.locator('#endTurn').evaluate(node => getComputedStyle(node).backgroundColor)).not.toBe('rgb(183, 230, 74)');
   const uid = Number(await page.locator('#hand .hcard').first().getAttribute('data-uid'));
-  const point = await projectMesh(page, undefined, uid);
-  const base = await page.evaluate(uid => {
-    const s = window.__lacuradaScene, face = s.meshes.find(m => m.metadata?.cardFace && m.metadata.uid === uid);
-    const hit = s.meshes.find(m => m.metadata?.cardHit && m.metadata.uid === uid);
-    return { y: face.parent.position.y, hitY: hit.position.y, hitPitch: hit.rotation.x };
-  }, uid);
-  const samples = [];
-  for (let i = 0; i < 16; i++) {
-    // Real pointer events around the original resting footprint, even after
-    // the face has visibly left it. This used to cause up/down oscillation.
-    await page.mouse.move(point.x + Math.sin(i) * 0.25, point.y + Math.cos(i) * 0.25);
-    await page.waitForTimeout(65);
-    samples.push(await page.evaluate(uid => {
-      const s = window.__lacuradaScene, face = s.meshes.find(m => m.metadata?.cardFace && m.metadata.uid === uid);
-      const hit = s.meshes.find(m => m.metadata?.cardHit && m.metadata.uid === uid);
-      const stock = face.parent.getChildMeshes().find(m => m.name === 'Card edge');
-      return { y: face.parent.position.y, pitch: face.parent.rotation.x, hitY: hit.position.y, hitPitch: hit.rotation.x, stockBrightness: Math.max(...stock.material.diffuseColor.asArray()) };
-    }, uid));
-  }
-  const stable = samples.slice(-6);
-  expect(Math.min(...stable.map(s => s.y))).toBeGreaterThan(base.y + 0.15);
-  expect(Math.max(...stable.map(s => s.y)) - Math.min(...stable.map(s => s.y))).toBeLessThan(0.003);
-  expect(Math.min(...stable.map(s => s.pitch))).toBeGreaterThan(Math.PI / 2 + 0.3);
-  expect(stable.every(s => s.hitY === base.hitY && s.hitPitch === base.hitPitch)).toBe(true);
-  expect(stable.every(s => s.stockBrightness < 0.2)).toBe(true);
-
   const card = page.locator(`#hand [data-uid="${uid}"]`), box = await card.boundingBox();
   for (let i = 0; i < 8; i++) {
     await page.mouse.move(box.x + box.width / 2, box.y + box.height - 2 + Math.sin(i) * .2);
@@ -153,8 +137,8 @@ test('physical and printed card hover keep stable hit areas, lift towards the Re
   }
   const after = await card.boundingBox();
   expect(after).toEqual(box); // transformed leaf, not a moving button
-  await page.mouse.move(point.x, point.y);
-  await page.mouse.click(point.x, point.y);
+  expect(await card.locator('.card-leaf').evaluate(node => new DOMMatrix(getComputedStyle(node).transform).m42)).toBeLessThan(-8);
+  await card.click();
   await expect(card).toHaveAttribute('aria-pressed', 'true');
   const enemy = await projectMesh(page, 'Bestiary plate — target');
   await page.mouse.move(enemy.x, enemy.y);

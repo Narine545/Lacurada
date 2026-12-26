@@ -1,7 +1,7 @@
 import type { CardDef } from "./types";
 
 /* ------------------------------------------------------------------ */
-/*  LACURADA — card library (24 cards + starter kit)                   */
+/*  LACURADA — card library (25 cards + starter kit)                   */
 /*  Palette follows the Vermis references: acid lime, arterial red,    */
 /*  bone white and tomb teal on near-black.                            */
 /* ------------------------------------------------------------------ */
@@ -144,6 +144,12 @@ export const CARDS: Record<string, CardDef> = {
     cost: 2, block: 18, heal: 4, exhaust: true, target: "self", icon: "star", accent: "#cfd8c8",
     text: "Блок 18. Лечит 4 HP. Исчерпывается.",
     flavor: "Прах возвращён. Долг закрыт.",
+  },
+  cinnabar_vow: {
+    id: "cinnabar_vow", name: "Киноварный обет", type: "power", rarity: "rare",
+    cost: 1, strength: 2, selfDamage: 3, exhaust: true, target: "self", icon: "crown", accent: "#c87960",
+    text: "Сила +2 до конца боя. Потеряйте 3 HP. Исчерпывается.",
+    flavor: "Святая забирает не душу. Только то, что держит её внутри.",
   },
   witch_tongue: {
     id: "witch_tongue", name: "Отрежь язык ведьмы", type: "skill", rarity: "rare",

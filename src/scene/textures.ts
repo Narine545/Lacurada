@@ -15,9 +15,10 @@ export function getEnemyImageURL(archetype: string): string {
   return enemies[`../assets/enemies/${key}.webp`];
 }
 
-/** Only the establishing plate is critical. Other illustrations load progressively. */
+/** The establishing plate and authored first deal are local critical assets. */
 export async function preloadArtwork(): Promise<void> {
-  await Promise.all([CHAMBER_URL, getEnemyImageURL("dubious"), CARD_BACK_URL].map((url) => new Promise<void>((resolve) => {
+  const opening = ["rusted_blade", "ashen_shield", "grave_prayer", "pilgrim_mace", "candle_crypt"].map(id => cards[`../assets/cards/${id}.webp`]);
+  await Promise.all([CHAMBER_URL, getEnemyImageURL("dubious"), CARD_BACK_URL, ...opening].map((url) => new Promise<void>((resolve) => {
     const image = new Image();
     image.onload = () => resolve();
     image.onerror = () => resolve();

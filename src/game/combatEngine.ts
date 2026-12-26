@@ -13,11 +13,6 @@ import { shuffle } from "./types";
 
 const newStatus = (): StatusState => ({ vulnerable: 0, weak: 0, rot: 0, strength: 0 });
 
-let uidCounter = 1;
-export function makeCard(defId: string): CardInstance {
-  return { uid: uidCounter++, defId };
-}
-
 export interface CombatSetup {
   playerMaxHp: number;
   /** starting HP when carrying damage between depths (defaults to max) */
@@ -27,6 +22,18 @@ export interface CombatSetup {
   /** Optional authored tutorial draw, taken from this deck without creating cards. */
   openingHand?: readonly string[];
   openingMoveId?: string;
+}
+
+/** A data-only, versioned by the run envelope, stable boundary snapshot. */
+export interface CombatSnapshot {
+  player: PlayerState;
+  enemy: Omit<EnemyState, "intent"> & { intentId: string };
+  hand: CardInstance[];
+  drawPile: CardInstance[];
+  discardPile: CardInstance[];
+  exhaustPile: CardInstance[];
+  phase: CombatPhase;
+  turn: number;
 }
 
 export class CombatEngine {
@@ -56,7 +63,8 @@ export class CombatEngine {
       intent: setup.enemy.moves[0],
       lastMoveId: null, phase: 1,
     };
-    this.drawPile = shuffle(setup.deckDefIds.map(makeCard), rng);
+    // UIDs are encounter-local. The same seed/deck gives the same whole snapshot.
+    this.drawPile = shuffle(setup.deckDefIds.map((defId, index) => ({ uid: index + 1, defId })), rng);
     if (setup.openingHand) {
       const opening: CardInstance[] = [];
       for (const id of setup.openingHand) {
@@ -67,6 +75,29 @@ export class CombatEngine {
     }
     const rolledMove = this.rollMove();
     this.enemy.intent = setup.enemy.moves.find((move) => move.id === setup.openingMoveId) ?? rolledMove;
+  }
+
+  snapshot(): CombatSnapshot {
+    const { intent, ...enemy } = this.enemy;
+    return structuredClone({ player: this.player, enemy: { ...enemy, intentId: intent.id },
+      hand: this.hand, drawPile: this.drawPile, discardPile: this.discardPile, exhaustPile: this.exhaustPile,
+      phase: this.phase, turn: this.turn });
+  }
+
+  /** The validated snapshot already contains the shuffled deck and current
+   * intent. Do NOT run the constructor or consume random numbers on restore. */
+  static restore(snapshot: CombatSnapshot, enemyDef: EnemyDef, rng: () => number): CombatEngine {
+    const state = structuredClone(snapshot);
+    const engine = Object.create(CombatEngine.prototype) as CombatEngine;
+    engine.rng = rng; engine.enemyDef = enemyDef; engine.player = state.player;
+    const { intentId, ...enemy } = state.enemy;
+    const intent = enemyDef.moves.find(move => move.id === intentId);
+    if (!intent) throw new Error("The saved intent is not in this bestiary entry.");
+    engine.enemy = { ...enemy, intent };
+    engine.hand = state.hand; engine.drawPile = state.drawPile;
+    engine.discardPile = state.discardPile; engine.exhaustPile = state.exhaustPile;
+    engine.phase = state.phase; engine.turn = state.turn;
+    return engine;
   }
 
   /* ---------------- helpers ---------------- */
@@ -311,7 +342,7 @@ export class CombatEngine {
     }
     if (def.selfDamage) {
       this.player.hp -= def.selfDamage;
-      events.push({ type: "selfDamage", amount: def.selfDamage, message: `Рука мертвеца берёт ${def.selfDamage} HP.` });
+      events.push({ type: "selfDamage", amount: def.selfDamage, message: `«${def.name}» забирает ${def.selfDamage} HP.` });
     }
     if (def.energy) {
       this.player.energy += def.energy;
@@ -333,6 +364,8 @@ export class CombatEngine {
       this.player.emberBonus += def.emberBonus;
       events.push({ type: "powerGained", message: "+1 уголь каждый ход." });
     }
+
+    if (def.draw && this.player.hp > 0) this.drawCards(def.draw, events);
 
     const killed = this.enemy.hp <= 0;
     if (def.killDraw && killed && this.phase !== "won") this.drawCards(1, events);

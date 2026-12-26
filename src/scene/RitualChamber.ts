@@ -4,7 +4,6 @@ import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
 import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder";
 import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder";
-import { CreateTube } from "@babylonjs/core/Meshes/Builders/tubeBuilder";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
@@ -39,8 +38,8 @@ export function material(scene: Scene, name: string, color: string, glow = 0): S
   return mat;
 }
 
-/** Geometry, not a screen-space mockup: a carved stone altar, ribbed columns,
- * equilateral pointed arches, wax candles, smoke, embers and shadow-casting lights.
+/** Geometry, not a screen-space mockup: a carved stone altar, wax candles,
+ * smoke, embers and shadow-casting lights.
  * The distant illustrated vault is a matte painting; all foreground props are 3D.
  */
 export class RitualChamber {
@@ -145,37 +144,8 @@ export class RitualChamber {
     this.runes.isPickable = false;
     this.glow.addIncludedOnlyMesh(this.runes);
 
-    // Foreground columns give the matte-painted distant vault genuine parallax.
-    const pillarMat = material(scene, "Vault basalt", "#273c34", 0.015);
-    pillarMat.diffuseTexture = stoneTexture;
-    for (const side of [-1, 1]) {
-      const root = new TransformNode("Ribbed column", scene);
-      root.position.set(side * 5.05, -0.35, -0.8);
-      for (let rib = 0; rib < 5; rib++) {
-        const a = rib / 5 * Math.PI * 2;
-        const shaft = CreateCylinder("Column rib", { diameter: 0.23, height: 7.5, tessellation: 12 }, scene);
-        shaft.parent = root; shaft.position.set(Math.cos(a) * 0.23, 3.75, Math.sin(a) * 0.23);
-        shaft.material = pillarMat; shaft.isPickable = false;
-      }
-      for (const [y, d, h] of [[0.1, 1.0, 0.2], [0.3, 0.83, 0.2], [0.48, 0.7, 0.12], [4.9, 0.85, 0.15], [5.08, 1.0, 0.18]]) {
-        const collar = CreateCylinder("Column collar", { diameter: d, height: h, tessellation: 8 }, scene);
-        collar.parent = root; collar.position.y = y; collar.material = pillarMat; collar.isPickable = false;
-      }
-    }
-    // Equilateral Gothic arch: two circular arcs of radius 2r, not a semicircle.
-    for (const radius of [4.72, 4.9]) {
-      const path: Vector3[] = [];
-      for (let i = 0; i <= 32; i++) {
-        const angle = Math.PI - i / 32 * Math.PI / 3;
-        path.push(new Vector3(radius + 2 * radius * Math.cos(angle), 3.0 + 2 * radius * Math.sin(angle), -1.1));
-      }
-      for (let i = 0; i <= 32; i++) {
-        const angle = Math.PI / 3 - i / 32 * Math.PI / 3;
-        path.push(new Vector3(-radius + 2 * radius * Math.cos(angle), 3.0 + 2 * radius * Math.sin(angle), -1.1));
-      }
-      const rib = CreateTube("Pointed vault rib", { path, radius: 0.06, tessellation: 8 }, scene);
-      rib.material = pillarMat; rib.isPickable = false;
-    }
+    // The distant architecture belongs to the illustrated vault. Floating
+    // foreground pillars were competing with the apparition and are omitted.
 
     const wax = material(scene, "Old bone wax", "#9b8e69", 0.08);
     const wick = material(scene, "Charred wicks", "#17130d");

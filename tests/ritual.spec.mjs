@@ -136,6 +136,7 @@ test('print settings persist, inspection restores the HUD, and audio is opt-in',
 });
 
 test('the first guardian can be defeated and a reward leads into the next chapter', async ({ page }) => {
+  test.setTimeout(180_000);
   const errors = await ready(page);
   // Disable decorative motion in this longer interaction test, not any game rules.
   await page.locator('#btnSettings').click();
@@ -155,11 +156,25 @@ test('the first guardian can be defeated and a reward leads into the next chapte
   }
   await expect(page.locator('#dialogTitle')).toHaveText('То, что осталось в пепле');
   await expect(page.locator('.reward-pick')).toHaveCount(3);
+  const reward = await page.evaluate(() => JSON.parse(localStorage.getItem('lacurada.descent.v1')));
+  const choices = await page.locator('.reward-pick').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')));
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect(page.locator('body')).toHaveClass(/ready/);
+  await expect(page.locator('#dialogTitle')).toHaveText('То, что осталось в пепле');
+  expect(await page.locator('.reward-pick').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')))).toEqual(choices);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('lacurada.descent.v1')))).toEqual(reward);
   await page.keyboard.press('Escape');
   await expect(page.locator('#dialogTitle')).toHaveText('То, что осталось в пепле');
   await page.locator('#rwMaxHp').click();
   await expect(page.locator('#dialogTitle')).toHaveText('Серебряное болото');
+  const interlude = await page.evaluate(() => JSON.parse(localStorage.getItem('lacurada.descent.v1')));
+  expect(interlude.stage).toBe('interlude'); expect(interlude.playerMaxHp).toBe(84);
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect(page.locator('body')).toHaveClass(/ready/);
+  await expect(page.locator('#dialogTitle')).toHaveText('Серебряное болото');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('lacurada.descent.v1')))).toEqual(interlude);
   await page.locator('#btnContinue').click();
+  await idle(page);
   await expect(page.locator('#enemyName')).toHaveText('Ложная ведьма');
   await expect(page.locator('#depthCount')).toHaveText('02 / 08');
   await expect(page.locator('#phpText')).toContainText('/ 84');

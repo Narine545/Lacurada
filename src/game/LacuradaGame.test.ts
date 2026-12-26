@@ -8,9 +8,10 @@ import type { DepthInfo } from "./enemies";
 import { cardDef } from "./cards";
 import { ENCOUNTERS } from "./enemies";
 import { LacuradaGame } from "./LacuradaGame";
+import { RUN_SAVE_KEY, readRun } from "./runStorage";
 
 type Reward = { choices: CardDef[]; onCard: (card: CardDef) => void; onHeal: () => void; onMaxHp: () => void };
-type Outcome = { won: boolean; stats: string[]; restart: () => void };
+type Outcome = { won: boolean; stats: string[]; restart: (seed?: number) => void };
 
 // Only the presentation is replaced. The director, rules, decks, rewards and
 // encounter progression below are the same classes and data as the live game.
@@ -24,6 +25,9 @@ const view = vi.hoisted(() => ({
   chapters: [] as string[],
   pile: [] as string[],
   syncCount: 0,
+  motionWait: null as Promise<void> | null,
+  restart: null as ((seed: number) => void) | null,
+  seed: 0, saved: false,
 }));
 
 vi.mock("../ui/Hud", () => ({
@@ -38,11 +42,17 @@ vi.mock("../ui/Hud", () => ({
     showInterlude(depth: DepthInfo, _enemy: EnemyDef, next: () => void) {
       view.overlay = true; view.chapters.push(depth.place); view.next = next;
     }
-    showGameOver(won: boolean, _sub: string, stats: string[], restart: () => void) {
+    showGameOver(won: boolean, _sub: string, stats: string[], restart: (seed?: number) => void) {
       view.overlay = true; view.outcome = { won, stats, restart };
     }
     showDeck(ids: string[]) { view.pile = ids; }
     hideOverlays() { view.overlay = false; }
+    setPileSource() {} clearHandInstant() {} freezeHand() {}
+    setRunInfo(seed: number, saved: boolean) { view.seed = seed; view.saved = saved; }
+    confirmRestart(_seed: number, restart: (seed: number) => void) { view.restart = restart; }
+    whenHandSettled() { return Promise.resolve(); }
+    playCardAnim() { return view.motionWait ?? Promise.resolve(); }
+    discardHandAnim() { return view.motionWait ?? Promise.resolve(); }
     setMusicMuted() {} clearLog() {} log() {} hideTooltip() {} setHint() {}
     banner() {} floatText() {} hurtFlash() {} dispose() {}
   },
@@ -52,10 +62,10 @@ function presentation() {
   const canvas = { style: { cursor: "default" } };
   const table = {
     engine: { getRenderingCanvas: () => canvas },
-    clearHandInstant: vi.fn(), setSelected: vi.fn(), setHover: vi.fn(), setDepth: vi.fn(), setTargeting: vi.fn(), setEnemyHover: vi.fn(),
-    spawnEnemy: vi.fn(async (_enemy: EnemyDef) => {}), setIntent: vi.fn(), syncHand: vi.fn(), setPiles: vi.fn(),
+    setDepth: vi.fn(), setTargeting: vi.fn(), setEnemyHover: vi.fn(), pulsePile: vi.fn(), hideDefeatedEnemy: vi.fn(),
+    spawnEnemy: vi.fn(async (_enemy: EnemyDef) => {}), setIntent: vi.fn(), setPiles: vi.fn(),
     projectEnemy: () => ({ x: 0, y: 0 }), projectPlayer: () => ({ x: 0, y: 0 }),
-    playCardAnim: vi.fn(async () => {}), discardHandAnim: vi.fn(async () => {}),
+    projectPile: () => ({ x: 0, y: 0, width: 30 }),
     enemyHitAnim: vi.fn(async () => {}), enemyAttackAnim: vi.fn(async () => {}),
     enemyBlockAnim: vi.fn(async () => {}), enemyDeathAnim: vi.fn(async () => {}), playerHitAnim: vi.fn(),
   };
@@ -92,8 +102,10 @@ beforeEach(() => {
     setTimeout: (callback: () => void, delay: number) => setTimeout(callback, delay),
     addEventListener: vi.fn(),
   });
+  const memory = new Map<string, string>();
+  vi.stubGlobal("localStorage", { getItem: (key: string) => memory.get(key) ?? null, setItem: (key: string, value: string) => memory.set(key, value) });
   vi.stubGlobal("document", { body: { classList: { remove() {}, contains: () => false } } });
-  Object.assign(view, { callbacks: null, engine: null, overlay: false, reward: null, next: null, outcome: null, chapters: [], pile: [], syncCount: 0 });
+  Object.assign(view, { callbacks: null, engine: null, overlay: false, reward: null, next: null, outcome: null, chapters: [], pile: [], syncCount: 0, motionWait: null, restart: null, seed: 0, saved: false });
 });
 
 afterEach(() => {
@@ -166,6 +178,13 @@ describe("run director", () => {
     expect(view.outcome!.stats).toContain("Глубин пройдено: 8 из 8");
     expect(view.outcome!.stats).toContain("Убито тварей Вермиса: 8");
     expect(view.outcome!.stats).toContain(`Ходов сыграно: ${expectedTurns}`);
+    expect(readRun().run?.stage).toBe("won");
+    const stats = view.outcome!.stats;
+    game.dispose();
+    const restored = presentation(); current = restored.game;
+    await start(restored.game);
+    expect(view.outcome?.stats).toEqual(stats);
+    expect(readRun().run?.kills).toBe(8);
     view.overlay = false; view.outcome!.restart();
     await vi.runAllTimersAsync();
     expect(engine().enemyDef.id).toBe(ENCOUNTERS[0].id);
@@ -182,6 +201,11 @@ describe("run director", () => {
     }
     expect(view.outcome?.won).toBe(false);
     expect(view.outcome!.stats).toContain("Убито тварей: 0");
+    expect(readRun().run?.stage).toBe("lost");
+    game.dispose();
+    const restored = presentation(); current = restored.game;
+    await start(restored.game);
+    expect(view.outcome?.won).toBe(false);
     view.overlay = false; view.outcome!.restart();
     await vi.runAllTimersAsync();
     expect(engine().player.hp).toBe(78);
@@ -199,4 +223,76 @@ describe("run director", () => {
     await vi.runAllTimersAsync();
     expect(view.syncCount).toBe(syncs);
   });
+
+  it("commits a play before its animation, and resumes it once after a mid-flight reload", async () => {
+    const { game } = presentation(); current = game;
+    await start(game);
+    let finish!: () => void;
+    view.motionWait = new Promise<void>(resolve => { finish = resolve; });
+    const uid = engine().hand[0].uid;
+    game.onCardClicked(uid); game.onEnemyClicked();
+    const committed = readRun().run!;
+    expect(committed.combat.enemy.hp).toBe(24);
+    expect(committed.combat.player.energy).toBe(2);
+    expect(committed.combat.hand.some(card => card.uid === uid)).toBe(false);
+    game.dispose(); view.motionWait = null;
+    const resumed = presentation(); current = resumed.game;
+    await start(resumed.game);
+    expect(engine().snapshot()).toEqual(committed.combat);
+    finish(); await vi.runAllTimersAsync();
+    expect(engine().snapshot()).toEqual(committed.combat);
+    resumed.game.onCardClicked(uid); resumed.game.onEnemyClicked();
+    await vi.runAllTimersAsync();
+    expect(readRun().run).toEqual(committed);
+  });
+
+  it("keeps reward rolls, and commits a chosen reward before the next apparition can load", async () => {
+    const { game } = presentation(); current = game;
+    await start(game);
+    for (let action = 0; action < 60 && !view.reward; action++) {
+      const card = engine().hand.find(card => engine().canPlay(card.uid).ok);
+      if (card) await play(game, card.uid);
+      else { callbacks().onEndTurn(); await vi.runAllTimersAsync(); }
+    }
+    expect(view.reward).not.toBeNull();
+    const reward = readRun().run!;
+    expect(reward.stage).toBe("reward"); expect(reward.kills).toBe(1);
+    game.dispose(); view.reward = null;
+    const resumed = presentation(); current = resumed.game;
+    await start(resumed.game);
+    expect(view.reward!.choices.map(card => card.id)).toEqual(reward.rewardIds);
+    expect(readRun().run).toEqual(reward);
+    resumed.table.spawnEnemy.mockReturnValueOnce(new Promise<void>(() => {}));
+    view.overlay = false; view.reward!.onMaxHp();
+    const interlude = readRun().run!;
+    expect(interlude.stage).toBe("interlude"); expect(interlude.depthIndex).toBe(1);
+    expect(interlude.playerMaxHp).toBe(84); expect(interlude.kills).toBe(1);
+    expect(interlude.rewardIds).toEqual([]);
+    resumed.game.dispose(); view.reward = null;
+    const next = presentation(); current = next.game;
+    await start(next.game);
+    expect(readRun().run).toEqual(interlude); expect(view.next).not.toBeNull();
+    expect(engine().hand).toEqual([]);
+    view.overlay = false; view.next!(); await vi.runAllTimersAsync();
+    expect(readRun().run?.stage).toBe("combat");
+    expect(engine().player.maxHp).toBe(84); expect(engine().hand).toHaveLength(5);
+    expect(readRun().run?.turnsPlayed).toBe(reward.turnsPlayed + 1);
+  });
+
+  it("re-seeds a replay and keeps playing when persistence is denied", async () => {
+    const { game } = presentation(); current = game;
+    await start(game);
+    const opening = readRun().run!;
+    await play(game, engine().hand[0].uid);
+    callbacks().onRestart(); view.restart!(opening.seed); await vi.runAllTimersAsync();
+    expect(readRun().run).toEqual(opening);
+    callbacks().onRestart(); view.restart!(99); await vi.runAllTimersAsync();
+    expect(view.seed).toBe(99);
+    expect(readRun().run?.rngState).not.toBe(opening.rngState);
+    vi.stubGlobal("localStorage", { getItem() { throw new Error("denied"); }, setItem() { throw new Error("denied"); } });
+    await play(game, engine().hand[0].uid);
+    expect(view.saved).toBe(false); expect(engine().enemy.hp).toBe(24);
+    expect(view.seed).toBe(99);
+  });
+
 });

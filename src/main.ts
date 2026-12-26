@@ -17,8 +17,6 @@ async function boot(): Promise<void> {
   try {
     await preloadArtwork();
     table = TableScene.create(canvas, {
-      onCardPicked: (uid) => game?.on3DCardPicked(uid),
-      onCardHover: (uid, x, y) => game?.on3DCardHover(uid, x, y),
       onEnemyPicked: () => game?.onEnemyClicked(),
       onEnemyHover: (hover) => game?.on3DEnemyHover(hover),
     });
@@ -27,10 +25,11 @@ async function boot(): Promise<void> {
     audio.setMuted(true);
     game = new LacuradaGame(table, audio);
     table.run();
-    await game.start();
-    await table.scene.whenReadyAsync();
-    overlays.innerHTML = "";
-    document.body.classList.add("ready");
+    await game.start(async () => {
+      await Promise.all([table!.scene.whenReadyAsync(), document.fonts.ready]);
+      overlays.innerHTML = ""; // let the first deal be seen, not hidden by loading
+    });
+    document.body.classList.add("ready"); // the hand has settled; keyboard input is live
   } catch (error) {
     console.error("[LACURADA] Unable to light the chamber:", error);
     table?.dispose();
