@@ -25,11 +25,13 @@ all 200 full-size images a startup download.
 ## Foil without repainting an illustration
 
 Heroic foil uses full-resolution **separate PNG alpha masks** in `foil-masks/`.
+These are white `LA` images with a real alpha channel, not grayscale-only PNGs
+(which CSS's default alpha masking would treat as completely opaque).
 Only border-connected near-black is identified as exterior, tiny JPEG seams
 are closed and enclosed dark regions remain opaque. The illustration itself
 is untouched; the foil is a live CSS material underneath it. Illustrations
-that already have a full scene retain that scene. Foil palettes/patterns are
-stable per plate, and animation respects reduced-motion preferences.
+that already have a full scene retain that scene. Six palettes, four patterns,
+angles and phases are stable per plate; animation respects reduced motion.
 
 These are conservative automatic masks, not hand-authored segmentation.
 Source originals remain intact if a mask needs individual correction.
@@ -39,11 +41,14 @@ Source originals remain intact if a mask needs individual correction.
 The previous black colour key removed dark features inside armour, faces and
 robes. The eight original JPGs were recovered from the same source revision.
 Their replacement WebPs preserve the original RGB **losslessly at the original
-resolution**. Alpha is an opaque scanline envelope around each visible figure:
-all pixels between the silhouette's left and right edges remain opaque,
-regardless of how black they are. This deliberately favours a little extra
-black between limbs over a perforated creature. The landscape Hemlet plate
-retains its original aspect ratio.
+resolution**, including RGB underneath transparent pixels (`exact=True`).
+Alpha removes only the border-connected exterior. Small, reviewed opaque core
+polygons protect the dark interior of each figure, even if a compression seam
+connects a robe or face to the exterior. This also clears the genuine spaces
+between raised arms and heads, without the old scanline hull's black wedges.
+The landscape Hemlet plate retains its original aspect ratio. All eight
+cutouts were reviewed against a contrasting background and at the game table;
+this remains conservative segmentation, not a promise of a perfect matte.
 
 Reproduction (Pillow required, not a runtime or build dependency):
 

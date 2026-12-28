@@ -1557,64 +1557,64 @@
       "width": 1024,
       "height": 1536,
       "sourceSha256": "b2567c9a4e64c5949a293d1dc0848abdc6057a165df9a77d2496ac8ff3e0151d",
-      "bytes": 935804,
-      "interior": "opaque scanline envelope; original RGB lossless"
+      "bytes": 989278,
+      "interior": "border-connected exterior; protected opaque figure cores; original RGB lossless"
     },
     {
       "id": "ghostmother",
       "width": 1024,
       "height": 1536,
       "sourceSha256": "69c88e49ebc713b69d6b7fa8994441b4be8b71f6052fde85c33ad25ec2e4ac71",
-      "bytes": 740500,
-      "interior": "opaque scanline envelope; original RGB lossless"
+      "bytes": 759172,
+      "interior": "border-connected exterior; protected opaque figure cores; original RGB lossless"
     },
     {
       "id": "goblin",
       "width": 1024,
       "height": 1536,
       "sourceSha256": "bad80bd64fd0d1ea704222fd4334987826e760c18122e77fe8d4e18e26e3288a",
-      "bytes": 1463648,
-      "interior": "opaque scanline envelope; original RGB lossless"
+      "bytes": 1492946,
+      "interior": "border-connected exterior; protected opaque figure cores; original RGB lossless"
     },
     {
       "id": "hemlet",
       "width": 1536,
       "height": 1024,
       "sourceSha256": "f8e485dc784ca2169c58cc93e5494054318a164c84a4d3cc3f21dbaf0c1627a6",
-      "bytes": 1071302,
-      "interior": "opaque scanline envelope; original RGB lossless"
+      "bytes": 1135502,
+      "interior": "border-connected exterior; protected opaque figure cores; original RGB lossless"
     },
     {
       "id": "king",
       "width": 1024,
       "height": 1536,
       "sourceSha256": "a995ed3c444045ea5e3ba104148da6e77f68b6757f8ab49a608beab8267fba9b",
-      "bytes": 1256558,
-      "interior": "opaque scanline envelope; original RGB lossless"
+      "bytes": 1299108,
+      "interior": "border-connected exterior; protected opaque figure cores; original RGB lossless"
     },
     {
       "id": "paladin",
       "width": 1024,
       "height": 1536,
       "sourceSha256": "66037be057f04f2c9aa02d2da89dc6c3ef82b26fa5f8a04a2dfd403ea1288238",
-      "bytes": 1196612,
-      "interior": "opaque scanline envelope; original RGB lossless"
+      "bytes": 1250336,
+      "interior": "border-connected exterior; protected opaque figure cores; original RGB lossless"
     },
     {
       "id": "stench",
       "width": 1024,
       "height": 1536,
       "sourceSha256": "24e2f2276a6586dbceabbde39b85407bc6fb78784a6bf2d6273086edb9163e87",
-      "bytes": 1451038,
-      "interior": "opaque scanline envelope; original RGB lossless"
+      "bytes": 1474626,
+      "interior": "border-connected exterior; protected opaque figure cores; original RGB lossless"
     },
     {
       "id": "witch",
       "width": 1024,
       "height": 1536,
       "sourceSha256": "101d908ab031f779e9f0cddc69d68963ece4ea54ec493af5410a2550c8dc3345",
-      "bytes": 1464606,
-      "interior": "opaque scanline envelope; original RGB lossless"
+      "bytes": 1534780,
+      "interior": "border-connected exterior; protected opaque figure cores; original RGB lossless"
     }
   ]
 }
