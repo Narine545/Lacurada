@@ -33,105 +33,76 @@ export const DEPTHS: DepthInfo[] = [
     whisper: "И король Желчи, тот мерзкий тиран, боялся Читателя, ибо из её страниц вылилось нечто огромное и голодное." },
 ];
 
-export const ENCOUNTERS: EnemyDef[] = [
+const LORE: Omit<EnemyDef, "deck" | "opening">[] = [
   {
     id: "dubious_friend", name: "Сомнительный друг", title: "THE DUBIOUS FRIEND",
-    hp: 30, archetype: "dubious", accent: "#b7e64a",
+    archetype: "dubious", accent: "#b7e64a",
     intro: "Человекоподобная фигура танцует и подрагивает в темноте. Он рад тебе. Наверное.",
     flavor: "«Приятель! Какой приятный сюрприз!» — он не перестаёт улыбаться. У него нет лица, ради которого улыбаются.",
-    moves: [
-      { id: "hug", name: "Душное объятие", icon: "sword", weight: 5, damage: 6, line: "Он обнимает как умеет. Ребрам больно." },
-      { id: "jig", name: "Дерганый танец", icon: "buff", weight: 3, strength: 2, line: "Танец становится быстрее. Силы прибывает." },
-      { id: "sob", name: "Внезапный плач", icon: "curse", weight: 2, vulnerable: 1, line: "Он плачет — и тебе стыдно за то, как ты открылся." },
-    ],
   },
   {
     id: "false_witch", name: "Ложная ведьма", title: "THE FALSE WITCH",
-    hp: 42, archetype: "witch", accent: "#ff5a7a",
+    archetype: "witch", accent: "#ff5a7a",
     intro: "Голова ведьмы живёт без тела и летает на собственных волосах. Язык длиннее, чем должно быть.",
     flavor: "Встретив голову ведьмы, помни: отрежь ей язык. Дети — деликатес среди ведьм.",
-    moves: [
-      { id: "bite", name: "Укус головы", icon: "sword", weight: 5, damage: 7, line: "Голова кусается с энтузиазмом покойника." },
-      { id: "cackle", name: "Хохот", icon: "curse", weight: 3, weak: 2, line: "Хохот режет слух и волю." },
-      { id: "dread", name: "Страх", icon: "shield", weight: 2, block: 10, vulnerable: 1, line: "Она прячется за твоим страхом и броней из волос." },
-    ],
   },
   {
     id: "goblin_knight", name: "Гоблин-рыцарь", title: "THE GOBLIN KNIGHT",
-    hp: 52, archetype: "goblin", accent: "#9fd8c8",
+    archetype: "goblin", accent: "#9fd8c8",
     intro: "Рыцарь в доспехах, с ухмыляющейся мордой гоблина на шлеме. Глаза — как у хамелеона.",
     flavor: "Сними шлем после победы — и увидишь человека. Гоблины Вермиса когда-то были цивилизацией.",
-    moves: [
-      { id: "stab", name: "Коварный укол", icon: "sword", weight: 5, damage: 8, line: "Укол из тени. Гоблинская честь." },
-      { id: "guard", name: "Рыцарская стойка", icon: "shield", weight: 3, block: 12, line: "Он прикрывается как рыцарь. Почти." },
-      { id: "rage", name: "Звериная ярость", icon: "buff", weight: 2, strength: 3, line: "Морда на шлеме ухмыляется шире настоящей." },
-    ],
   },
   {
     id: "stench_champion", name: "Чемпион вони", title: "THE STENCH CHAMPION",
-    hp: 58, archetype: "stench", accent: "#a8c832",
+    archetype: "stench", accent: "#a8c832",
     intro: "Сшитое из трупов тело движется странно по-человечески, пытаясь подражать воину, которым было когда-то.",
     flavor: "Он не осознаёт своего нового тела. Ты — осознаёшь его запах.",
-    moves: [
-      { id: "slam", name: "Гнилостный удар", icon: "sword", weight: 4, damage: 10, rot: 2, line: "Удар пахнет всем болотным дном сразу." },
-      { id: "flail", name: "Размахивания", icon: "sword", weight: 3, damage: 4, hits: 2, line: "Руки машут сами по себе. Все четыре." },
-      { id: "bloat", name: "Вздутие", icon: "shield", weight: 2, block: 14, strength: 1, line: "Тело надувается гнилью и бросает её в броню." },
-      { id: "vomit", name: "Рвота", icon: "curse", weight: 2, rot: 3, line: "Содержимое чемпиона было когда-то людьми." },
-    ],
   },
   {
     id: "ghost_mother", name: "Мать-призрак", title: "GHOST MOTHER (WITH NEWBORN)",
-    hp: 62, archetype: "ghostMother", accent: "#d8e8ea",
+    archetype: "ghostMother", accent: "#d8e8ea",
     intro: "Она качает новорожденного, которого нет. Новорожденный качает её в ответ.",
     flavor: "Прислушайся: колыбельная слышна даже тем, у кого нет ушей.",
-    moves: [
-      { id: "claw", name: "Материнские когти", icon: "sword", weight: 4, damage: 9, line: "Любовь в Вермисе острая." },
-      { id: "lullaby", name: "Колыбельная", icon: "curse", weight: 3, weak: 2, rot: 1, line: "Колыбельная хочется спать. Спать нельзя." },
-      { id: "veil", name: "Покровное одеяло", icon: "shield", weight: 3, block: 16, heal: 6, line: "Она укрывает вас троих одеялом савана." },
-    ],
   },
   {
     id: "lost_paladin", name: "Падший паладин", title: "THE LOST PALADIN",
-    hp: 80, archetype: "paladin", accent: "#cfd8c8", elite: true,
+    archetype: "paladin", accent: "#cfd8c8", elite: true,
     intro: "Рыцарь в полном доспехе стоит на мосту. Он был славой. Теперь он — страж.",
     flavor: "«Береги пламя, — говорит его поза. — Остальное сгорело само.»",
-    moves: [
-      { id: "charge", name: "Рывок с моста", icon: "sword", weight: 4, damage: 12, line: "Он несётся, не глядя под ноги." },
-      { id: "oath", name: "Клятва", icon: "buff", weight: 3, strength: 3, block: 8, line: "Клятва старше его самих. Она держит доспех." },
-      { id: "judge", name: "Приговор", icon: "sword", weight: 3, damage: 5, hits: 2, vulnerable: 1, line: "Приговор выносится дважды." },
-      { id: "penance", name: "Покаяние", icon: "shield", weight: 2, block: 14, heal: 6, line: "Он кается. Броня крепче раскаяния." },
-    ],
   },
   {
     id: "hemlets_beast", name: "Зверь Гемлета", title: "THE HEMLET'S BEAST",
-    hp: 90, archetype: "hemlet", accent: "#ff4a3a", elite: true,
+    archetype: "hemlet", accent: "#ff4a3a", elite: true,
     intro: "Зверь из ямы в руинах Зелёного Солнца. Его глаза превращают кожу в камень.",
     flavor: "Игра подразумевает возможность закрыть глаза. Иногда это единственный способ играть дальше.",
-    moves: [
-      { id: "gaze", name: "Каменный взгляд", icon: "curse", weight: 4, vulnerable: 2, weak: 1, line: "Не смотри. Ты уже посмотрел." },
-      { id: "maul", name: "Растерзать", icon: "sword", weight: 4, damage: 13, line: "Когти размером с человеческие судьбы." },
-      { id: "petrify", name: "Окаменение", icon: "sword", weight: 2, damage: 6, hits: 2, rot: 2, line: "Кожа трескается и звенит." },
-      { id: "harden", name: "Каменная шкура", icon: "shield", weight: 2, block: 16, strength: 2, line: "Шкура зверя — тоже камень. Везде камень." },
-    ],
   },
   {
     id: "king_of_bile", name: "Король Желчи", title: "THE KING OF BILE",
-    hp: 128, archetype: "kingOfBile", accent: "#ff3a2a", boss: true,
+    archetype: "kingOfBile", accent: "#ff3a2a", boss: true,
     intro: "И король Желчи, тот мерзкий тиран, страшился Читателя. Восемь красных рук тянутся к коронам, которых нет.",
     flavor: "«…ибо из её страниц вылилось нечто огромное и голодное». Это нечто — ты. Дочитай его до конца.",
-    moves: [
-      { id: "many_arms", name: "Восемь рук", icon: "sword", weight: 4, damage: 5, hits: 3, line: "Каждая рука находит свою рану.", phase: 1 },
-      { id: "crown_grab", name: "Хватка корон", icon: "sword", weight: 4, damage: 12, vulnerable: 1, line: "Он хватает корону — и тебя заодно." },
-      { id: "regalia", name: "Роскошь тирана", icon: "shield", weight: 3, block: 18, strength: 2, line: "Доспех тирана помнит все войны." },
-      { id: "bile_rain", name: "Дождь желчи", icon: "curse", weight: 3, rot: 4, weak: 1, line: "Желчь льётся. Это его погода." },
-      { id: "devour", name: "Пожиратель", icon: "skull", weight: 4, damage: 16, line: "Восемь рук сжимаются в один кулак.", phase: 2 },
-      { id: "mace_fall", name: "Падшая булава", icon: "sword", weight: 4, damage: 7, hits: 2, rot: 2, line: "Булава с шипами находит черепа эпох." },
-      { id: "hour_of_bile", name: "Час желчи", icon: "skull", weight: 5, damage: 9, hits: 2, vulnerable: 1, line: "Лост-Сити гаснет. Остаётся только он.", phase: 3 },
-      { id: "last_crown", name: "Последняя корона", icon: "buff", weight: 3, strength: 4, block: 14, heal: 10, line: "Тиран надевает последнюю корону. Она живая.", phase: 3 },
-    ],
   },
 ];
 
-export function encounterAt(index: number): EnemyDef {
-  return ENCOUNTERS[Math.min(index, ENCOUNTERS.length - 1)];
-}
+
+const DECKS: string[][] = [
+  ["rusted_blade", "pilgrim_mace", "dead_hand", "rusted_blade", "hero_dubious", "pilgrim_mace", "dead_hand", "rusted_blade"],
+  ["hero_witch", "hero_harpy", "spit_resin", "pilgrim_mace", "hero_doll", "hero_harpy", "rusted_blade", "hero_witch"],
+  ["hero_goblin", "rusted_blade", "hero_archer", "hero_duelist", "pilgrim_mace", "hero_goblin", "mine_cage", "hero_archer"],
+  ["hero_stench", "hero_headsman", "bone_cart", "spit_resin", "hero_hunchback", "hero_headsman", "hero_stench", "rusted_blade"],
+  ["hero_ghostmother", "hero_ghostcaptain", "dead_hand", "hero_gravedigger", "hero_ghostmother", "hero_mothmadonna", "hero_ghostcaptain", "dead_hand"],
+  ["hero_paladin", "hero_archer", "hero_hornblower", "hero_warwidow", "hero_guardian", "hero_paladin", "hero_duelist", "hero_archer", "hero_paladin", "hero_warwidow"],
+  ["hero_hemlet", "hero_gorgon", "hero_reaper", "hero_hunchback", "hero_hemlet", "hero_gargoyle", "hero_barbarian", "hero_gorgon", "hero_sphinx", "hero_archer"],
+  ["hero_regent", "hero_warwidow", "hero_nightqueen", "hero_necromancer", "hero_paladin", "hero_headsman", "hero_regent", "hero_hemlet", "hero_king", "hero_goblin", "hero_warwidow", "hero_nightqueen"],
+];
+// The last two accelerate through double waves after the opening. A Grizzly
+// plus an Adder on turn one would demand the resources of a much longer map;
+// this eight-encounter route instead gives the Reader a setup turn.
+export const ENCOUNTERS: EnemyDef[] = LORE.map((lore, index) => ({
+  ...lore, deck: DECKS[index],
+  opening: index === 0 ? [{ lane: 1, defId: "pilgrim_mace" }]
+    : index === 5 ? [{ lane: 1, defId: DECKS[index][0] }, { lane: 3, defId: DECKS[index][1] }]
+    : [{ lane: index >= 6 ? 1 : index % 4, defId: DECKS[index][0] }],
+  doubleQueue: index >= 6,
+}));
+export const encounterAt = (index: number): EnemyDef => ENCOUNTERS[Math.max(0, Math.min(index, ENCOUNTERS.length - 1))];

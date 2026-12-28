@@ -1,4 +1,3 @@
-import type { CardDef } from "../game/types";
 import { CARD_BACK_URL } from "../scene/textures";
 import { readPreferences } from "../preferences";
 
@@ -6,7 +5,7 @@ export interface ScreenPoint { x: number; y: number; width?: number }
 const EASE = "cubic-bezier(.2,.72,.22,1)";
 
 /** One hand, not a second row of tiny 3D cards. Temporary, unpickable printed
- * leaves bridge the actual world-space piles and the real HUD hit areas. */
+ * leaves bridge the visible left draw stacks and the projected lane hit areas. */
 export class HandMotion {
   private layer = document.createElement("div");
   private animations = new Set<Animation>();
@@ -80,51 +79,58 @@ export class HandMotion {
     }
   }
 
-  async play(card: HTMLElement, def: CardDef, altar: ScreenPoint, enemy: ScreenPoint, discard: ScreenPoint): Promise<void> {
+  async play(card: HTMLElement, destination: ScreenPoint): Promise<void> {
     if (this.reduced) return;
-    const generation = this.generation;
-    const rect = card.getBoundingClientRect(), ghost = this.ghost(card, def.type === "attack" ? "strike" : "burn");
-    const destination = def.type === "attack" ? enemy : altar;
+    const rect = card.getBoundingClientRect(), ghost = this.ghost(card, "summon");
     const dx = destination.x - rect.left - rect.width / 2, dy = destination.y - rect.top - rect.height / 2;
-    const pose = `translate(${dx}px,${dy}px) scale(.85) rotateZ(-5deg)`;
-    await this.animate(ghost, [{ transform: "translate(0,0) scale(1)" }, { transform: pose }], 205);
-    if (generation !== this.generation) { ghost.remove(); return; }
-    if (def.type === "attack") {
-      await this.animate(ghost, [
-        { transform: pose, opacity: 1 },
-        { transform: `translate(${discard.x - rect.left - rect.width / 2}px,${discard.y - rect.top - rect.height / 2}px) scale(.18) rotateZ(28deg) rotateY(70deg)`, opacity: 0 },
-      ], 200);
-    } else {
-      const hot = !!def.exhaust || def.type === "power";
-      ghost.classList.add("burning");
-      ghost.style.setProperty("--cinder", hot ? "#e89760" : "#9ac6b5");
-      const seam = document.createElement("span"); seam.className = "burn-seam"; ghost.appendChild(seam);
-      this.cinders(destination, hot);
-      const leaf = ghost.querySelector<HTMLElement>(".card-leaf")!;
-      await Promise.all([
-        this.animate(leaf, [
-          { clipPath: "polygon(0 0,100% 0,100% 100%,82% 100%,65% 100%,48% 100%,30% 100%,15% 100%,0 100%)", filter: "brightness(1.15)" },
-          { clipPath: "polygon(0 0,100% 0,100% 54%,82% 61%,65% 52%,48% 63%,30% 56%,15% 59%,0 51%)", filter: "sepia(.5) brightness(.9)", offset: .48 },
-          { clipPath: "polygon(0 0,100% 0,100% 0,82% 0,65% 0,48% 0,30% 0,15% 0,0 0)", filter: "sepia(1) brightness(.2)" },
-        ], 390, 0, "linear"),
-        this.animate(seam, [{ top: "96%", opacity: 0 }, { top: "55%", opacity: .9, offset: .45 }, { top: "0%", opacity: 0 }], 390, 0, "linear"),
-        this.animate(ghost, [{ transform: pose, opacity: 1 }, { transform: `translate(${dx}px,${dy - 26}px) scale(.82) rotateZ(-8deg)`, opacity: 0.4 }], 390),
-      ]);
-    }
+    const scale = Math.max(.25, Math.min(.9, (destination.width ?? rect.width * .65) / rect.width));
+    await this.animate(ghost, [
+      { transform: "translate(0,0) scale(1)", opacity: 1 },
+      { transform: `translate(${dx * .6}px,${dy * .6 - 35}px) scale(.9) rotateZ(-5deg)`, opacity: 1, offset: .6 },
+      { transform: `translate(${dx}px,${dy}px) scale(${scale}) rotateX(22deg)`, opacity: 0 },
+    ], 340);
     ghost.remove();
   }
 
-  discard(cards: HTMLElement[], pile: ScreenPoint): Promise<void> {
-    if (this.reduced) return Promise.resolve();
-    return Promise.all(cards.map(async (card, i) => {
-      const rect = card.getBoundingClientRect(), ghost = this.ghost(card, "discard");
-      const dx = pile.x - rect.left - rect.width / 2, dy = pile.y - rect.top - rect.height / 2;
-      await this.animate(ghost, [
-        { transform: "translate(0,0) scale(1)", opacity: 1 },
-        { transform: `translate(${dx}px,${dy}px) scale(.18) rotateZ(24deg) rotateY(160deg)`, opacity: 0 },
-      ], 310, i * 28);
-      ghost.remove();
-    })).then(() => {});
+  async sacrifice(card: HTMLElement): Promise<void> {
+    if (this.reduced) return;
+    const rect = card.getBoundingClientRect(), ghost = this.ghost(card, "sacrifice");
+    ghost.classList.add("burning");
+    ghost.style.setProperty("--cinder", "#df9e69");
+    this.cinders({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }, true);
+    await this.animate(ghost, [
+      { opacity: 1, filter: "brightness(1.2)", clipPath: "inset(0 0 0 0)" },
+      { opacity: .85, filter: "sepia(.8) brightness(.6)", clipPath: "inset(0 0 50% 0)", offset: .5 },
+      { opacity: 0, filter: "brightness(.2)", clipPath: "inset(0 0 100% 0)" },
+    ], 330, 0, "linear");
+    ghost.remove();
+  }
+
+  /** Many Lives gives blood without burning or hiding a surviving creature. */
+  async offer(card: HTMLElement): Promise<void> {
+    const leaf = card.querySelector<HTMLElement>(".card-leaf") ?? card;
+    await this.animate(leaf, [
+      { filter: "brightness(1)", boxShadow: "inset 0 0 0 transparent" },
+      { filter: "brightness(1.35) sepia(.25)", boxShadow: "inset 0 0 28px #a62e34b0", offset: .45 },
+      { filter: "brightness(1)", boxShadow: "inset 0 0 0 transparent" },
+    ], 280);
+  }
+
+  async strike(card: HTMLElement, target: ScreenPoint): Promise<void> {
+    if (this.reduced) return;
+    const rect = card.getBoundingClientRect();
+    // The stationary board button remains the hit area, only the printed leaf lifts.
+    const leaf = card.querySelector<HTMLElement>(".card-leaf") ?? card;
+    const dx = (target.x - rect.left - rect.width / 2) * .12;
+    const dy = (target.y - rect.top - rect.height / 2) * .16;
+    await this.animate(leaf, [{ transform: "translate(0,0)" }, { transform: `translate(${dx}px,${dy}px) scale(1.06)`, offset: .48 }, { transform: "translate(0,0)" }], 230);
+  }
+
+  async move(card: HTMLElement, destination: ScreenPoint): Promise<void> {
+    if (this.reduced) return;
+    const rect = card.getBoundingClientRect(), ghost = this.ghost(card, "move");
+    await this.animate(ghost, [{ transform: "translate(0,0)", opacity: 1 }, { transform: `translate(${destination.x - rect.left - rect.width / 2}px,${destination.y - rect.top - rect.height / 2}px)`, opacity: .6 }], 210);
+    ghost.remove();
   }
 
   private cinders(point: ScreenPoint, hot: boolean): void {

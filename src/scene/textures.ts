@@ -8,7 +8,8 @@ export const CHAMBER_URL = new URL("../assets/ritual-sanctum.webp", import.meta.
 export const CARD_BACK_URL = new URL("../assets/card_back.webp", import.meta.url).href;
 
 export function cardArtURL(def: CardDef): string {
-  return cards[`../assets/cards/${def.id}.jpg`] ?? cards[`../assets/cards/${def.id}.webp`] ?? CARD_BACK_URL;
+  const id = def.artId ?? def.id;
+  return cards[`../assets/cards/${id}.jpg`] ?? cards[`../assets/cards/${id}.webp`] ?? CARD_BACK_URL;
 }
 
 /** Separate non-destructive matte; no colour-key blend is applied to the art. */
@@ -23,8 +24,8 @@ export function getEnemyImageURL(archetype: string): string {
 
 /** The establishing plate and authored first deal are local critical assets. */
 export async function preloadArtwork(): Promise<void> {
-  const opening = ["rusted_blade", "ashen_shield", "grave_prayer", "pilgrim_mace", "candle_crypt"].map(id => cards[`../assets/cards/${id}.jpg`] ?? cards[`../assets/cards/${id}.webp`]);
-  await Promise.all([CHAMBER_URL, getEnemyImageURL("dubious"), CARD_BACK_URL, ...opening].map((url) => new Promise<void>((resolve) => {
+  const opening = ["hero_huntress", "hero_gravedigger", "hero_paladin", "candle_crypt"].map(id => cards[`../assets/cards/${id}.jpg`] ?? cards[`../assets/cards/${id}.webp`]);
+  await Promise.all([CHAMBER_URL, getEnemyImageURL("dubious"), CARD_BACK_URL, ...opening, ...["hero_huntress", "hero_gravedigger", "hero_paladin"].map(cardMaskURL).filter((url): url is string => !!url)].map((url) => new Promise<void>((resolve) => {
     const image = new Image();
     image.onload = () => resolve();
     image.onerror = () => resolve();
@@ -177,5 +178,28 @@ export function softDotCanvas(flame = false): HTMLCanvasElement {
   gradient.addColorStop(0.35, flame ? "rgba(255,168,70,0.55)" : "rgba(255,255,255,0.55)");
   gradient.addColorStop(1, "rgba(255,255,255,0)");
   ctx.fillStyle = gradient; ctx.fillRect(0, 0, 64, 64); ctx.restore();
+  return image;
+}
+
+/** Split oak, scored edges and ink stains. Original procedural tabletop art. */
+export function woodTableCanvas(): HTMLCanvasElement {
+  const [image, ctx] = canvas(1024, 1024), rng = mulberry32(6806);
+  const pixels = ctx.createImageData(1024, 1024);
+  for (let y = 0; y < 1024; y++) for (let x = 0; x < 1024; x++) {
+    const grain = Math.sin(x * .085 + Math.sin(y * .008) * 3.2) * 5 + Math.sin(x * .7 + y * .011) * 2;
+    const plank = Math.floor(x / 128) % 3;
+    const shade = 49 + grain + (rng() - .5) * 11 + plank * 3;
+    const i = (y * 1024 + x) * 4;
+    pixels.data[i] = shade * 1.12; pixels.data[i + 1] = shade; pixels.data[i + 2] = shade * .76; pixels.data[i + 3] = 255;
+  }
+  ctx.putImageData(pixels, 0, 0);
+  for (let x = 128; x < 1024; x += 128) { ctx.fillStyle = '#12140f'; ctx.fillRect(x, 0, 2, 1024); ctx.fillStyle = '#8e80652b'; ctx.fillRect(x + 2, 0, 1, 1024); }
+  ctx.strokeStyle = '#b4a07955'; ctx.lineWidth = 1;
+  ctx.strokeRect(24, 24, 976, 976); ctx.strokeRect(30, 30, 964, 964);
+  for (let i = 0; i < 150; i++) {
+    const x = rng() * 1024, y = rng() * 1024;
+    ctx.strokeStyle = i % 3 ? '#d5ba7f15' : '#02060455';
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (rng() - .5) * 16, y + rng() * 85); ctx.stroke();
+  }
   return image;
 }

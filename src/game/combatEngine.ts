@@ -1,386 +1,344 @@
-import { cardDef } from "./cards";
-import type {
-  CardInstance, CombatPhase, EnemyDef, EnemyMove, EnemyState,
-  GameEvent, PlayerState, StatusState,
-} from "./types";
-import { shuffle } from "./types";
-
-/* ------------------------------------------------------------------ */
-/*  LACURADA — pure combat engine. No DOM, no Babylon: fully testable */
-/*  and deterministic for a given seed. Mutates state, returns events */
-/*  which the presentation layer animates in order.                   */
-/* ------------------------------------------------------------------ */
-
-const newStatus = (): StatusState => ({ vulnerable: 0, weak: 0, rot: 0, strength: 0 });
+import { ALL_CARDS, cardDef } from "./cards";
+import { attackValue, maxHealth } from "./sigils";
+import { emptyLanes, shuffle } from "./types";
+import type { ActionResult, BoardFrame, BoardUnit, CardInstance, CombatPhase, DeckEntry, DrawPile, EnemyDef, GameEvent, GameEventType, Lanes, PlayPlan, Side, SigilId } from "./types";
 
 export interface CombatSetup {
-  playerMaxHp: number;
-  /** starting HP when carrying damage between depths (defaults to max) */
-  playerHp?: number;
-  deckDefIds: string[];
+  deck: readonly DeckEntry[];
   enemy: EnemyDef;
-  /** Optional authored tutorial draw, taken from this deck without creating cards. */
   openingHand?: readonly string[];
-  openingMoveId?: string;
 }
-
-/** A data-only, versioned by the run envelope, stable boundary snapshot. */
-export interface CombatSnapshot {
-  player: PlayerState;
-  enemy: Omit<EnemyState, "intent"> & { intentId: string };
+export interface CombatSnapshot extends BoardFrame {
+  enemyId: string;
   hand: CardInstance[];
   drawPile: CardInstance[];
-  discardPile: CardInstance[];
-  exhaustPile: CardInstance[];
+  graveyard: CardInstance[];
+  enemyDeck: string[];
+  sideRemaining: number;
   phase: CombatPhase;
   turn: number;
+  started: boolean;
+  drawPending: boolean;
+  famine: number;
+  nextUid: number;
+  overkillTeeth: number;
 }
+const instanceOf = ({ uid, defId, origin, deckIndex, attackBonus, healthBonus }: CardInstance): CardInstance => ({ uid, defId, origin, deckIndex, attackBonus, healthBonus });
+const opposite = (side: Side): Side => side === "player" ? "enemy" : "player";
+export const unitSigils = (unit: CardInstance): readonly SigilId[] => unit.defId === "starvation" && unit.attackBonus >= 4 ? ["repulsive", "airborne"] : cardDef(unit.defId).sigils;
+export const unitHas = (unit: CardInstance, sigil: SigilId): boolean => unitSigils(unit).includes(sigil);
 
-export class CombatEngine {
-  player: PlayerState;
-  enemy: EnemyState;
+/** A deterministic Act I-style rules engine. Every public action is synchronous,
+ * validates before mutation, and returns ordered, data-only presentation frames.
+ * A reload never has to replay an animation to recover a completed rules action. */
+export class CombatEngine implements CombatSnapshot {
+  enemyId: string;
   enemyDef: EnemyDef;
+  playerBoard: Lanes = emptyLanes();
+  enemyBoard: Lanes = emptyLanes();
+  queue: Lanes = emptyLanes();
   hand: CardInstance[] = [];
   drawPile: CardInstance[] = [];
-  discardPile: CardInstance[] = [];
-  exhaustPile: CardInstance[] = [];
+  graveyard: CardInstance[] = [];
+  enemyDeck: string[];
+  bones = 0;
+  scale = 0;
+  sideRemaining = 10;
   phase: CombatPhase = "player";
   turn = 1;
+  started = false;
+  drawPending = false;
+  famine = 0;
+  nextUid = 1;
+  overkillTeeth = 0;
   private rng: () => number;
 
   constructor(setup: CombatSetup, rng: () => number) {
-    this.rng = rng;
-    this.enemyDef = setup.enemy;
-    this.player = {
-      hp: setup.playerHp ?? setup.playerMaxHp, maxHp: setup.playerMaxHp,
-      block: 0, energy: 3, maxEnergy: 3,
-      status: newStatus(), flameGuard: 0, drawBonus: 0, emberBonus: 0,
-    };
-    this.enemy = {
-      defId: setup.enemy.id,
-      hp: setup.enemy.hp, maxHp: setup.enemy.hp,
-      block: 0, status: newStatus(),
-      intent: setup.enemy.moves[0],
-      lastMoveId: null, phase: 1,
-    };
-    // UIDs are encounter-local. The same seed/deck gives the same whole snapshot.
-    this.drawPile = shuffle(setup.deckDefIds.map((defId, index) => ({ uid: index + 1, defId })), rng);
+    this.rng = rng; this.enemyDef = setup.enemy; this.enemyId = setup.enemy.id;
+    this.drawPile = shuffle(setup.deck.map((entry, deckIndex) => ({ ...entry, uid: this.nextUid++, origin: "main" as const, deckIndex })), rng);
     if (setup.openingHand) {
       const opening: CardInstance[] = [];
       for (const id of setup.openingHand) {
-        const index = this.drawPile.findIndex((card) => card.defId === id);
+        const index = this.drawPile.findIndex(card => card.defId === id);
         if (index >= 0) opening.push(this.drawPile.splice(index, 1)[0]);
       }
       this.drawPile.push(...opening.reverse());
     }
-    const rolledMove = this.rollMove();
-    this.enemy.intent = setup.enemy.moves.find((move) => move.id === setup.openingMoveId) ?? rolledMove;
+    // Fair Hand: at least one free / one-blood main card, if the deck has one.
+    // Swap within the already shuffled deck: no invented card or extra RNG.
+    const playable = (card: CardInstance) => { const def = cardDef(card.defId); return def.costType === "free" || def.costType === "blood" && def.cost === 1; };
+    if (!this.drawPile.slice(-3).some(playable)) {
+      const index = this.drawPile.findIndex(playable), last = this.drawPile.length - 1;
+      if (index >= 0) [this.drawPile[index], this.drawPile[last]] = [this.drawPile[last], this.drawPile[index]];
+    }
+    this.enemyDeck = shuffle(setup.enemy.deck, rng);
+    for (const { lane, defId } of setup.enemy.opening) {
+      const index = this.enemyDeck.indexOf(defId);
+      if (index >= 0) this.enemyDeck.splice(index, 1);
+      this.queue[lane] = this.asUnit(this.create(defId, "enemy"));
+    }
   }
 
+  boardFrame(): BoardFrame {
+    return structuredClone({ playerBoard: this.playerBoard, enemyBoard: this.enemyBoard, queue: this.queue, bones: this.bones, scale: this.scale });
+  }
   snapshot(): CombatSnapshot {
-    const { intent, ...enemy } = this.enemy;
-    return structuredClone({ player: this.player, enemy: { ...enemy, intentId: intent.id },
-      hand: this.hand, drawPile: this.drawPile, discardPile: this.discardPile, exhaustPile: this.exhaustPile,
-      phase: this.phase, turn: this.turn });
+    return structuredClone({ ...this.boardFrame(), enemyId: this.enemyId, hand: this.hand, drawPile: this.drawPile,
+      graveyard: this.graveyard, enemyDeck: this.enemyDeck, sideRemaining: this.sideRemaining, phase: this.phase,
+      turn: this.turn, started: this.started, drawPending: this.drawPending, famine: this.famine, nextUid: this.nextUid, overkillTeeth: this.overkillTeeth });
   }
-
-  /** The validated snapshot already contains the shuffled deck and current
-   * intent. Do NOT run the constructor or consume random numbers on restore. */
-  static restore(snapshot: CombatSnapshot, enemyDef: EnemyDef, rng: () => number): CombatEngine {
-    const state = structuredClone(snapshot);
+  /** The caller validates the versioned save. Constructor-free: no shuffle, no draw, no RNG use. */
+  static restore(snapshot: CombatSnapshot, enemy: EnemyDef, rng: () => number): CombatEngine {
+    if (snapshot.enemyId !== enemy.id) throw new Error("Encounter and snapshot differ.");
     const engine = Object.create(CombatEngine.prototype) as CombatEngine;
-    engine.rng = rng; engine.enemyDef = enemyDef; engine.player = state.player;
-    const { intentId, ...enemy } = state.enemy;
-    const intent = enemyDef.moves.find(move => move.id === intentId);
-    if (!intent) throw new Error("The saved intent is not in this bestiary entry.");
-    engine.enemy = { ...enemy, intent };
-    engine.hand = state.hand; engine.drawPile = state.drawPile;
-    engine.discardPile = state.discardPile; engine.exhaustPile = state.exhaustPile;
-    engine.phase = state.phase; engine.turn = state.turn;
+    Object.assign(engine, structuredClone(snapshot), { enemyDef: enemy, rng });
     return engine;
   }
-
-  /* ---------------- helpers ---------------- */
-
-  private debuffCount(s: StatusState): number {
-    return (s.vulnerable > 0 ? 1 : 0) + (s.weak > 0 ? 1 : 0) + (s.rot > 0 ? 1 : 0);
+  private create(defId: string, origin: CardInstance["origin"], bonus?: DeckEntry): CardInstance {
+    cardDef(defId);
+    return { uid: this.nextUid++, defId, origin, deckIndex: null, attackBonus: bonus?.attackBonus ?? 0, healthBonus: bonus?.healthBonus ?? 0 };
   }
-
-  /** damage a hit deals after weakness/vulnerability, before block */
-  private scaledDamage(base: number, attackerWeak: number, defenderVuln: number): number {
-    let d = Math.max(0, Math.floor(base));
-    if (attackerWeak > 0) d = Math.max(1, Math.floor(d * 0.75));
-    if (defenderVuln > 0) d = Math.floor(d * 1.5);
-    return d;
+  private asUnit(card: CardInstance): BoardUnit { return { ...card, health: maxHealth(card, ALL_CARDS), direction: 1 }; }
+  private isEnded(): boolean { return this.phase === "won" || this.phase === "lost"; }
+  private board(side: Side): Lanes { return side === "player" ? this.playerBoard : this.enemyBoard; }
+  private emit(events: GameEvent[], type: GameEventType, message: string, data: Omit<Partial<GameEvent>, "type" | "frame" | "message"> = {}): void {
+    events.push({ type, message, ...data, frame: this.boardFrame() });
   }
-
-  private rollMove(): EnemyMove {
-    const phase = this.enemyPhase();
-    let pool = this.enemyDef.moves.filter((m) => !m.phase || m.phase === phase);
-    if (pool.length === 0) pool = this.enemyDef.moves;
-    const fresh = pool.filter((m) => m.id !== this.enemy.lastMoveId);
-    if (fresh.length > 0) pool = fresh;
-    const total = pool.reduce((s, m) => s + m.weight, 0);
-    let r = this.rng() * total;
-    for (const m of pool) {
-      r -= m.weight;
-      if (r <= 0) return m;
-    }
-    return pool[pool.length - 1];
+  attackAt(side: Side, lane: number): number {
+    const unit = this.board(side)[lane];
+    return unit ? attackValue(unit, side, lane, this, ALL_CARDS) : 0;
   }
-
-  enemyPhase(): number {
-    if (!this.enemyDef.boss) return 1;
-    const frac = this.enemy.hp / this.enemy.maxHp;
-    if (frac <= 0.34) return 3;
-    if (frac <= 0.67) return 2;
-    return 1;
-  }
-
-  private drawCards(count: number, events: GameEvent[]): void {
-    const drawn: number[] = [];
-    for (let i = 0; i < count; i++) {
-      if (this.drawPile.length === 0) {
-        if (this.discardPile.length === 0) break;
-        this.drawPile = shuffle(this.discardPile, this.rng);
-        this.discardPile = [];
-        events.push({ type: "reshuffle", message: "Стопка перетасована. Прошлое возвращается." });
-      }
-      const card = this.drawPile.pop()!;
-      this.hand.push(card);
-      drawn.push(card.uid);
-    }
-    if (drawn.length) events.push({ type: "draw", amount: drawn.length, message: `Взято карт: ${drawn.length}` });
-  }
-
-  /* ---------------- lifecycle ---------------- */
 
   startCombat(): GameEvent[] {
+    if (this.started) return [];
     const events: GameEvent[] = [];
-    this.beginPlayerTurn(events, true);
+    this.started = true;
+    for (let i = 0; i < 3; i++) { const card = this.drawPile.pop(); if (card) this.hand.push(card); }
+    this.hand.push(this.create("ember", "side")); this.sideRemaining--;
+    this.emit(events, "draw", "Три страницы из колоды. Один уголёк для жертвы.", { amount: this.hand.length });
     return events;
   }
 
-  private beginPlayerTurn(events: GameEvent[], first = false): void {
-    if (!first) {
-      // debuffs on the enemy tick down at the player's dawn
-      this.enemy.status.vulnerable = Math.max(0, this.enemy.status.vulnerable - 1);
-      this.enemy.status.weak = Math.max(0, this.enemy.status.weak - 1);
-      this.player.block = 0;
-      // rot ticks on the player
-      if (this.player.status.rot > 0) {
-        const amt = this.player.status.rot;
-        this.player.hp -= amt;
-        this.player.status.rot = Math.max(0, this.player.status.rot - 1);
-        events.push({ type: "rotTickPlayer", amount: amt, message: `Гниение сжигает вас на ${amt} HP.` });
-        if (this.player.hp <= 0) { this.phase = "lost"; events.push({ type: "playerDied", message: "Читатель закрывает глаза. Навсегда." }); return; }
-      }
-    }
-    this.player.maxEnergy = 3 + this.player.emberBonus;
-    this.player.energy = this.player.maxEnergy;
-    if (this.player.flameGuard > 0) {
-      this.player.block += this.player.flameGuard;
-      events.push({ type: "blockPlayer", amount: this.player.flameGuard, message: `Стража пламени: +${this.player.flameGuard} блока.` });
-    }
-    events.push({ type: "turnStart", amount: this.turn, message: first ? undefined : `— Ход ${this.turn} —` });
-    this.drawCards(5 + this.player.drawBonus, events);
-  }
-
-  /** Player ends turn: discard hand, enemy acts, new player turn begins. */
-  endPlayerTurn(): GameEvent[] {
+  draw(pile: DrawPile): ActionResult {
+    if (!this.started || this.phase !== "player" || !this.drawPending) return { ok: false, reason: "В этом ходу карта уже взята.", events: [] };
+    if (pile !== "main" && pile !== "side") return { ok: false, reason: "Неизвестная стопка.", events: [] };
+    if (pile === "main" ? !this.drawPile.length : !this.sideRemaining) return { ok: false, reason: "Эта стопка пуста. Выберите другую.", events: [] };
+    const card = pile === "main" ? this.drawPile.pop()! : this.create("ember", "side");
+    if (pile === "side") this.sideRemaining--;
+    this.hand.push(card); this.drawPending = false;
     const events: GameEvent[] = [];
-    if (this.phase !== "player") return events;
-    this.phase = "enemy";
-    const discarded = this.hand.splice(0);
-    this.discardPile.push(...discarded);
-    events.push({ type: "discardHand", amount: discarded.length, message: "Рука опускается в прах." });
-
-    // enemy dawn: its block drops, its rot ticks
-    this.enemy.block = 0;
-    this.player.status.vulnerable = Math.max(0, this.player.status.vulnerable - 1);
-    this.player.status.weak = Math.max(0, this.player.status.weak - 1);
-    if (this.enemy.status.rot > 0) {
-      const amt = this.enemy.status.rot;
-      this.enemy.hp -= amt;
-      this.enemy.status.rot = Math.max(0, this.enemy.status.rot - 1);
-      events.push({ type: "rotTickEnemy", amount: amt, message: `${this.enemyDef.name} гниёт изнутри на ${amt} HP.` });
-      if (this.enemy.hp <= 0) {
-        this.phase = "won";
-        events.push({ type: "enemyDied", message: `${this.enemyDef.name} рассыпается в прах.` });
-        return events;
-      }
-    }
-
-    const move = this.enemy.intent;
-    this.enemy.lastMoveId = move.id;
-    events.push({ type: "enemyMove", defId: move.id, message: move.line ?? `${this.enemyDef.name}: ${move.name}.` });
-    this.applyEnemyMove(move, events);
-    if (this.player.hp <= 0) {
-      this.phase = "lost";
-      events.push({ type: "playerDied", message: "Читатель закрывает глаза. Навсегда." });
-      return events;
-    }
-    if (this.enemy.hp <= 0) {
-      this.phase = "won";
-      events.push({ type: "enemyDied", message: `${this.enemyDef.name} рассыпается в прах.` });
-      return events;
-    }
-
-    this.enemy.phase = this.enemyPhase();
-    this.enemy.intent = this.rollMove();
-    this.turn++;
-    this.phase = "player";
-    this.beginPlayerTurn(events);
-    return events;
+    this.emit(events, "draw", `В руку: «${cardDef(card.defId).name}».`, { uid: card.uid, defId: card.defId, amount: 1 });
+    return { ok: true, events };
   }
 
-  private applyEnemyMove(move: EnemyMove, events: GameEvent[]): void {
-    if (move.block) {
-      this.enemy.block += move.block;
-      events.push({ type: "blockEnemy", amount: move.block, message: `${this.enemyDef.name} получает блок ${move.block}.` });
-    }
-    if (move.strength) {
-      this.enemy.status.strength += move.strength;
-      events.push({ type: "statusEnemy", status: "strength", amount: move.strength, message: `${this.enemyDef.name}: сила +${move.strength}.` });
-    }
-    if (move.heal) {
-      const healed = Math.min(this.enemy.maxHp - this.enemy.hp, move.heal);
-      this.enemy.hp += healed;
-      events.push({ type: "healEnemy", amount: healed, message: `${this.enemyDef.name} восстанавливает ${healed} HP.` });
-    }
-    if (move.damage) {
-      const hits = move.hits ?? 1;
-      for (let i = 0; i < hits; i++) {
-        const base = move.damage + this.enemy.status.strength;
-        const dmg = this.scaledDamage(base, this.enemy.status.weak, this.player.status.vulnerable);
-        const blocked = Math.min(this.player.block, dmg);
-        this.player.block -= blocked;
-        const actual = dmg - blocked;
-        this.player.hp -= actual;
-        events.push({
-          type: "damagePlayer", amount: actual, blocked,
-          message: `«${move.name}»: ${actual} HP${blocked ? ` (блок поглотил ${blocked})` : ""}.`,
-        });
-        if (this.player.hp <= 0) break;
-      }
-    }
-    const applyToPlayer = (key: "weak" | "vulnerable" | "rot", val?: number, label?: string) => {
-      if (!val) return;
-      this.player.status[key] += val;
-      events.push({ type: "statusPlayer", status: key, amount: val, message: `${label ?? key} ${val} на вас.` });
-    };
-    applyToPlayer("weak", move.weak, "Слабость");
-    applyToPlayer("vulnerable", move.vulnerable, "Уязвимость");
-    applyToPlayer("rot", move.rot, "Гниение");
+  bloodValue(uids: readonly number[]): number {
+    return this.playerBoard.reduce((sum, unit) => sum + (unit && uids.includes(unit.uid) ? unitHas(unit, "worthySacrifice") ? 3 : 1 : 0), 0);
   }
-
-  /* ---------------- playing cards ---------------- */
-
-  canPlay(uid: number): { ok: boolean; reason?: string } {
-    if (this.phase !== "player") return { ok: false, reason: "Сейчас не ваш ход." };
-    const card = this.hand.find((c) => c.uid === uid);
+  /** Without a lane this asks whether ANY legal arrangement exists; it never
+   * pays a speculative sacrifice or stores blood between summons. */
+  canPlay(uid: number, lane?: number, sacrifices: readonly number[] = []): { ok: boolean; reason?: string } {
+    if (!this.started || this.phase !== "player") return { ok: false, reason: "Сейчас не ваш ход." };
+    if (this.drawPending) return { ok: false, reason: "Сначала возьмите одну карту из любой левой стопки." };
+    const card = this.hand.find(card => card.uid === uid);
     if (!card) return { ok: false, reason: "Карты нет в руке." };
+    if (lane === undefined) {
+      if (this.legalPlays(uid).length) return { ok: true };
+      const def = cardDef(card.defId);
+      return { ok: false, reason: def.costType === "bones" && this.bones < def.cost ? `Нужно костей: ${def.cost}. У вас ${this.bones}.`
+        : def.costType === "blood" && this.bloodValue(this.playerBoard.flatMap(unit => unit && cardDef(unit.defId).sacrificable ? [unit.uid] : [])) < def.cost ? `Нужно ${def.cost} крови. Сначала выставьте бесплатный уголёк.` : "Нет свободной линии для этого призыва." };
+    }
+    if (!Number.isInteger(lane) || lane < 0 || lane > 3) return { ok: false, reason: "За краем стола нет линии." };
     const def = cardDef(card.defId);
-    if (def.cost > this.player.energy) return { ok: false, reason: "Не хватает угля." };
+    if (new Set(sacrifices).size !== sacrifices.length) return { ok: false, reason: "Одно существо нельзя принести в жертву дважды за призыв." };
+    const offerings = sacrifices.map(id => this.playerBoard.find(unit => unit?.uid === id));
+    if (offerings.some(unit => !unit || !cardDef(unit.defId).sacrificable)) return { ok: false, reason: "Это не ваша доступная жертва." };
+    if (def.costType !== "blood" && sacrifices.length) return { ok: false, reason: "Эта карта не требует жертв." };
+    if (def.costType === "blood" && this.bloodValue(sacrifices) < def.cost) return { ok: false, reason: `Отметьте жертвы на ${def.cost} крови.` };
+    if (def.costType === "bones" && this.bones < def.cost) return { ok: false, reason: `Нужно костей: ${def.cost}. У вас ${this.bones}.` };
+    const current = this.playerBoard[lane];
+    if (current && !(sacrifices.includes(current.uid) && !unitHas(current, "manyLives"))) return { ok: false, reason: "Эта линия занята. Неумирающая жертва не освобождает место." };
     return { ok: true };
   }
+  legalPlays(uid: number): PlayPlan[] {
+    if (!this.started || this.phase !== "player" || this.drawPending) return [];
+    const card = this.hand.find(card => card.uid === uid);
+    if (!card) return [];
+    const def = cardDef(card.defId), candidates = this.playerBoard.filter((unit): unit is BoardUnit => !!unit && cardDef(unit.defId).sacrificable);
+    const plans: PlayPlan[] = [];
+    for (let mask = 0; mask < (def.costType === "blood" ? 1 << candidates.length : 1); mask++) {
+      const sacrifices = candidates.filter((_, i) => mask & (1 << i)).map(unit => unit.uid);
+      for (let lane = 0; lane < 4; lane++) if (this.canPlay(uid, lane, sacrifices).ok) plans.push({ lane, sacrifices });
+    }
+    return plans.sort((a, b) => a.sacrifices.length - b.sacrifices.length || a.lane - b.lane);
+  }
 
-  playCard(uid: number): { ok: boolean; reason?: string; events: GameEvent[] } {
-    const events: GameEvent[] = [];
-    const check = this.canPlay(uid);
-    if (!check.ok) return { ok: false, reason: check.reason, events };
-    const idx = this.hand.findIndex((c) => c.uid === uid);
-    const card = this.hand.splice(idx, 1)[0];
-    const def = cardDef(card.defId);
-    this.player.energy -= def.cost;
-    events.push({ type: "cardPlayed", uid, defId: def.id, message: `Карта: «${def.name}».` });
+  playCard(uid: number, lane: number, sacrifices: readonly number[] = []): ActionResult {
+    const check = this.canPlay(uid, lane, sacrifices);
+    if (!check.ok) return { ...check, events: [] };
+    const events: GameEvent[] = [], card = this.hand.find(card => card.uid === uid)!, def = cardDef(card.defId);
+    // The complete plan has passed validation. The payment and summon are atomic.
+    for (const offering of sacrifices) {
+      const source = this.playerBoard.findIndex(unit => unit?.uid === offering), unit = this.playerBoard[source]!;
+      if (unitHas(unit, "manyLives")) this.emit(events, "sacrifice", `«${cardDef(unit.defId).name}» даёт кровь и остаётся на столе.`, { side: "player", lane: source, uid: unit.uid });
+      else this.die("player", source, events, true);
+    }
+    if (def.costType === "bones") this.bones -= def.cost;
+    this.hand.splice(this.hand.findIndex(card => card.uid === uid), 1);
+    this.playerBoard[lane] = this.asUnit(card);
+    this.emit(events, "summon", `Линия ${lane + 1}: «${def.name}».`, { side: "player", lane, uid, defId: def.id });
+    this.guardian("player", lane, events);
+    return { ok: true, events };
+  }
 
-    // --- damage ---
-    if (def.damage) {
-      let base = def.damage + this.player.status.strength;
-      if (def.bonusIfRot && this.enemy.status.rot > 0) base += def.bonusIfRot;
-      if (def.perDebuffDamage) base += def.perDebuffDamage * this.debuffCount(this.enemy.status);
-      const hits = def.hits ?? 1;
-      for (let i = 0; i < hits; i++) {
-        const dmg = this.scaledDamage(base, this.player.status.weak, this.enemy.status.vulnerable);
-        const blocked = Math.min(this.enemy.block, dmg);
-        this.enemy.block -= blocked;
-        const actual = dmg - blocked;
-        this.enemy.hp -= actual;
-        events.push({
-          type: "damageEnemy", amount: actual, blocked, uid: card.uid,
-          message: `«${def.name}»: ${actual} урона${blocked ? ` (блок ${blocked})` : ""}.`,
-        });
-        if (def.healOnHit && actual > 0) {
-          const healed = Math.min(this.player.maxHp - this.player.hp, def.healOnHit);
-          this.player.hp += healed;
-          events.push({ type: "healPlayer", amount: healed, message: `Страница поглощена: +${healed} HP.` });
-        }
-        if (this.enemy.hp <= 0) break;
+  private die(side: Side, lane: number, events: GameEvent[], sacrifice = false): void {
+    const board = this.board(side), unit = board[lane];
+    if (!unit) return;
+    board[lane] = null;
+    this.graveyard.push(instanceOf(unit));
+    if (side === "player") this.bones += unitHas(unit, "boneKing") ? 4 : 1;
+    else this.bones += this.playerBoard.filter(unit => unit && unitHas(unit, "scavenger")).length;
+    this.emit(events, sacrifice ? "sacrifice" : "death", `«${cardDef(unit.defId).name}» ${sacrifice ? "отдаёт жизнь за кровь" : "уходит в прах"}.${side === "player" ? ` +${unitHas(unit, "boneKing") ? 4 : 1} кость.` : ""}`, { side, lane, uid: unit.uid, defId: unit.defId });
+    if (unitHas(unit, "unkillable")) {
+      if (side === "player") this.hand.push(this.create(unit.defId, "generated", unit));
+      else this.enemyDeck.unshift(unit.defId);
+      this.emit(events, "return", `«${cardDef(unit.defId).name}» возвращается ${side === "player" ? "в руку" : "в резерв противника"}.`, { side, defId: unit.defId });
+    }
+  }
+  private guardian(playedSide: Side, lane: number, events: GameEvent[]): void {
+    const side = opposite(playedSide), board = this.board(side);
+    if (board[lane]) return;
+    const from = board.findIndex(unit => unit && unitHas(unit, "guardian"));
+    if (from < 0) return;
+    const unit = board[from]!; board[from] = null; board[lane] = unit;
+    this.emit(events, "move", `Страж занимает линию ${lane + 1}.`, { side, lane: from, targetLane: lane, uid: unit.uid });
+  }
+  private directDamage(side: Side, amount: number, lane: number, events: GameEvent[]): void {
+    this.scale += side === "player" ? amount : -amount;
+    this.emit(events, "scale", `${side === "player" ? "Ваш удар" : "Удар противника"}: ${amount} на весы.`, { side, lane, amount, direct: true });
+    if (this.scale >= 5) {
+      this.phase = "won"; this.overkillTeeth = Math.max(0, this.scale - 5);
+      this.emit(events, "won", `Весы склоняются к вам.${this.overkillTeeth ? ` Лишний урон: ${this.overkillTeeth} зубов.` : ""}`, { amount: this.overkillTeeth });
+    } else if (this.scale <= -5) { this.phase = "lost"; this.emit(events, "lost", "Пять гирь перевесили вашу жизнь."); }
+  }
+
+  private strike(side: Side, lane: number, targetLane: number, events: GameEvent[]): boolean {
+    const attacker = this.board(side)[lane];
+    if (!attacker) return false;
+    const damage = this.attackAt(side, lane);
+    if (!damage) return false;
+    const defendingSide = opposite(side), board = this.board(defendingSide);
+    if (!board[targetLane]) {
+      const from = board.findIndex(unit => unit && unitHas(unit, "burrower") && !unitHas(unit, "waterborne") && (!unitHas(attacker, "airborne") || unitHas(unit, "mightyLeap")));
+      if (from >= 0) {
+        board[targetLane] = board[from]; board[from] = null;
+        this.emit(events, "move", `Землекоп перехватывает линию ${targetLane + 1}.`, { side: defendingSide, lane: from, targetLane, uid: board[targetLane]!.uid });
       }
     }
+    const defender = board[targetLane];
+    const bypass = !defender || unitHas(defender, "waterborne") || unitHas(attacker, "airborne") && !unitHas(defender, "mightyLeap");
+    if (!bypass && unitHas(defender!, "repulsive")) {
+      this.emit(events, "strike", "Отторжение останавливает удар.", { side, lane, targetLane, uid: attacker.uid, amount: 0 });
+      return false;
+    }
+    this.emit(events, "strike", `«${cardDef(attacker.defId).name}»: ${damage} ${bypass ? "по весам" : `в линию ${targetLane + 1}`}.`, { side, lane, targetLane, uid: attacker.uid, amount: damage, direct: bypass });
+    if (bypass) { this.directDamage(side, damage, targetLane, events); return true; }
+    const victim = defender!, previousHealth = victim.health;
+    victim.health -= damage;
+    if (unitHas(attacker, "touchOfDeath") && !unitHas(victim, "madeOfStone")) victim.health = 0;
+    const quills = unitHas(victim, "sharpQuills");
+    // Capture the return hit before a death clears the defender's slot.
+    if (victim.health <= 0) this.die(defendingSide, targetLane, events);
+    if (side === "player" && damage > previousHealth && this.queue[targetLane]) {
+      const queued = this.queue[targetLane]!, overkill = damage - previousHealth;
+      queued.health -= overkill;
+      if (unitHas(attacker, "touchOfDeath") && !unitHas(queued, "madeOfStone")) queued.health = 0;
+      this.emit(events, "strike", `Избыточный урон ${overkill} достаёт очередь в той же линии.`, { side, lane, targetLane, amount: overkill, uid: attacker.uid });
+      if (queued.health <= 0) {
+        this.queue[targetLane] = null; this.graveyard.push(instanceOf(queued));
+        this.bones += this.playerBoard.filter(unit => unit && unitHas(unit, "scavenger")).length;
+        if (unitHas(queued, "unkillable")) this.enemyDeck.unshift(queued.defId);
+        this.emit(events, "death", "Карта в очереди рассыпалась. Урон не переносится на весы.", { side: "enemy", lane: targetLane, uid: queued.uid });
+      }
+    }
+    if (quills && this.board(side)[lane]?.uid === attacker.uid) {
+      attacker.health--;
+      if (unitHas(victim, "touchOfDeath") && !unitHas(attacker, "madeOfStone")) attacker.health = 0;
+      this.emit(events, "strike", "Острые иглы: 1 ответный урон.", { side: defendingSide, lane: targetLane, targetLane: lane, uid: victim.uid, amount: 1 });
+      if (attacker.health <= 0) this.die(side, lane, events);
+    }
+    return true;
+  }
+  private attackSide(side: Side, events: GameEvent[]): void {
+    for (let lane = 0; lane < 4; lane++) {
+      const unit = this.board(side)[lane];
+      if (!unit) continue;
+      const targets = unitHas(unit, "trifurcated") ? [lane - 1, lane, lane + 1] : unitHas(unit, "bifurcated") ? [lane - 1, lane + 1] : [lane];
+      let attacked = false;
+      for (const target of targets) {
+        if (target < 0 || target > 3 || this.board(side)[lane]?.uid !== unit.uid) continue;
+        attacked = this.strike(side, lane, target, events) || attacked;
+        if (this.phase === "won" || this.phase === "lost") return;
+      }
+      if (attacked && unitHas(unit, "brittle") && this.board(side)[lane]?.uid === unit.uid) this.die(side, lane, events);
+    }
+  }
+  private endPassives(side: Side, events: GameEvent[]): void {
+    const board = this.board(side);
+    const original = board.filter((unit): unit is BoardUnit => !!unit);
+    for (const unit of original) {
+      const lane = board.findIndex(entry => entry?.uid === unit.uid);
+      if (lane < 0) continue;
+      if (side === "player" && unitHas(unit, "boneDigger")) { this.bones++; this.emit(events, "bones", "Могильщик приносит 1 кость.", { side, lane, amount: 1 }); }
+      if (!unitHas(unit, "sprinter")) continue;
+      let target = lane + unit.direction;
+      if (target < 0 || target > 3 || board[target]) { unit.direction = unit.direction === 1 ? -1 : 1; target = lane + unit.direction; }
+      if (target < 0 || target > 3 || board[target]) continue;
+      board[target] = unit; board[lane] = null;
+      this.emit(events, "move", `Бегун переходит в линию ${target + 1}.`, { side, lane, targetLane: target, uid: unit.uid });
+    }
+  }
+  private enqueue(events: GameEvent[]): void {
+    const empty = shuffle([0, 1, 2, 3].filter(lane => !this.queue[lane]), this.rng);
+    const count = this.enemyDef.doubleQueue && this.turn % 2 === 0 ? 2 : 1;
+    for (const lane of empty.slice(0, count)) {
+      const id = this.enemyDeck.shift(); if (!id) break;
+      const unit = this.asUnit(this.create(id, "enemy")); this.queue[lane] = unit;
+      this.emit(events, "queue", `В очереди: «${cardDef(id).name}», линия ${lane + 1}.`, { side: "enemy", lane, uid: unit.uid, defId: id });
+    }
+  }
+  private starve(events: GameEvent[]): void {
+    this.famine++;
+    let lane = this.enemyBoard.findIndex(unit => !unit);
+    if (lane < 0) lane = 0;
+    if (this.enemyBoard[lane]) this.die("enemy", lane, events);
+    const card = this.create("starvation", "enemy", { defId: "starvation", attackBonus: this.famine - 1, healthBonus: this.famine - 1 });
+    this.enemyBoard[lane] = this.asUnit(card);
+    this.emit(events, "starvation", `Стопки пусты. Голод ${this.famine} занимает линию ${lane + 1}.`, { side: "enemy", lane, uid: card.uid, defId: "starvation", amount: this.famine });
+    if (this.famine >= 9) this.directDamage("enemy", 1, lane, events);
+  }
 
-    // --- debuffs on enemy ---
-    const applyToEnemy = (key: "weak" | "vulnerable" | "rot", val?: number, label?: string) => {
-      if (!val || this.enemy.hp <= 0) return;
-      this.enemy.status[key] += val;
-      events.push({ type: "statusEnemy", status: key, amount: val, message: `${this.enemyDef.name}: ${label} ${val}.` });
-    };
-    applyToEnemy("vulnerable", def.vulnerable, "Уязвимость");
-    applyToEnemy("weak", def.weak, "Слабость");
-    applyToEnemy("rot", def.rot, "Гниение");
-
-    // --- self effects ---
-    if (def.block) {
-      this.player.block += def.block;
-      events.push({ type: "blockPlayer", amount: def.block, message: `Блок +${def.block}.` });
+  /** Bell: own lanes attack left-to-right; enemy queue advances, enemy lanes
+   * attack, a new queue becomes visible, then exactly one draw is required.
+   * Hands persist. Graves NEVER shuffle back into either draw pile. */
+  endPlayerTurn(): GameEvent[] {
+    if (!this.started || this.phase !== "player" || this.drawPending) return [];
+    const events: GameEvent[] = [];
+    this.phase = "enemy";
+    this.attackSide("player", events);
+    if (this.isEnded()) return events;
+    this.endPassives("player", events);
+    for (let lane = 0; lane < 4; lane++) if (!this.enemyBoard[lane] && this.queue[lane]) {
+      const unit = this.queue[lane]!; this.queue[lane] = null; this.enemyBoard[lane] = unit;
+      this.emit(events, "summon", `Из очереди выходит «${cardDef(unit.defId).name}».`, { side: "enemy", lane, uid: unit.uid, defId: unit.defId });
+      this.guardian("enemy", lane, events);
     }
-    if (def.heal) {
-      const healed = Math.min(this.player.maxHp - this.player.hp, def.heal);
-      this.player.hp += healed;
-      events.push({ type: "healPlayer", amount: healed, message: `+${healed} HP.` });
-    }
-    if (def.selfDamage) {
-      this.player.hp -= def.selfDamage;
-      events.push({ type: "selfDamage", amount: def.selfDamage, message: `«${def.name}» забирает ${def.selfDamage} HP.` });
-    }
-    if (def.energy) {
-      this.player.energy += def.energy;
-      events.push({ type: "cardPlayed", amount: def.energy, message: `+${def.energy} угля.` });
-    }
-    if (def.strength) {
-      this.player.status.strength += def.strength;
-      events.push({ type: "powerGained", amount: def.strength, message: `Сила +${def.strength}.` });
-    }
-    if (def.flameGuard) {
-      this.player.flameGuard += def.flameGuard;
-      events.push({ type: "powerGained", amount: def.flameGuard, message: `Стража пламени ${this.player.flameGuard}.` });
-    }
-    if (def.drawBonus) {
-      this.player.drawBonus += def.drawBonus;
-      events.push({ type: "powerGained", message: "Читатель Глубин: +1 карта в руку." });
-    }
-    if (def.emberBonus) {
-      this.player.emberBonus += def.emberBonus;
-      events.push({ type: "powerGained", message: "+1 уголь каждый ход." });
-    }
-
-    if (def.draw && this.player.hp > 0) this.drawCards(def.draw, events);
-
-    const killed = this.enemy.hp <= 0;
-    if (def.killDraw && killed && this.phase !== "won") this.drawCards(1, events);
-
-    // --- destination ---
-    if (def.exhaust || def.type === "power") this.exhaustPile.push(card);
-    else this.discardPile.push(card);
-
-    if (killed) {
-      this.phase = "won";
-      events.push({ type: "enemyDied", message: `${this.enemyDef.name} рассыпается в прах.` });
-    } else if (this.player.hp <= 0) {
-      this.phase = "lost";
-      events.push({ type: "playerDied", message: "Читатель закрывает глаза. Навсегда." });
-    }
-    return { ok: true, events };
+    this.attackSide("enemy", events);
+    if (this.isEnded()) return events;
+    this.endPassives("enemy", events);
+    this.enqueue(events);
+    this.turn++; this.phase = "player"; this.drawPending = true;
+    if (!this.drawPile.length && !this.sideRemaining) { this.drawPending = false; this.starve(events); }
+    this.emit(events, "turnStart", `Ход ${this.turn}.${this.drawPending ? " Возьмите одну карту из колоды или уголёк." : ""}`, { amount: this.turn });
+    return events;
   }
 }

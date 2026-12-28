@@ -1,179 +1,130 @@
 import { test, expect } from '@playwright/test';
-
-async function ready(page) {
-  const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
-  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
-  await page.goto('/', { waitUntil: 'networkidle' });
-  await expect(page.locator('body')).toHaveClass(/ready/, { timeout: 90_000 });
-  await page.evaluate(() => document.fonts.ready);
-  await page.waitForFunction(() => !document.querySelector('#endTurn').disabled);
-  await page.waitForFunction(() => document.querySelector('#cardFlights').childElementCount === 0);
-  return errors;
-}
-
-async function projectMesh(page, name) {
-  return page.evaluate(name => {
-    const scene = window.__lacuradaScene;
-    const mesh = scene.getMeshByName(name);
-    mesh.computeWorldMatrix(true);
-    const p = mesh.getAbsolutePosition(), m = scene.getTransformMatrix().m;
-    const w = p.x*m[3]+p.y*m[7]+p.z*m[11]+m[15];
-    const r = document.querySelector('canvas').getBoundingClientRect();
-    return { x: r.left + ((p.x*m[0]+p.y*m[4]+p.z*m[8]+m[12])/w*.5+.5)*r.width,
-      y: r.top + (-(p.x*m[1]+p.y*m[5]+p.z*m[9]+m[13])/w*.5+.5)*r.height };
-  }, name);
-}
+import { saved, ready, idle, layoutReady, summon } from './support/browser.mjs';
 
 async function composition(page) {
   return page.evaluate(() => {
     const box = selector => document.querySelector(selector).getBoundingClientRect();
-    const panel = box('.bestiary-panel'), stage = box('#scene-stage');
-    const contained = selector => { const r = box(selector); return r.width > 0 && r.height > 0 && r.top >= panel.top - 1 && r.bottom <= panel.bottom + 1; };
-    const scene = window.__lacuradaScene;
-    const enemy = scene.getMeshByName('Bestiary plate — target');
-    enemy.computeWorldMatrix(true);
-    const m = scene.getTransformMatrix().m;
-    const projected = enemy.getBoundingInfo().boundingBox.vectorsWorld.map(p => {
-      const w = p.x*m[3]+p.y*m[7]+p.z*m[11]+m[15];
-      return { x: stage.left+((p.x*m[0]+p.y*m[4]+p.z*m[8]+m[12])/w*.5+.5)*stage.width,
-        y: stage.top+(-(p.x*m[1]+p.y*m[5]+p.z*m[9]+m[13])/w*.5+.5)*stage.height };
-    });
-    const left = Math.min(...projected.map(p => p.x)), right = Math.max(...projected.map(p => p.x));
-    const top = Math.min(...projected.map(p => p.y)), bottom = Math.max(...projected.map(p => p.y));
-    const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
-    const word = document.createRange(); word.selectNodeContents(document.querySelector('#enemyName').firstChild);
-    const wordBox = word.getBoundingClientRect();
+    const stage = box('canvas'), board = box('#board'), own = box('#playerRow'), hand = box('#hand'), bell = box('#endTurn');
+    const scene = window.__lacuradaScene, enemy = scene.getMeshByName('Bestiary plate — target'); enemy.computeWorldMatrix(true); const m = scene.getTransformMatrix().m;
+    const pts = enemy.getBoundingInfo().boundingBox.vectorsWorld.map(p => { const w=p.x*m[3]+p.y*m[7]+p.z*m[11]+m[15]; return {x:stage.left+((p.x*m[0]+p.y*m[4]+p.z*m[8]+m[12])/w*.5+.5)*stage.width,y:stage.top+(-(p.x*m[1]+p.y*m[5]+p.z*m[9]+m[13])/w*.5+.5)*stage.height}; });
+    const range = document.createRange(); range.selectNodeContents(document.querySelector('#enemyName')); const title = range.getBoundingClientRect(), heading = box('.opponent-heading');
     return {
-      overflow: document.documentElement.scrollWidth > innerWidth || document.querySelector('.colophon').getBoundingClientRect().bottom > innerHeight + 1,
-      bestiaryHeight: panel.height,
-      visibleName: contained('#enemyName'), visibleLife: contained('#ehpText'), visibleIntent: contained('#intent'),
-      nameFits: wordBox.left >= panel.left - 1 && wordBox.right <= panel.right + 1,
-      sceneHeight: stage.height, frameHeight: box('.scene-frame').height,
-      enemyHeight: bottom - top,
-      duplicateHand: scene.meshes.some(mesh => mesh.metadata?.cardFace || mesh.metadata?.cardHit),
-      floatingColumns: scene.transformNodes.some(node => node.name === 'Ribbed column'),
-      enemyFits: top >= stage.top - 1 && bottom <= stage.bottom + 1 && left >= stage.left && right <= stage.right,
-      enemyUncovered: hit?.id === 'renderCanvas',
-      handCardHeight: box('#hand .hcard').height,
-      cardArtContained: [...document.querySelectorAll('#hand .hart')].every(img => getComputedStyle(img).objectFit === 'contain'),
+      overflow:document.documentElement.scrollWidth > innerWidth || box('.colophon').bottom > innerHeight + 1,
+      stageHeight:stage.height, boardWidth:board.width, boardHeight:board.height,
+      boardFits:board.left >= stage.left - 1 && board.right <= stage.right + 1 && board.bottom <= stage.bottom + 1,
+      cardsClearBell:own.bottom <= bell.top - 3,
+      titleFits:title.left >= heading.left - 1 && title.right <= heading.right + 1,
+      handWidth:hand.width, handCardHeight:box('#hand .hcard').height,
+      handLeft:innerWidth <= 760 && innerHeight > 470 || innerWidth <= 900 && innerHeight >= innerWidth ? box('#btnDrawMain').right <= hand.left : hand.right < stage.left,
+      contained:[...document.querySelectorAll('#hand .hart')].every(i => getComputedStyle(i).objectFit === 'contain'),
+      enemyFits:Math.min(...pts.map(p => p.y)) >= stage.top - 2 && Math.max(...pts.map(p => p.x)) <= stage.right + 1 && Math.min(...pts.map(p => p.x)) >= stage.left - 1,
+      duplicate:scene.meshes.some(mesh => mesh.metadata?.cardFace || mesh.metadata?.cardHit),
     };
   });
 }
-
 function assertComposition(state, width, height) {
   const label = `${width}×${height}`;
-  expect(state.overflow, `${label}: no clipped footer or page overflow`).toBe(false);
-  expect(state.bestiaryHeight, `${label}: real bestiary height`).toBeGreaterThan(90);
-  expect(state.visibleName, `${label}: name visible inside the margin`).toBe(true);
-  expect(state.nameFits, `${label}: no clipped enemy word`).toBe(true);
-  expect(state.visibleLife, `${label}: enemy life visible`).toBe(true);
-  expect(state.visibleIntent, `${label}: intent visible without scrolling`).toBe(true);
-  expect(state.sceneHeight, `${label}: meaningful scene`).toBeGreaterThanOrEqual(100);
-  expect(state.frameHeight, `${label}: meaningful plate`).toBeGreaterThanOrEqual(79);
-  expect(state.enemyHeight, `${label}: creature readable`).toBeGreaterThanOrEqual(42);
-  expect(state.enemyFits, `${label}: complete apparition in the scene`).toBe(true);
-  expect(state.enemyUncovered, `${label}: creature not hidden behind the hand`).toBe(true);
-  expect(state.handCardHeight / height, `${label}: hand height is budgeted`).toBeLessThan(0.34);
-  expect(state.cardArtContained, `${label}: complete portrait art`).toBe(true);
-  expect(state.duplicateHand, `${label}: no dark duplicate hand`).toBe(false);
-  expect(state.floatingColumns, `${label}: no floating foreground columns`).toBe(false);
-  if (width >= 960) expect(state.enemyHeight / state.sceneHeight, `${label}: tighter creature framing`).toBeGreaterThan(.58);
+  expect(state.overflow, `${label}: footer and page width`).toBe(false);
+  expect(state.stageHeight, `${label}: meaningful live scene`).toBeGreaterThan(180);
+  expect(state.boardWidth, `${label}: four readable lanes`).toBeGreaterThan(230);
+  expect(state.boardHeight, `${label}: not a collapsed board`).toBeGreaterThan(95);
+  expect(state.boardFits, `${label}: projected board stays on its canvas`).toBe(true);
+  expect(state.cardsClearBell, `${label}: own creatures never sit under the bell`).toBe(true);
+  expect(state.titleFits, `${label}: complete opponent name`).toBe(true);
+  expect(state.handLeft, `${label}: piles and hand remain anchored at left`).toBe(true);
+  expect(state.handCardHeight, `${label}: actual readable hand stock`).toBeGreaterThan(110);
+  expect(state.handCardHeight / height, `${label}: hand does not swallow the scene`).toBeLessThan(.4);
+  expect(state.contained, `${label}: no illustration crop`).toBe(true);
+  expect(state.enemyFits, `${label}: complete head and silhouette width`).toBe(true);
+  expect(state.duplicate, `${label}: one persistent hand`).toBe(false);
 }
 
-test('real five-card compositions retain the creature, intent and life across wide, short and phone windows', async ({ page }) => {
-  test.setTimeout(180_000);
-  const errors = await ready(page);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  for (const [width, height] of [[2560, 1440], [1920, 1080], [1920, 600], [1440, 900], [1366, 768], [1280, 720], [1024, 768], [1024, 600], [980, 490], [960, 540], [820, 1180], [768, 1024], [768, 480], [640, 360], [390, 844], [360, 640], [320, 568]]) {
-    await page.setViewportSize({ width, height });
-    await page.waitForFunction(() => {
-      const canvas = document.querySelector('canvas');
-      const engine = window.__lacuradaScene.getEngine();
-      return Math.abs(engine.getRenderWidth() * engine.getHardwareScalingLevel() - canvas.clientWidth) < 2;
-    });
-    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    assertComposition(await composition(page), width, height);
-    await expect(page.locator('#endTurn')).toBeInViewport();
-    await expect(page.locator('#phpText')).toBeInViewport();
-    if ([980, 390, 320].includes(width)) await page.screenshot({ path: `.artifacts/composition-${width}x${height}.png` });
+test('the actual four-card spread fits wide, short, tablet and phone windows without losing the table', async ({ page }) => {
+  test.setTimeout(240_000); const errors = await ready(page);
+  for (const [width,height] of [[2560,1440],[1920,1080],[1920,600],[1440,900],[1366,768],[1280,720],[1024,768],[1024,600],[980,490],[960,540],[820,1180],[768,1024],[768,480],[640,360],[390,844],[360,640],[320,568]]) {
+    await page.setViewportSize({width,height});
+    await layoutReady(page);
+    assertComposition(await composition(page),width,height); await expect(page.locator('#endTurn')).toBeInViewport();
+    if ([980,768,390,320].includes(width)) await page.screenshot({path:`.artifacts/lanes-responsive-${width}x${height}.png`});
   }
   expect(errors).toEqual([]);
 });
 
 test.describe('the reported scaled fullscreen window', () => {
-  test.use({ viewport: { width: 980, height: 490 }, deviceScaleFactor: 1.6 });
-  test('keeps the bestiary and scene rather than a fullscreen hand', async ({ page }) => {
-    const errors = await ready(page);
-    assertComposition(await composition(page), 980, 490);
-    expect(await page.evaluate(() => devicePixelRatio)).toBeCloseTo(1.6);
-    await page.screenshot({ path: '.artifacts/fullscreen-repaired.png' });
-    await page.keyboard.press('1');
-    await page.locator('#enemyTarget').click();
-    await expect(page.locator('#ehpText')).toHaveText('24 / 30');
-    expect(errors).toEqual([]);
+  test.use({viewport:{width:980,height:490},deviceScaleFactor:1.6});
+  test('keeps the table and enables a real keyboard summon, rather than a fullscreen hand', async ({ page }) => {
+    const errors = await ready(page); assertComposition(await composition(page),980,490); expect(await page.evaluate(() => devicePixelRatio)).toBeCloseTo(1.6);
+    await page.keyboard.press('4'); await page.keyboard.press('a'); await idle(page);
+    await expect(page.locator('#playerLane0 .lane-unit')).toContainText('Уголёк'); expect((await saved(page)).combat.hand).toHaveLength(3); expect(errors).toEqual([]);
   });
 });
 
-test('the single printed hand has stable hover and real creature picking still arms the ritual seal', async ({ page }) => {
-  const errors = await ready(page);
-  const contrast = await page.evaluate(() => {
-    const luminance = rgb => rgb.map(value => { const c = value / 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; }).reduce((sum, value, i) => sum + value * [.2126, .7152, .0722][i], 0);
-    const ink = luminance([11, 13, 11]);
-    return ['#marginQuote', '.folio-index', '.plate-number', '.plate-vertical', '.colophon', '#pageNumber'].map(selector => {
-      const rgb = getComputedStyle(document.querySelector(selector)).color.match(/[\d.]+/g).slice(0, 3).map(Number);
-      return { selector, ratio: (luminance(rgb) + .05) / (ink + .05) };
-    });
+for (const [width,height] of [[320,568],[640,360]]) test(`blood, bone summons and the bell remain clickable at ${width}×${height}`, async ({ page }) => {
+  await page.setViewportSize({width,height}); const errors=await ready(page), opening=await saved(page), [huntress,digger,paladin,ember]=opening.combat.hand;
+  await summon(page,ember.uid,1); await summon(page,huntress.uid,1,[ember.uid]);
+  await page.locator('#endTurn').click(); await idle(page); await page.locator('#btnDrawSide').click(); await idle(page);
+  const next=(await saved(page)).combat.hand.find(c=>c.defId==='ember'); await summon(page,next.uid,0);
+  await summon(page,paladin.uid,1,[huntress.uid,next.uid]); await summon(page,digger.uid,0);
+  await expect(page.locator('#playerRow .lane-unit')).toHaveCount(2); await expect(page.locator('#boneCount')).toHaveText('1');
+  await page.screenshot({path:`.artifacts/lanes-playing-${width}x${height}.png`});
+  await page.locator('#playerLane0 .lane-unit').click(); await expect(page.locator('#dialogTitle')).toHaveText('Могильщица'); await page.keyboard.press('Escape');
+  await page.locator('#endTurn').click(); await idle(page); expect((await saved(page)).combat.turn).toBe(3); expect(errors).toEqual([]);
+});
+
+test('stable card buttons retain hover and keyboard focus while only the printed leaf lifts', async ({ page }) => {
+  const errors = await ready(page,{reduced:false}), card = page.locator('#hand .hcard').first(), before = await card.boundingBox();
+  for (let i=0;i<8;i++) { await page.mouse.move(before.x+before.width/2,before.y+before.height-2); await page.waitForTimeout(50); expect(await card.evaluate(n => n.matches(':hover'))).toBe(true); }
+  expect(await card.boundingBox()).toEqual(before);
+  expect(await card.locator('.card-leaf').evaluate(n => new DOMMatrix(getComputedStyle(n).transform).m42)).toBeLessThan(-4);
+  await card.click(); await expect(card).toHaveAttribute('aria-pressed','true'); await page.keyboard.press('Escape'); await expect(card).toHaveAttribute('aria-pressed','false');
+  await expect(page.locator('#tooltip')).toBeHidden(); // Escape dismisses it, even while the same button keeps focus.
+  await page.locator('#endTurn').focus(); await card.focus(); await expect(card).toBeFocused(); await expect(page.locator('#tooltip')).toBeVisible(); expect(errors).toEqual([]);
+});
+
+test('every one of the 201 printed names, sigils and stat lines stays inside the stock at supported sizes', async ({ page }) => {
+  test.setTimeout(180_000); const errors = await ready(page);
+  // Typography-only stress fixture. Reuse the tiny local back to avoid decoding
+  // all 200 full-resolution originals at once; production artwork is unchanged.
+  await page.evaluate(async () => {
+    const [{CARDS},{cardHTML},{CARD_BACK_URL}] = await Promise.all([import('/src/game/cards.ts'),import('/src/ui/CardMarkup.ts'),import('/src/scene/textures.ts')]);
+    const hand=document.querySelector('#hand'); hand.innerHTML=Object.values(CARDS).map((card,index) => cardHTML(card,{uid:1000+index,index})).join('');
+    hand.querySelectorAll('img').forEach(img => { img.src=CARD_BACK_URL; img.removeAttribute('style'); });
   });
-  for (const text of contrast) expect(text.ratio, `${text.selector}: readable running ink`).toBeGreaterThan(4.5);
-  await page.locator('#endTurn').hover();
-  expect(await page.locator('#endTurn').evaluate(node => getComputedStyle(node).backgroundColor)).not.toBe('rgb(183, 230, 74)');
-  const uid = Number(await page.locator('#hand .hcard').first().getAttribute('data-uid'));
-  const card = page.locator(`#hand [data-uid="${uid}"]`), box = await card.boundingBox();
-  for (let i = 0; i < 8; i++) {
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height - 2 + Math.sin(i) * .2);
-    await page.waitForTimeout(65);
-    expect(await card.evaluate(node => node.matches(':hover'))).toBe(true);
+  for (const [width,height] of [[1920,1080],[1440,900],[1280,720],[1024,768],[980,490],[820,1180],[768,1024],[640,360],[390,844],[320,568]]) {
+    await page.setViewportSize({width,height}); await layoutReady(page);
+    const clipped = await page.locator('#hand .hcard').evaluateAll(cards => cards.filter(card => {
+      // These elements all rotate with the same stock. Compare their local
+      // layout boxes, not overlapping axis-aligned bounds of rotated rectangles.
+      const leaf=card.querySelector('.card-leaf');
+      const box=selector => { const s=getComputedStyle(card.querySelector(selector)), top=parseFloat(s.top); return {top,bottom:top+parseFloat(s.height)}; };
+      const copy=box('.card-copy'), stats=box('.card-bottom'), heading=box('.card-heading');
+      const title=card.querySelector('.cname'), titleWidth=parseFloat(getComputedStyle(title).width), copyWidth=parseFloat(getComputedStyle(card.querySelector('.card-copy')).width);
+      return copy.top < heading.bottom-.1 || copy.bottom > stats.top+.1 || stats.bottom > leaf.clientHeight+.5 || titleWidth > copyWidth+.1 || title.scrollWidth > title.clientWidth+1;
+    }).map(c => c.dataset.cardId));
+    expect(clipped,`${width}×${height}: uncut card typography`).toEqual([]); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
-  const after = await card.boundingBox();
-  expect(after).toEqual(box); // transformed leaf, not a moving button
-  expect(await card.locator('.card-leaf').evaluate(node => new DOMMatrix(getComputedStyle(node).transform).m42)).toBeLessThan(-8);
-  await card.click();
-  await expect(card).toHaveAttribute('aria-pressed', 'true');
-  const enemy = await projectMesh(page, 'Bestiary plate — target');
-  await page.mouse.move(enemy.x, enemy.y);
-  await expect.poll(() => page.evaluate(() => window.__lacuradaScene.getMeshByName('Ritual seal — living target').metadata)).toEqual({ targeting: true, hover: true });
-  const seal = await page.evaluate(() => {
-    const mesh = window.__lacuradaScene.getMeshByName('Ritual seal — living target');
-    return { ready: mesh.material.isReady(mesh), pickable: mesh.isPickable, oldRectangle: getComputedStyle(document.querySelector('.scene-frame'), '::after').content };
-  });
-  expect(seal.ready).toBe(true); expect(seal.pickable).toBe(false);
-  expect(['none', 'normal']).toContain(seal.oldRectangle);
-  await page.waitForTimeout(300);
-  await page.screenshot({ path: '.artifacts/ritual-targeting.png' });
-  await page.mouse.click(enemy.x, enemy.y);
-  await expect(page.locator('#ehpText')).toHaveText('24 / 30');
-  await expect.poll(() => page.evaluate(() => window.__lacuradaScene.getMeshByName('Ritual seal — living target').metadata.targeting)).toBe(false);
   expect(errors).toEqual([]);
 });
 
-test('audio stays opt-in and does not add a looping noise source when enabled', async ({ page }) => {
+test('the searchable archive contains all imported art and the original vow, with genuinely different static foil materials', async ({ page }) => {
+  const errors = await ready(page), initial=await saved(page);
+  await page.locator('#btnArchive').click(); await expect(page.locator('#cardArchive .hcard')).toHaveCount(24); await expect(page.locator('#archiveCount')).toContainText('201 / 201');
+  await page.locator('#archiveFamily').selectOption('hero'); await expect(page.locator('#archiveCount')).toContainText('147 / 201');
+  const materials=await page.locator('#cardArchive .hcard').evaluateAll(nodes => nodes.map(n => ({classes:n.className,background:getComputedStyle(n.querySelector('.foil-surface')).backgroundImage,mask:getComputedStyle(n.querySelector('.hart')).maskImage})));
+  expect(new Set(materials.map(m => m.background)).size).toBeGreaterThan(5); expect(materials.every(m => m.mask !== 'none')).toBe(true);
+  await page.locator('#archiveSearch').fill('hero_lifter'); await expect(page.locator('#cardArchive .hcard')).toHaveCount(1); await page.screenshot({path:'.artifacts/lanes-foil.png'});
+  await page.locator('#archiveSearch').fill(''); await page.locator('#archiveFamily').selectOption('all'); await page.locator('#archiveSearch').fill('cinnabar_vow');
+  const vow=page.locator('#cardArchive .hcard'); await expect(vow).toContainText('Киноварный обет'); await expect(vow).toContainText('Тройной разрез'); await expect(vow.locator('img')).toHaveJSProperty('naturalWidth',768);
+  await page.locator('[data-archive-card="cinnabar_vow"]').click(); await expect(page.locator('#dialogTitle')).toHaveText('Киноварный обет'); await expect(page.locator('.detail-cost')).toContainText('1 крови');
+  await page.keyboard.press('Escape'); expect(await saved(page)).toEqual(initial); expect(errors).toEqual([]);
+});
+
+test('audio starts only on request and enabling it never adds a continuous noise loop', async ({ page }) => {
   await page.addInitScript(() => {
-    window.__audioSources = [];
-    const original = AudioContext.prototype.createBufferSource;
-    AudioContext.prototype.createBufferSource = function() {
-      const source = original.call(this);
-      window.__audioSources.push(source);
-      return source;
-    };
+    window.__audioSources=[]; const original=AudioContext.prototype.createBufferSource;
+    AudioContext.prototype.createBufferSource=function() { const source=original.call(this); window.__audioSources.push(source); return source; };
   });
-  const errors = await ready(page);
-  expect(await page.evaluate(() => window.__audioSources.length)).toBe(0);
-  await page.keyboard.press('m');
-  await expect(page.locator('#btnMusic')).toHaveAttribute('aria-pressed', 'true');
-  await page.waitForTimeout(700);
-  expect(await page.evaluate(() => window.__audioSources.some(source => source.loop))).toBe(false);
-  await page.keyboard.press('m');
-  await expect(page.locator('#btnMusic')).toHaveAttribute('aria-pressed', 'false');
-  expect(errors).toEqual([]);
+  const errors=await ready(page); expect(await page.evaluate(() => window.__audioSources.length)).toBe(0);
+  await page.keyboard.press('m'); await expect(page.locator('#btnMusic')).toHaveAttribute('aria-pressed','true'); await page.waitForTimeout(600);
+  expect(await page.evaluate(() => window.__audioSources.some(s => s.loop))).toBe(false); await page.keyboard.press('m'); await expect(page.locator('#btnMusic')).toHaveAttribute('aria-pressed','false'); expect(errors).toEqual([]);
 });

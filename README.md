@@ -1,6 +1,9 @@
-# LACURADA — Ритуальная камера
+# LACURADA — Четыре линии
 
-A playable, dark-fantasy card battler presented as a forbidden field guide. **Babylon.js 9.40 · TypeScript · Vite.** The chamber and editorial HUD have been rebuilt; the isolated, deterministic combat engine remains the source of truth.
+A playable dark-fantasy card battler across a candlelit ritual table.
+**Babylon.js 9 · TypeScript · Vite.** One deterministic rules engine, one
+persistent hand, 200 imported original illustrations and the retained
+**Киноварный обет**.
 
 ## Run
 
@@ -8,134 +11,188 @@ Requires **Node.js 22.15+** and npm.
 
 ```sh
 npm ci
-npm run dev       # http://localhost:5173; binds to 0.0.0.0
-npm run check     # TypeScript + unit tests + production build
-npm run test:e2e  # real Chromium / WebGL browser regression tests
-npm run preview  # production build preview, port 4173
+npm run dev       # port 5173, binds to 0.0.0.0
+npm run check     # strict TypeScript + unit tests + production build
+npm run test:e2e  # real Chromium / WebGL regression suite
+npm run preview  # serves the production build on port 4173
 ```
 
-No API key, account, CDN, remote font, audio file or runtime network service is needed. Vite accepts the proxied preview host. No browser-facing localhost API requests are made.
-
-## The visual module
-
-### A living diorama
-
-- **Real 3D foreground:** bevelled basalt altar, concentric bronze moldings, 56 rim carvings, ten wax candles with modeled drips and wicks, and readable draw/discard stacks. The floating 3D side columns and vault ribs have been removed; the distant architecture stays in the illustrated matte.
-- **Procedural materials:** seeded mineral grain, chisel fractures, twelve carved stone voussoirs, tangent-space normal maps and a copperplate summoning circle. The invented runes are drawn as strokes, so they never depend on missing Unicode glyphs.
-- **Lighting:** cold vault fill, a shadow-casting moon spotlight, crimson rim light, two independently flickering candle pools, selective candle halation, suspended embers and low incense.
-- **Illustrated depth:** a new, locally stored, AI-generated Gothic vault matte painting and pre-cut illustrated bestiary plates. The enemies are intentionally illustrated 2.5D apparitions, **not rigged 3D character models**. Their state-driven movement, picking, impacts and dissolution happen in the 3D scene.
-- **Camera:** smooth pointer parallax, restrained drag orbit, aspect-aware framing and a full inspection mode. The background uses texture-matrix cover cropping, not stretching: the eclipse remains circular on portrait screens. A closer table, larger apparitions and height-aware field of view tighten the composition without cropping the creature in short windows. On wide spreads the first creature occupies more than 58% of the live scene height.
-- **Living target seal:** a depth-tested GLSL astrolabe follows the creature: broken eclipsed circles, 24 invented chisel glyphs and an all-seeing eye. Selecting an attack inks the seal in lime; hovering the creature or its name draws it inward. One translucent mesh replaces the screen-space targeting rectangle.
-
-### The print pass
-
-`PrintPostProcess.ts` is a real Babylon GLSL post-process, applied to the scene, not the readable DOM text:
-
-1. Desaturated colour grade with oxidised teal shadows.
-2. Unbiased **4×4 Bayer ordered dithering** and 72-level quantisation.
-3. A rotated, luminance-modulated **halftone screen**.
-4. Fine, low-rate film grain and a soft vignette.
-5. A brief subpixel red/blue plate misregistration on impacts, fading exponentially. It adds no idle texture reads and is suppressed by reduced motion.
-
-A small deterministic paper-grain tile ties the interface to the scene. Grain strength is adjustable. Ordered dithering remains enabled at zero grain.
-
-Palette: ink black, arterial crimson, **acid lime `#b7e64a`**, bone stock, cold turquoise and worn copper. Lime marks resources and selection; the quieter end-turn action uses copper/umber instead of a bright lime hover. Marginal notes, folio numbers and the service line use brighter, readable ink. The original **UnifrakturMaguntia** identity is preserved, with Cinzel, Cyrillic Cormorant Garamond, IBM Plex Mono and VT323. All fonts ship locally through Fontsource.
-
-### An editorial, functional HUD
-
-The screen is laid out as a printed spread: chapter and margin notes on the left, the live chamber in the middle, a bestiary entry and readable intent on the right, and the Reader's resources and tarot-like hand below.
-
-- **Whole-art cards:** uncropped portrait plates, soft ink vignettes, lower-third lettering and a quiet stock edge, without nested frames or decorative corners. The candle flame and sword pommel stay visible. There is only **one playable hand**; the dark row of tiny duplicate physical cards has been retired.
-- **Stable hover and motion:** keyed DOM buttons keep their identity and hit footprint while an inner leaf lifts. New cards flip and deal from the projected **actual 3D deck** into their HUD slots, after the loading screen has gone. Remaining cards ease into place; turn discards fly back to the physical discard stack. Rituals burn/dissolve upward through a ragged edge with short copper or turquoise cinders. Flight clones are temporary, inert and hidden from assistive technology. Resize, reduced motion, tab hiding, restart and disposal cancel them safely; reduced motion skips flying/burning entirely.
-- Bestiary: eight illustrated entries, intentions, statistics and keyboard-navigable tabs.
-- Inventory: complete run deck plus accurate draw, discard and exhausted pile views. **Колода → Картотека** opens all 25 illustrated plates without adding them to the run, including the new original **Киноварный обет**.
-- Native codex dialogs: focus containment, Escape, focus restoration, inert background; combat shortcuts do not leak through dialogs. Rewards and outcomes cannot be dismissed accidentally.
-- Live life, block, ember, status, intent and turn displays; chronological combat notes.
-- Print settings: grain, quality, reduced motion and opt-in procedural dungeon synth. Visual preferences persist in local storage and respect the system motion preference by default.
-- Confirmation before restarting, context-loss feedback, a retry screen when WebGL is unavailable, and a no-JavaScript explanation.
-- **Shared layout grid:** canvas, printed plate, hand and margins occupy the same CSS grid. Card height is budgeted against viewport height; there are no competing scene top/bottom offsets. Short, wide or scaled windows retain the creature, bestiary, intent, player life and turn action instead of becoming a fullscreen hand.
-- Phone layout: explicit summary / scene / controls / hand rows, a horizontally scrollable hand and visible player life. A separate small-landscape spread stays playable at 640×360. Tablet and desktop layouts retain finite-height margins; growing status rows and later notes scroll within their column. Large hands scroll instead of shrinking to unreadable strips.
+No account, API key, CDN, remote font or runtime backend is required. Vite
+accepts the proxied preview host; browser code never calls a localhost API.
+Sound starts muted and is enabled by a user gesture. It remains muted on reload.
 
 ## Play
 
-A new descent opens directly into combat; there is no title overlay hiding the module. Sound starts muted and is enabled only by a user gesture. The generative dungeon synth, cave reverb, paper/impact effects and transient boss percussion remain; there is **no continuous tape-hiss/noise loop**.
+The descent opens directly at the table, without a title overlay.
+
+1. Your opening hand is **three deck cards and a free 0/1 Уголёк**. Play the
+   ember into an empty lane, then sacrifice it to pay a blood cost.
+2. Select a hand card, mark your own creatures if blood is required, and choose
+   a valid lane. Nothing is paid until the entire summon is legal. Escape
+   cancels the plan. Bone costs use bones accumulated from your own deaths.
+3. Ring the bell: creatures attack **left-to-right**. The opponent's visible
+   queue advances into empty lanes before its attack. A clear lane hits the
+   scale, not a separate enemy HP pool.
+4. Reach **+5 net damage** before the opponent reaches −5. Excess winning damage
+   becomes teeth. Your hand persists: no automatic discard or graveyard shuffle.
+5. From turn two, choose exactly **one main-deck card or side-deck ember** before
+   acting. Fair Hand prevents an all-expensive opening when a free/one-blood
+   card exists in your deck. Exhausting both stacks summons growing Starvation.
+6. Between the eight encounters, choose a card, a permanent **+1 attack / +2
+   health** campfire, or an immediate pelt trade at **2 / 4 / 7 teeth**.
+
+This is an **Act I-style adaptation**, not a complete Inscryption recreation.
+The 201 catalogue entries use 31 explicitly assigned baselines and 21 working
+sigils, not 201 independently balanced abilities. Heroic foil is an edition,
+not a hidden damage bonus. Costs, assessment values, timing, source references
+and deliberate differences are documented in **[docs/RULES.md](docs/RULES.md)**.
 
 | Input | Action |
 |---|---|
-| Click a card / `1–5` | Choose an attack; self-targeted rituals play immediately |
-| Click the creature or its name | Play the selected attack |
-| Click the selected attack again | Play it without a separate target click |
-| `Escape` | Cancel selection / close an optional codex page / leave inspection |
-| `E` / `У` | End turn |
-| `M` / `Ь` | Toggle dungeon synth and effects |
-| `H` / `Р` | Open the guide |
-| Drag the chamber | Look around |
-| **Осмотреть** | Hide the margins and inspect the same live 3D scene |
+| Click a hand card / `1–9` | Select or deselect it |
+| Click one of your creatures | Mark/unmark it as a blood sacrifice |
+| Click **ПРИЗВАТЬ** in a valid lane | Commit the complete summon |
+| `A S D F` / `Ф Ы В А` | Choose a lane; mark its creature first if needed |
+| `Q / Й` · `R / К` | Draw main card · side-deck ember when a draw is due |
+| `E / У` | Ring the bell |
+| `Escape` | Cancel selection, close an optional codex, or leave inspection |
+| Double-click / right-click a hand card | Read the full card and its sigils |
+| Click a board creature | Read it (unless planning a sacrifice) |
+| Click the seated opponent or its name | Open the bestiary, not a direct attack |
+| `H / Р` · `M / Ь` | Rules · opt-in sound |
+| Drag the chamber · **Осмотреть** | Restrained orbit · inspect the same live scene |
 
-Each turn starts with **3 embers** and five cards. Block absorbs damage and expires at your next dawn. Read the enemy's intent before committing your hand.
+## The printed table
 
-The authored opening hand introduces attack, defence, draw, weakening and exhaustion using five different illustrations. It reorders cards from the actual starter deck; it does not invent additional cards. Subsequent draws and encounters use the seeded random engine.
-
-There are **25 card definitions, eight depths, elite guardians and a three-phase final boss**. The new rare power **Киноварный обет** costs one ember, grants +2 strength for this combat, costs 3 life and exhausts; it is a reward candidate, not a starter-deck replacement. After each victory, choose one card, heal 16 life, or gain 6 maximum life. Statuses include vulnerable, weak, rot and strength, plus persistent combat powers.
+- **One physical playing surface:** oak-grain board, stone/copper trim, modeled
+  wax candles, shadows, incense, embers and a locally stored Gothic vault matte.
+  The opponents are illustrated **2.5D apparitions**, not rigged 3D characters.
+- **Camera-projected DOM lanes:** accessible buttons follow the physical table's
+  four projected corners, including parallax, resize and high-DPI rendering.
+  The seated apparition is across the table; the only hand and both draw stacks
+  are anchored at the left. Phones and portrait tablets use a bottom hand rail
+  with the two stacks still at its left; short landscape retains a left column.
+- **Uncropped artwork:** original JPG plates use `object-fit: contain`. Typography,
+  costs, wounds and sigils are live UI, not baked into the image. Long names
+  wrap rather than disappearing under an ellipsis. Full rules are in the codex.
+- **Varied heroic foil:** six stable palettes, four patterns, plate-specific
+  angles/phases and a separate real-alpha silhouette mask. The foil sits under
+  the original art; no screen blend punches holes in black armour or hair.
+  Reduced motion retains the static material without animated glints.
+- **Conservative enemy cutouts:** original-resolution, lossless RGB, exterior
+  trimming and protected opaque figure cores. Genuine spaces between raised
+  limbs are transparent; faces, robes and interior shadows stay intact.
+- **Stable hand buttons:** only the inner leaf lifts on hover. New cards visibly
+  deal from the actual left stacks after loading. Summons travel to their lane;
+  mortal sacrifices burn, while Many Lives gives a retained-card blood pulse.
+  Temporary clones are inert and hidden from assistive technology. Resize,
+  reduced motion, tab hiding, restart and disposal clean them up.
+- **Copperplate post-process:** actual scene GLSL for colour grading, 4×4 Bayer
+  dithering, halftone, restrained grain, vignette and brief impact misregistration.
+  It does not filter readable DOM text. Local UnifrakturMaguntia, Cinzel,
+  Cyrillic Cormorant Garamond, IBM Plex Mono and VT323 preserve the identity.
+- **Functional codex:** searchable/filterable/sortable 201-card archive, complete
+  run deck and graveyard, eight bestiary entries, card/sigil details, seed and
+  print settings. Native dialogs contain focus, restore it on close and block
+  combat shortcuts. Rewards/endings cannot be dismissed accidentally.
+- **Local WebAudio dungeon synth:** opt-in synthesis, reverb and transient effects;
+  no continuous tape-hiss/noise loop or externally streamed music.
 
 ## The memory of the stone
 
-- Every committed rules action is synchronously autosaved to **`lacurada.descent.v1`** in this browser's local storage **before** any animation is awaited. Reloading during a cast, an enemy turn or a victory sequence resumes that completed action, not a half-paid card.
-- A versioned, validated snapshot includes the seed, exact Mulberry32 stream position, all four card zones and their order/UIDs, current intent, last move, statuses/powers, life/energy/block, turn totals, run deck and depth. Restore never calls the combat constructor or consumes random numbers.
-- Reward choices are rolled and saved once. The chosen reward and next interlude are committed together before the apparition loads. Reloading a reward, interlude, victory or defeat preserves that stage and cannot grant a reward twice.
-- The **seed is always in the bottom imprint**; click it for save status and a selectable copy. **Новый спуск** accepts an unsigned decimal seed from `0` through `4294967295`, or generates another. The ending offers a same-seed replay as well as a fresh descent. The same seed **and the same choices/actions** reproduce the same run under this rules version; the authored first five cards are intentionally identical across seeds.
-- This is one local save, not a cloud account or an action-replay file. Clearing browser data removes it; use one active game tab per browser. Audio remains muted on reload. Damaged/incompatible saves start a fresh run with a chronicle note. If storage is blocked or full, play continues and the imprint explicitly says **БЕЗ ЗАПИСИ** instead of pretending to save.
+Every committed rules action is autosaved synchronously **before** awaiting
+animation. Reloading during a summon, sacrifice, bell or victory presentation
+resumes the paid/resolved state, never a half-completed transaction.
 
-## Continuous checks
+Snapshots include seed, exact Mulberry32 position, cards/UIDs/zone order,
+board/queue/wounds, bones/scale, remaining embers, permanent upgrades, fixed
+reward/market rolls and campaign stage. Restore does not shuffle or call the
+combat constructor. Reward selection and the next unstarted deck commit together;
+duplicate/stale input cannot charge or grant the same reward twice.
 
-`.github/workflows/check.yml` runs **`npm ci` → `npm run check`** on pushes and pull requests using Node.js 22 and npm caching, with read-only repository permissions and cancellation of superseded runs. It deliberately keeps the cheap type/rules/build gate separate from the heavier WebGL browser suite.
+The seed is always visible in the footer. **Новый спуск** accepts unsigned
+integers from `0` through `4294967295`, or generates a new one. Endings offer an
+exact same-seed replay. Same seed **and choices**, under the same rules version,
+reproduce the same run; the authored first three main draws are intentionally
+constant across seeds.
 
-## Structure
+There is one local save, not a cloud account or action-replay export. The key
+`lacurada.descent.v1` now contains **version 2 / `four-lanes-1`**. Former HP/energy
+runs are archived once under `lacurada.descent.legacy.v1`; they are not silently
+converted. Corrupt data starts a fresh run with a chronicle note. If storage is
+blocked/full, play continues and the footer explicitly says **БЕЗ ЗАПИСИ**.
+Use one active game tab per browser; clearing browser data removes the save.
+
+## Checks and structure
 
 ```text
-src/
-  main.ts                        guarded boot, preferences and lifecycle
-  preferences.ts                 validated, persisted print preferences
-  scene/
-    TableScene.ts                camera, physical piles, screen projections, enemy presenter
-    RitualChamber.ts             geometry, materials, lights, shadows, particles, batching
-    PrintPostProcess.ts          Bayer / halftone / grain / vignette / impact ink GLSL
-    RitualSeal.ts                procedural target astrolabe, glyphs and eye GLSL
-    textures.ts                  artwork URLs and seeded canvas texture generators
-    tween.ts                     cancellable, promise-based animation clock
-  ui/
-    Hud.ts                       keyed editorial spread, cards, codex and settings
-    HandMotion.ts                deck-to-HUD dealing, FLIP reflow, burning, cancellation
-    spread.css / cards.css       shared responsive grid and stable whole-art cards
-    icons.ts                     original SVG symbols and printer's ornament
-  game/
-    combatEngine.ts               pure deterministic state machine
-    LacuradaGame.ts               guarded asynchronous director + atomic checkpoints
-    runStorage.ts                 versioned snapshots, validation and graceful local storage
-    cards.ts / enemies.ts         content and encounter progression
-  audio/DungeonSynth.ts           local WebAudio synthesis
-  assets/                        WebP plates and a small paper-grain tile
-scripts/browser.mjs               portable browser launch helper for restricted Linux CI
-tests/ritual.spec.mjs              combat, codex, lifecycle and content stress tests
-tests/composition.spec.mjs         real composition, scaled-window, single-hand hover and clean audio
-tests/memory-and-motion.spec.mjs   exact reloads, seeds, flight origins, burns and cancellation
+src/game/
+  combatEngine.ts                   synchronous four-lane engine and event frames
+  LacuradaGame.ts                   guarded async director, progression, checkpoints
+  runStorage.ts                     versioned validation, conservation and restore
+  types.ts / sigils.ts               data, RNG, attack and assessment rules
+  cardTemplates.ts                  31 named stat-line baselines and adaptations
+  heroCatalogue.ts / cards.ts        explicit 200-plate mappings, tokens and rewards
+  enemies.ts                        eight telegraphed encounter decks
+src/ui/
+  Hud.ts / CardMarkup.ts             keyed hand, board, codex, rewards and materials
+  projective.ts                     tabletop-to-DOM homography
+  HandMotion.ts                     deals, summons, sacrifices and cancellation
+  spread.css / cards.css            finite responsive layout, print and foil
+src/scene/
+  TableScene.ts / RitualChamber.ts   camera, table, candles and enemy presenter
+  PrintPostProcess.ts / RitualSeal.ts  original GLSL print/ornament effects
+  textures.ts / tween.ts             local assets, procedural textures and tweens
+src/audio/DungeonSynth.ts           opt-in local synthesis
+scripts/prepare-art.py              non-destructive original-art import (Pillow)
+scripts/browser.mjs                 portable Linux Chromium launch helper
+tests/support/reader.ts              test-only legal-action lookahead, never game AI
 ```
 
-## Rendering and test notes
+- `npm run check` is the cheap CI gate. GitHub Actions uses Node.js 22, `npm ci`,
+  read-only repository permissions and cancellation of superseded runs. The
+  heavier WebGL suite is run separately with `npm run test:e2e`.
+- Rules tests cover atomic sacrifices, drawing, all printed sigils, overflow,
+  starvation, Fair Hand across 200 shuffled seeds, exact RNG continuation,
+  storage failures, reward idempotence and a legal complete eight-depth run
+  with permanent campfires, restored endings and replay.
+- Browser tests exercise actual lane/sacrifice/draw/bell/reward controls, a full
+  eight-depth victory, real defeat, mid-flight reloads, reward/interlude reloads,
+  Many Lives presentation, animation cancellation, codex focus, opt-in audio and
+  missing WebGL. A 17-viewport composition matrix spans **320×568 / 640×360 to
+  2560×1440**, plus **980×490 at 1.6× density**. Typography stress checks every
+  catalogue name, sigil line and stat row without decoding 200 full-size images
+  simultaneously.
+- The full-run test planner explores **cloned** engine/RNG states and executes
+  only legal actions against the live run. It never edits live cards, resources,
+  the RNG, scale or reward offers to manufacture a victory. The browser's full
+  run goes through the same real buttons as a player.
+- High quality caps render density at 1.6× and uses 1024² shadows; balanced uses
+  1× and 512². The render loop pauses while the document is hidden. Software
+  WebGL validates correctness, not an asserted hardware FPS target.
+- On Linux x64, tests use registry-distributed Chromium. Elsewhere, install a
+  Playwright browser with `npx playwright install chromium`, or set
+  `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to an installed Chromium executable.
+- `window.__lacuradaScene` is a **development-only** inspection aid. The test
+  planner is dynamically imported only by tests and is not a production feature.
+- `.artifacts/`, test reports, build output, Python caches and browser binaries
+  are ignored; they are not game assets or committed test evidence.
 
-- Static chamber geometry is **batched by material**; the opening scene has approximately 31 meshes, including physical piles and animated candle flames, rather than hundreds of independent masonry draw objects.
-- High quality caps render density at 1.6× device-independent resolution and uses a 1024² moon shadow map. Balanced uses 1× and 512² shadows. The WebGL render loop pauses when the document is hidden.
-- The visual asset set is approximately **6.4 MB**, down from the previous roughly 17 MB of JPEG plates. The establishing image, first apparition, card back and five opening-hand plates are preloaded locally; the rest load as needed.
-- Browser tests use registry-distributed Chromium on Linux x64, including software WebGL. On other platforms install a Playwright browser with `npx playwright install chromium`, or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to an existing Chromium executable.
-- Development only: `window.__lacuradaScene` allows scene inspection and browser-level assertions. It is removed from production by Vite's build-time environment branch.
-- **28 unit tests** cover deterministic balance; a complete eight-depth director run and both restored endings; exact RNG continuation and serialization after every action across multiple reshuffles; actual draw/exhaust rules and the new vow; atomic mid-flight saves, fixed reward rolls, interlude restoration, same-seed restart, corrupt/quota-limited storage; duplicate/stale input and disposal; clean audio scheduling; preferences and Bayer thresholds.
-- **20 browser tests** cover WebGL/shader startup, real enemy picking, stable keyed card hover, codex focus, settings, clean opt-in audio, rewards and endings. A 17-viewport real five-card composition matrix spans 320×568 / 640×360 through 2560×1440, plus the reported 980×490 / 1.6× density case. It checks full projected creature bounds and larger wide-screen framing, no duplicate hand/columns, complete bestiary name/life/intent, bounded hand height and contained art. Other tests verify actual projected deck-to-hand origins and stagger, a visible deal after loading, spell burn/cinder cleanup, mid-cast exact restoration and the next RNG-dependent turn, preserved reward/interlude snapshots, seed validation/replay, blocked/corrupt storage, the new card archive, reduced motion and cancellation on resize. A stress fixture checks all 25 card rules and simultaneous status rows.
-- `.artifacts/`, `test-results/` and `playwright-report/` are ignored. Builds and browser binaries are not committed.
+## Artwork and scope
 
-## Art direction and provenance
+The 200 supplied JPGs are **byte-for-byte originals**, not resized/recompressed
+WebPs: **92,771,043 bytes (88.47 MiB)**. Alongside them are 147 separate foil
+masks, eight restored lossless enemy plates and the pre-existing original
+Cinnabar Vow. The archive loads originals in pages of 24; only the establishing
+scene, first apparition, card back, opening leaves and their masks are preloaded.
+The large original payload is a deliberate quality choice, not a 6 MB asset set.
+See **[docs/ARTWORK.md](docs/ARTWORK.md)** and its per-file dimensions/hashes.
 
-Inspired by the unease and editorial language of *Vermis* (Plastiboo / Hollow Press), vintage fantasy paperback painting and the supplied celestial / Gothic atmosphere references. The later knight, abyss, candle-creature and surreal sun/moon references inform the restrained ink palette, full-art plates and occult targeting ornament; they are not redistributed as game assets. The new vault is generated artwork, not a copied reference image. The horned-sorceress reference informed the ice-blue / bone-gold / cinnabar palette of a newly generated, distinct character for `src/assets/cards/cinnabar_vow.webp`; the supplied reference itself is not shipped. The new plate is composed without text or a baked-in border so the same localised, accessible card UI can be applied at runtime. Existing project card and enemy illustrations have been retained as content, optimized to WebP, and the enemies' black backgrounds have been removed. The previous chamber plate, scene implementation, title overlay and HUD stylesheet have been replaced.
-
-This is a stylised, playable visual module, not a claim of a complete AAA production or a photorealistic character pipeline.
+Art direction draws on *Vermis*, vintage fantasy painting and the supplied
+celestial/Gothic references. The local vault and Cinnabar plate are generated
+artwork; supplied mood/reference images are not redistributed as runtime assets.
+No Inscryption illustration, audio, frame or proprietary game code is copied.
+This is a playable illustrated module, not a claim of AAA production, a rigged
+character pipeline, universal card balance or a complete clone of another game.
 
 *Камень помнит тех, кто не вернулся.*

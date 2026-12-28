@@ -1,6 +1,7 @@
 import { Scene } from "@babylonjs/core/scene";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
+import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
 import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder";
 import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder";
@@ -19,7 +20,7 @@ import { ParticleSystem } from "@babylonjs/core/Particles/particleSystem";
 import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
 import "@babylonjs/core/Layers/effectLayerSceneComponent";
 import { mulberry32 } from "../game/types";
-import { sigilCanvas, softDotCanvas, stoneCanvas, altarTopCanvas, normalCanvas } from "./textures";
+import { sigilCanvas, softDotCanvas, stoneCanvas, woodTableCanvas, normalCanvas } from "./textures";
 
 export function textureFromCanvas(scene: Scene, source: HTMLCanvasElement, name: string): DynamicTexture {
   const texture = new DynamicTexture(name, { width: source.width, height: source.height }, scene, true, Texture.TRILINEAR_SAMPLINGMODE);
@@ -63,11 +64,11 @@ export class RitualChamber {
     const ambient = new HemisphericLight("Vault fill", new Vector3(0, 1, -0.4), scene);
     ambient.diffuse = Color3.FromHexString("#779e93");
     ambient.groundColor = Color3.FromHexString("#1e2821");
-    ambient.intensity = 0.65;
+    ambient.intensity = 0.85;
 
-    const moon = new SpotLight("Moon through the vault", new Vector3(-1, 6.5, 1.8), new Vector3(0.1, -1, -0.22), 1.35, 1.3, scene);
+    const moon = new SpotLight("Moon through the vault", new Vector3(-1, 8, 3.5), new Vector3(0.1, -1, -0.22), 1.35, 1.3, scene);
     moon.diffuse = Color3.FromHexString("#b9d2c4");
-    moon.intensity = 3.2;
+    moon.intensity = 4.5;
     moon.falloffType = Light.FALLOFF_PHYSICAL;
     moon.intensityMode = Light.INTENSITYMODE_LUMINOUSINTENSITY;
     moon.shadowMinZ = 0.5; moon.shadowMaxZ = 18;
@@ -97,35 +98,33 @@ export class RitualChamber {
     const edge = material(scene, "Worn stone edges", "#596951", 0.06);
     edge.diffuseTexture = stoneTexture;
     const iron = material(scene, "Oxidised ritual bronze", "#585b3d", 0.08);
+    iron.diffuseTexture = stoneTexture;
+    iron.diffuseColor = Color3.FromHexString("#39422c");
     iron.specularColor = new Color3(0.005, 0.004, 0.002);
 
-    for (const [diameter, height, y, mat] of [
-      [5.15, 0.14, -0.13, this.stone], [4.90, 0.24, 0.04, this.stone],
-      [5.02, 0.10, 0.21, edge], [4.82, 0.12, 0.32, this.stone],
-    ] as const) {
-      const slab = CreateCylinder("Bevelled altar slab", { diameter, height, tessellation: 64 }, scene);
-      slab.parent = this.altar; slab.position.y = y; slab.material = mat;
-      slab.receiveShadows = true; slab.isPickable = false;
-      this.shadow.addShadowCaster(slab);
+    // A long, physical table between the Reader and the seated apparition.
+    // DOM cards are projected onto its plane, not laid over an unrelated image.
+    const topCanvas = woodTableCanvas();
+    const topMat = material(scene, "Smoked oak and old ink", "#b4a285", 0.12);
+    topMat.diffuseTexture = textureFromCanvas(scene, topCanvas, "Split-grain oak");
+    topMat.bumpTexture = textureFromCanvas(scene, normalCanvas(topCanvas, 1.2), "Oak grain normals");
+    topMat.bumpTexture.level = 0.32;
+    const top = CreateBox("The four-lane table", { width: 7.4, height: 0.28, depth: 6.5 }, scene);
+    top.parent = this.altar; top.position.set(0, 0.54, 0.20);
+    top.material = topMat; top.receiveShadows = true; top.isPickable = false;
+    this.shadow.addShadowCaster(top);
+    for (const x of [-3.5, 3.5]) {
+      const rail = CreateBox("Worn table rim", { width: 0.12, height: 0.12, depth: 6.6 }, scene);
+      rail.position.set(x, .69, .20); rail.material = iron; rail.isPickable = false;
+      this.shadow.addShadowCaster(rail);
+      for (const z of [-2.5, 2.7]) {
+        const leg = CreateBox("Carved table leg", { width: .32, height: 1.1, depth: .32 }, scene);
+        leg.position.set(x * .92, -.12, z); leg.material = this.stone; leg.isPickable = false;
+      }
     }
-    const topCanvas = altarTopCanvas();
-    const topMat = material(scene, "Twelve carved basalt voussoirs", "#9aa18b", 0.06);
-    topMat.diffuseTexture = textureFromCanvas(scene, topCanvas, "Mineral altar face");
-    topMat.bumpTexture = textureFromCanvas(scene, normalCanvas(topCanvas, 2.4), "Carved altar face normals");
-    topMat.bumpTexture.level = 0.8;
-    const top = CreateCylinder("Carved altar top", { diameter: 4.81, height: 0.014, tessellation: 80 }, scene);
-    top.position.y = 0.389; top.material = topMat; top.receiveShadows = true; top.isPickable = false;
-
-    for (const y of [-0.03, 0.10, 0.27]) {
-      const molding = CreateTorus("Altar bronze molding", { diameter: 4.90, thickness: 0.026, tessellation: 80 }, scene);
-      molding.position.y = y; molding.material = iron; molding.isPickable = false;
-    }
-    // Small chisel notches on the cylindrical rim catch the moving candlelight.
-    for (let i = 0; i < 56; i++) {
-      const angle = i / 56 * Math.PI * 2;
-      const notch = CreateCylinder("Rim carving", { diameter: 0.024, height: 0.13, tessellation: 5 }, scene);
-      notch.position.set(Math.cos(angle) * 2.46, 0.05, Math.sin(angle) * 2.46);
-      notch.material = iron; notch.isPickable = false;
+    for (const z of [-3.02, 3.42]) {
+      const rail = CreateBox("Table end binding", { width: 7.12, height: .09, depth: .10 }, scene);
+      rail.position.set(0, .70, z); rail.material = iron; rail.isPickable = false;
     }
     this.runeMat = material(scene, "Lichen-filled copperplate", "#b7e64a", 0.45);
     const runesTexture = textureFromCanvas(scene, sigilCanvas(), "Engraved summoning circle");
@@ -134,12 +133,12 @@ export class RitualChamber {
     this.runeMat.useAlphaFromDiffuseTexture = true;
     this.runeMat.emissiveTexture = runesTexture;
     this.runeMat.backFaceCulling = false;
-    this.runeMat.alpha = 0.70;
+    this.runeMat.alpha = 0.20;
     this.runeMat.disableLighting = true;
     this.runeMat.diffuseColor.set(0, 0, 0);
-    this.runes = CreatePlane("Altar inscription", { size: 4.66 }, scene);
+    this.runes = CreatePlane("Altar inscription", { size: 2.5 }, scene);
     this.runes.rotation.x = Math.PI / 2;
-    this.runes.position.y = 0.405;
+    this.runes.position.set(0, .69, .12);
     this.runes.material = this.runeMat;
     this.runes.isPickable = false;
     this.glow.addIncludedOnlyMesh(this.runes);
@@ -157,8 +156,8 @@ export class RitualChamber {
     flameMat.backFaceCulling = false;
     const candlePositions: [number, number, number][] = [];
     for (const side of [-1, 1]) {
-      for (let i = 0; i < 5; i++) candlePositions.push([side * (1.70 + rng() * 0.35), 0.39, -0.45 - rng() * 1.0]);
-      const light = new PointLight("Candle pool", new Vector3(side * 2, 1.12, -0.6), scene);
+      for (let i = 0; i < 5; i++) candlePositions.push([side * (3.17 + rng() * 0.18), 0.69, -1.45 - rng() * 1.0]);
+      const light = new PointLight("Candle pool", new Vector3(side * 3.2, 1.35, -1.6), scene);
       light.diffuse = Color3.FromHexString("#f9ad58"); light.intensity = 0.55; light.range = 5;
       light.falloffType = Light.FALLOFF_PHYSICAL;
       light.intensityMode = Light.INTENSITYMODE_LUMINOUSINTENSITY;

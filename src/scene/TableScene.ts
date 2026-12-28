@@ -19,11 +19,13 @@ import { CHAMBER_URL, CARD_BACK_URL, getEnemyImageURL } from "./textures";
 import { RitualChamber, material } from "./RitualChamber";
 import { PrintPostProcess } from "./PrintPostProcess";
 import { RitualSeal } from "./RitualSeal";
+import type { Quad } from "../ui/projective";
 import { readPreferences, type Preferences } from "../preferences";
 
 export interface TableCallbacks {
   onEnemyPicked: () => void;
   onEnemyHover: (hover: boolean) => void;
+  onBoardProjected?: (quad: Quad) => void;
 }
 type EnemyAnimation = "spawn" | "idle" | "hit" | "attack" | "block" | "death";
 const DRAW = new Vector3(1.72, 0.48, 1.25);
@@ -46,6 +48,7 @@ export class TableScene {
   private enemyRoot: TransformNode | null = null;
   private enemyMat: StandardMaterial | null = null;
   private enemyTex: Texture | null = null;
+  private enemyRestY = -.65;
   private enemySeal: RitualSeal | null = null;
   private targeting = false;
   private enemyHovered = false;
@@ -84,15 +87,16 @@ export class TableScene {
     this.scene.imageProcessingConfiguration.toneMappingType = 1;
     this.scene.imageProcessingConfiguration.exposure = 1.12;
     this.scene.imageProcessingConfiguration.contrast = 1.12;
-    this.camera = new FreeCamera("Reader's view", new Vector3(0, 3.3, 7.35), this.scene);
+    this.camera = new FreeCamera("Reader's view", new Vector3(0, 7.4, 9.5), this.scene);
     this.camera.minZ = 0.08; this.camera.maxZ = 45; this.camera.fov = 0.67;
-    this.camera.setTarget(new Vector3(0, 1.95, 0));
+    this.camera.setTarget(new Vector3(0, 1.05, 0));
     this.background = new Layer("The distant vault — illustrated matte", CHAMBER_URL, this.scene, true, new Color4(0.91, 0.94, 0.91, 1));
     this.background.texture!.wrapU = Texture.CLAMP_ADDRESSMODE;
     this.background.texture!.wrapV = Texture.CLAMP_ADDRESSMODE;
     this.chamber = new RitualChamber(this.scene, this.prefs.quality === "balanced");
-    this.drawPile = this.buildPile(DRAW, false);
-    this.discardPile = this.buildPile(DISCARD, true);
+    this.drawPile = this.buildPile(new Vector3(3.14, .72, 1.8), false);
+    this.discardPile = this.buildPile(new Vector3(3.14, .72, .7), true);
+    this.drawPile.setEnabled(false); this.discardPile.setEnabled(false);
     this.print = new PrintPostProcess(this.camera, this.prefs);
     this.bindPointer();
     this.observer = new ResizeObserver(() => this.resize());
@@ -132,11 +136,7 @@ export class TableScene {
     const parallax = this.prefs.reducedMotion ? 0 : 0.025;
     this.yaw += (this.targetYaw + this.pointer.x * parallax - this.yaw) * smooth;
     this.pitch += (this.targetPitch + this.pointer.y * parallax * 0.5 - this.pitch) * smooth;
-    const aspect = this.engine.getAspectRatio(this.camera);
-    const radius = aspect < 1.1 ? 7.35 * Math.min(1.35, 1.12 / aspect) : 7.35;
-    const shake = this.prefs.reducedMotion ? 0 : this.shake;
-    this.camera.position.set(Math.sin(this.yaw) * radius + Math.sin(this.time * 70) * shake, 3.3 + this.pitch * 3 + Math.cos(this.time * 83) * shake * 0.6, Math.cos(this.yaw) * radius);
-    this.camera.setTarget(new Vector3(0, 1.95, 0));
+    this.updateCamera();
     this.shake *= Math.exp(-dt / 100);
     const backgroundTexture = this.background.texture;
     if (backgroundTexture instanceof Texture) {
@@ -144,14 +144,33 @@ export class TableScene {
       backgroundTexture.vOffset = this.backgroundOffset.y + this.pitch * 0.01;
     }
     this.scene.render();
+    this.projectBoard();
   };
+
+  private updateCamera(): void {
+    const aspect = this.engine.getAspectRatio(this.camera);
+    const radius = 9.5 * Math.max(1, Math.min(2.8, 1.05 / aspect));
+    const shake = this.prefs.reducedMotion ? 0 : this.shake;
+    const aim = this.canvas.clientHeight < 390 ? .65 : 1.05;
+    this.camera.position.set(Math.sin(this.yaw) * radius + Math.sin(this.time * 70) * shake, aim + radius * .668 + this.pitch * 3 + Math.cos(this.time * 83) * shake * 0.6, Math.cos(this.yaw) * radius);
+    this.camera.setTarget(new Vector3(0, aim, 0));
+  }
+  private projectBoard(): void {
+    this.cb.onBoardProjected?.([new Vector3(2.95, .705, -2.55), new Vector3(-2.95, .705, -2.55), new Vector3(-2.95, .705, 2.95), new Vector3(2.95, .705, 2.95)].map(point => this.project(point)) as Quad);
+  }
 
   run(): void { this.running = true; this.engine.runRenderLoop(this.render); }
   resize(): void {
     if (this.disposed) return;
     this.engine.resize();
     const aspect = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
-    this.camera.fov = Math.min(0.70, 0.65 + this.canvas.clientHeight / 8000);
+    this.camera.fov = 0.66;
+    // A ResizeObserver runs after layout, possibly between slow WebGL frames.
+    // Reproject immediately with the NEW viewport/view, not the previous frame's
+    // matrix stretched into the new canvas. DOM hit targets stay on the table.
+    this.updateCamera();
+    this.scene.setTransformMatrix(this.camera.getViewMatrix(true), this.camera.getProjectionMatrix(true));
+    this.projectBoard();
     const imageAspect = 16 / 9;
     // Layer.scale changes clip-space geometry and UVs together; it does NOT implement cover.
     // Crop in the texture matrix, preserving circular moons and undistorted architecture.
@@ -165,7 +184,7 @@ export class TableScene {
   }
 
   setDepth(place: string, depth: string, boss: boolean): void {
-    this.canvas.setAttribute("aria-label", `Ритуальная камера. Глубина ${depth}, ${place}. ${boss ? "Трон Короля Желчи." : "Потяните, чтобы осмотреться."}`);
+    this.canvas.setAttribute("aria-label", `Ритуальный стол. Глубина ${depth}, ${place}. ${boss ? "Трон Короля Желчи." : "Потяните, чтобы осмотреться."}`);
     this.targetYaw = 0; this.targetPitch = 0;
   }
 
@@ -220,20 +239,21 @@ export class TableScene {
   async spawnEnemy(def: EnemyDef): Promise<void> {
     this.disposeEnemy();
     const root = new TransformNode(def.title, this.scene);
-    root.position.set(0, 0.40, -0.30);
+    this.enemyRestY = def.archetype === "hemlet" ? -.20 : def.boss ? -.95 : -.65;
+    root.position.set(0, this.enemyRestY, -3.35);
     this.enemyRoot = root;
-    const height = def.boss ? 3.85 : def.elite ? 3.75 : 3.65;
+    const height = def.archetype === "hemlet" ? 2.6 : def.boss ? 4.3 : 3.9;
     const texture = new Texture(getEnemyImageURL(def.archetype), this.scene, false, true);
     texture.hasAlpha = true; this.enemyTex = texture;
     const mat = material(this.scene, "Printed bestiary apparition", "#c5c7b1", 0.5);
     mat.diffuseTexture = texture; mat.emissiveTexture = texture;
     mat.useAlphaFromDiffuseTexture = true;
     mat.transparencyMode = Material.MATERIAL_ALPHATESTANDBLEND;
-    mat.alphaCutOff = 0.1; mat.backFaceCulling = false;
+    mat.alphaCutOff = 0.02; mat.backFaceCulling = false;
     mat.specularColor.set(0, 0, 0);
     mat.emissiveColor.set(0.17, 0.21, 0.16);
     this.enemyMat = mat;
-    const sprite = CreatePlane("Bestiary plate — target", { width: height * 2 / 3, height }, this.scene);
+    const sprite = CreatePlane("Bestiary plate — target", { width: height * (def.archetype === "hemlet" ? 1.5 : 2 / 3), height }, this.scene);
     sprite.parent = root; sprite.position.y = height / 2;
     sprite.material = mat; sprite.metadata = { enemy: true };
     this.chamber.shadow.addShadowCaster(sprite);
@@ -257,7 +277,7 @@ export class TableScene {
     const p = this.enemyProgress;
     const motion = this.prefs.reducedMotion ? 0 : 1;
     const idle = Math.sin(this.time * 1.3) * 0.016 * motion;
-    let x = 0, y = 0.40 + idle, z = -0.3, angle = 0, alpha = 0.91, scale = 1;
+    let x = 0, y = this.enemyRestY + idle, z = -3.35, angle = 0, alpha = 1, scale = 1;
     const flash = !this.prefs.reducedMotion && this.enemyAnimation === "hit" ? Math.sin(p * Math.PI) : 0;
     if (this.enemyAnimation === "spawn") { alpha *= p; y -= (1 - p) * 0.18 * motion; scale = 1 - (1 - p) * 0.06 * motion; }
     if (this.enemyAnimation === "attack") { z += Math.sin(p * Math.PI) * 0.85 * motion; angle = Math.sin(p * Math.PI) * -0.08 * motion; }
@@ -306,7 +326,7 @@ export class TableScene {
     particles.start();
   }
 
-  projectEnemy(): { x: number; y: number } { return this.project(new Vector3(0, 2.5, -0.1)); }
+  projectEnemy(): { x: number; y: number } { return this.project(new Vector3(0, 3.4, -3.3)); }
   projectPlayer(): { x: number; y: number } { return this.project(new Vector3(0, 0.65, 1.8)); }
   private project(world: Vector3): { x: number; y: number } {
     const p = Vector3.TransformCoordinates(world, this.scene.getTransformMatrix());

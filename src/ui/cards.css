@@ -1,144 +1,74 @@
-/* Whole portrait illustrations, printed into darkness rather than cropped into
-   a landscape window. The button is a stationary hit area; only its leaf lifts. */
-#handWrap { grid-area: 3 / 2 / 4 / 3; min-width: 0; min-height: 0; z-index: 10; display: grid; grid-template-rows: 21px minmax(0, 1fr) 18px; gap: 6px; padding-bottom: 14px; pointer-events: none; }
-.hand-hint { text-align: center; align-self: center; font: italic 16px/1.15 var(--serif); color: #a3ab92; margin: 0; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 2px 5px #000; }
-.is-targeting .hand-hint { color: #d2ddaf; }
-.hand { display: flex; align-items: flex-end; justify-content: center; gap: clamp(7px, 1vw, 15px); position: relative; min-width: 0; min-height: 0; padding-top: 11px; pointer-events: auto; }
-.hcard { position: relative; flex: 1 1 0; min-width: 0; max-width: calc(var(--card-height) * .665); height: var(--card-height); padding: 0; border: 0; background: none; text-align: left; color: var(--bone); }
-.card-leaf { position: absolute; inset: 0; display: block; overflow: hidden; isolation: isolate; border: 1px solid #74765c75; background: #0a0f0c; box-shadow: 0 10px 24px #0008; transform: rotate(var(--card-angle)); transform-origin: 50% 100%; transition: transform .22s cubic-bezier(.2,.7,.2,1), border-color .2s, box-shadow .2s, filter .2s; }
-.card-leaf::before { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(0deg, #090d0bf5, #090d0b00 52%), radial-gradient(ellipse at 50% 34%, transparent 34%, #080d0bd9 100%); }
-.card-leaf::after { content: ""; position: absolute; inset: 0; z-index: 4; pointer-events: none; opacity: .08; background: url("../assets/print-grain.png"); mix-blend-mode: screen; }
-.hcard:hover .card-leaf, .hcard:focus-visible .card-leaf { transform: translateY(-10px) rotate(0); border-color: #b8bf9177; box-shadow: 0 14px 28px #000b; }
-.hcard.selected .card-leaf { transform: translateY(-14px) rotate(0); border-color: #b7e64ab3; box-shadow: 0 12px 28px #000c, 0 0 22px #b7e64a0c; }
-.hcard:hover, .hcard:focus-visible { z-index: 5; }.hcard.selected { z-index: 6; }
-.hcard:focus-visible { outline-offset: 4px; }
-.hcard.unplayable .card-leaf { filter: saturate(.4) brightness(.62); }.hcard.unplayable:hover .card-leaf { filter: saturate(.5) brightness(.82); }
-.hcard:disabled { pointer-events: none; }
-.card-heading { position: absolute; top: 6px; left: 6px; z-index: 3; }
-.cost { width: 27px; height: 31px; display: grid; place-items: center; font: 27px/.8 "VT323", monospace; color: #e4e4bd; background: radial-gradient(ellipse, #09130be8 25%, #09130b00 73%); text-shadow: 0 2px 5px #000; }
-.cost::before { content: ""; position: absolute; width: 3px; height: 3px; background: #b1bf8c; transform: rotate(45deg); top: 0; left: 12px; }
-.hart-wrap { position: absolute; display: block; inset: 0 0 3px; overflow: hidden; pointer-events: none; }
-.hart { display: block; width: 100%; height: 100%; object-fit: contain; object-position: 50% 0%; filter: saturate(.64) sepia(.08) brightness(.94) contrast(1.05); mask-image: linear-gradient(0deg, transparent, #000 19%, #000 100%); transition: filter .3s; }
-.hcard:hover .hart, .hcard.selected .hart, .reward-pick:hover .hart { filter: saturate(.78) brightness(1.04) contrast(1.03); }
-.card-copy { position: absolute; bottom: 25px; left: 10px; right: 10px; z-index: 2; display: flex; flex-direction: column; gap: 6px; }
-.card-copy::before { content: ""; position: absolute; inset: -20px -10px -8px; z-index: -1; background: linear-gradient(0deg, #0a0f0cf5 10%, #0a0f0ce8 54%, #0a0f0c00); pointer-events: none; }
-.cname { display: block; font: 500 clamp(15px, 1.9dvh, 20px)/.96 var(--serif); letter-spacing: -.15px; color: #e9dfc4; text-wrap: balance; text-shadow: 0 1px 5px #000; }
-.ctext { display: block; margin: 0; padding: 0; font: 14px/1.12 var(--serif); color: #c7c9af; }
-.ctext b { font-weight: 600; color: #dce2bb; }
-.card-bottom { position: absolute; bottom: 7px; left: 9px; right: 9px; min-height: 11px; z-index: 3; display: flex; align-items: center; gap: 4px; }
-.ctype { font: 6px var(--mono); letter-spacing: .7px; color: var(--accent); display: flex; align-items: center; gap: 4px; }
-.ctype .icon { width: 10px; height: 11px; }
-.card-rarity { font-size: 13px; color: #8c9976; margin-left: auto; line-height: 1; }
-.card-bottom kbd { margin-left: 3px; border: 0; color: #aeb79a; font: 13px "VT323", monospace; min-width: 9px; padding: 0; }
-.card-long .card-copy { gap: 4px; }
-.card-long .ctext { font-size: 13px; line-height: 1.08; }
-.hand-colophon { display: flex; align-items: center; justify-content: space-between; min-width: 0; gap: 15px; padding-inline: 4px; }
-.hand-colophon > span { font: 5px var(--mono); letter-spacing: 1.3px; color: #9da98d; text-align: center; }
-.pile-label { font: 6px var(--mono); letter-spacing: .8px; color: #adb89c; padding: 2px 0; white-space: nowrap; }
-.pile-label b { color: #c5c7ab; font: 14px "VT323", monospace; margin-left: 6px; }
-.pile-label:hover { color: var(--lime); }
-/* Large hands scroll at a legible width. No layout compression at seven cards. */
-.hand.large-hand { justify-content: flex-start; gap: 11px; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; scrollbar-color: #55653d #11170d; scroll-snap-type: x proximity; padding-inline: 6px; }
-.large-hand .hcard { flex: 0 0 max(105px, calc(var(--card-height) * .62)); scroll-snap-align: start; }
-.large-hand .card-leaf { transform: none; }
-.large-hand .hcard:hover .card-leaf, .large-hand .hcard.selected .card-leaf { transform: translateY(-7px); }
+/* One stationary, accessible button per leaf. Artwork always uses contain;
+   only the inner stock lifts, so hovering never moves the actual hit target. */
+.hand { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px 12px; align-content: start; min-height: 0; min-width: 0; overflow: auto; padding: 9px 5px 14px; scrollbar-width: thin; scrollbar-color: #63734b transparent; pointer-events: auto; scroll-padding: 12px; }
+.hcard { position: relative; display: block; min-width: 0; width: 100%; padding: 0; border: 0; background: none; text-align: left; color: var(--bone); aspect-ratio: 2 / 3; }
+.card-leaf { position: absolute; inset: 0; display: block; overflow: hidden; isolation: isolate; border: 1px solid #9998787d; background: #0a0d0a; box-shadow: 0 8px 18px #0008; transform: rotate(var(--card-angle, 0deg)); transform-origin: 50% 90%; transition: transform .22s cubic-bezier(.2,.7,.2,1), border-color .2s, box-shadow .2s, filter .2s; }
+.card-leaf::before { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: linear-gradient(0deg, #090c09fa, #090c09f2 15%, #090c09b8 30%, transparent 57%), linear-gradient(90deg, #0004, transparent 8%, transparent 92%, #0004); }
+.card-leaf::after { content: ""; position: absolute; inset: 0; z-index: 5; pointer-events: none; opacity: .055; background: url("../assets/print-grain.png"); mix-blend-mode: screen; }
+.hand .hcard:hover .card-leaf, .hand .hcard:focus-visible .card-leaf { transform: translateY(-5px) rotate(0); border-color: #d2c595; box-shadow: 0 12px 24px #000b; }
+.hand .hcard.selected .card-leaf { transform: translateY(-5px) rotate(0); border-color: #c9e58b; box-shadow: 0 0 0 1px #b7e64a38, 0 10px 28px #000b; }
+.hcard:focus-visible { outline-offset: 3px; z-index: 5; }.hcard.selected { z-index: 4; }.hcard:hover { z-index: 3; }
+.hcard.unplayable .card-leaf { filter: saturate(.76) brightness(.79); }.hcard.unplayable:hover .card-leaf, .hcard.unplayable.selected .card-leaf { filter: none; }
+.hcard:disabled { cursor: default; }
+.hart-wrap { position: absolute; inset: 0; display: block; overflow: hidden; pointer-events: none; z-index: 1; }
+.hart { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center top; mask-size: contain; mask-position: center top; mask-repeat: no-repeat; -webkit-mask-size: contain; -webkit-mask-position: center top; -webkit-mask-repeat: no-repeat; }
+.card-heading { position: absolute; inset: 7px 7px auto; z-index: 4; display: flex; justify-content: space-between; align-items: flex-start; }
+.card-edition { color: #d1c49b; font: 19px/1 var(--serif); text-shadow: 0 1px 6px #000; }.heroic .card-edition { color: #e6d59b; }
+.cost { display: flex; align-items: center; gap: 3px; font: 25px/.9 "VT323", monospace; color: #eee3c2; text-shadow: 0 1px 5px #000, 1px 1px #000; padding: 2px 0 6px 8px; background: radial-gradient(ellipse at 60% 30%, #090d0cf0 15%, #090d0c00 71%); }
+.cost .icon { width: 12px; height: 17px; }.cost-blood .icon { color: #dc7e69; }.cost-bones .icon { color: #dbd2ac; }.cost-free .icon { color: #c4d299; }
+.card-copy { position: absolute; bottom: 31px; left: 9px; right: 9px; z-index: 3; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.cname { display: block; max-width: 100%; overflow-wrap: anywhere; hyphens: auto; font: 500 18px/.98 var(--serif); letter-spacing: -.2px; color: #f1e3c4; text-wrap: balance; text-shadow: 0 1px 5px #000; }
+.card-sigils { display: flex; align-items: center; gap: 5px; min-height: 15px; }
+.sigil-mark { display: inline-grid; place-items: center; min-width: 17px; height: 17px; padding-inline: 2px; border: 1px solid #b0aa795e; color: #c9d0a2; background: #0d130bd9; font: 16px/1 Georgia, serif; text-align: center; }
+.no-sigil { color: #8d997c; font-size: 11px; height: 9px; line-height: 1; }
+.ctext { color: #bdc4a3; font: 10px/1.1 var(--serif); display: block; }
+.card-bottom { position: absolute; bottom: 7px; left: 9px; right: 9px; display: flex; justify-content: space-between; align-items: center; gap: 5px; z-index: 4; min-height: 18px; }
+.card-stat { display: flex; align-items: center; gap: 4px; }.card-stat .icon { width: 13px; height: 14px; color: #c5bba1; }.card-stat b { font: 25px/.75 "VT323", monospace; color: #ebe1bf; font-weight: 400; }.health-stat .icon { width: 12px; height: 13px; color: #b87863; }.health-stat.wounded b { color: #e38a6b; }.attack-stat.enhanced b { color: #d3e7a2; }
+.card-bottom kbd { border: 0; min-width: 10px; padding: 0; color: #b6bea2; font: 11px "VT323", monospace; }.card-rarity { color: #b6af89; font-size: 10px; }
 
-/* Reward plates use exactly the same, uncropped illustration treatment. */
-.hcard.big { display: block; width: 100%; max-width: none; height: 300px; }
-.big .card-leaf { transform: none; }
-.big .card-copy { bottom: 32px; left: 13px; right: 13px; gap: 7px; }
-.big .cname { font-size: 23px; }.big .ctext { font-size: 17px; }.big.card-long .ctext { font-size: 15px; line-height: 1.12; }
-.big .cost { font-size: 29px; }
-.big .card-bottom { bottom: 10px; left: 13px; right: 13px; }
-.big .ctype { font-size: 6px; }
-.reward-rarity { font: 6px var(--mono); color: #8eaa72; margin-left: auto; }
-.reward-pick:hover .card-leaf, .reward-pick:focus-visible .card-leaf { border-color: #b7e64aa0; transform: translateY(-6px); }
+/* The material is UNDER the original illustration. No screen blend/key ever
+   makes black armour, hair, eyes or ink transparent. Each plate has stable
+   colour, pattern, angle and phase; reduced motion retains the static foil. */
+.foil-surface { position: absolute; inset: 0; z-index: 0; opacity: .68; background-color: #2b332a; background-image: repeating-conic-gradient(from var(--foil-angle) at 30% 35%, var(--foil-a), var(--foil-b) 18deg, var(--foil-c) 42deg, var(--foil-a) 78deg); background-size: 220% 220%; background-position: 32% 38%; animation: foil-drift 17s ease-in-out infinite alternate; animation-delay: var(--foil-delay); }
+.foil-surface::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 19%, #f2e7af55 29%, #a0bbaa0a 34%, transparent 42%, #f6eccb88 48%, transparent 54%, #a3d0b722 68%, transparent 77%); background-size: 240% 180%; animation: foil-glint 12s ease-in-out infinite alternate; animation-delay: var(--foil-delay); mix-blend-mode: soft-light; }
+.foil-0 { --foil-a: #182e2a; --foil-b: #a9bda0; --foil-c: #526d68; }.foil-1 { --foil-a: #302220; --foil-b: #d3a77c; --foil-c: #79524b; }.foil-2 { --foil-a: #272330; --foil-b: #b6a6bd; --foil-c: #4c696d; }.foil-3 { --foil-a: #1e2b32; --foil-b: #c3c5b1; --foil-c: #586e88; }.foil-4 { --foil-a: #29311c; --foil-b: #b2c47d; --foil-c: #66774a; }.foil-5 { --foil-a: #32291b; --foil-b: #d2be8b; --foil-c: #8a7350; }
+.pattern-1 .foil-surface { background-image: repeating-linear-gradient(var(--foil-angle), var(--foil-a) 0%, var(--foil-b) 9%, var(--foil-c) 17%, var(--foil-a) 25%); }
+.pattern-2 .foil-surface { background-image: repeating-radial-gradient(ellipse at 20% 20%, var(--foil-a) 0%, var(--foil-b) 8%, var(--foil-c) 13%, var(--foil-a) 21%); }
+.pattern-3 .foil-surface { background-image: conic-gradient(from var(--foil-angle) at 70% 20%, var(--foil-a), var(--foil-b), var(--foil-c), var(--foil-a), var(--foil-b), var(--foil-a)); }
+@keyframes foil-drift { from { background-position: 20% 20%; } to { background-position: 80% 65%; } }@keyframes foil-glint { from { background-position: 80% 20%; opacity: .4; } to { background-position: 15% 70%; opacity: .9; } }
 
-@media (min-width: 761px) and (max-width: 1100px) and (min-height: 700px) {
-  #handWrap { grid-column: 1 / -1; width: min(790px, 100%); justify-self: center; }
-}
-@media (max-height: 820px) and (min-width: 761px) {
-  .cname { font-size: 16px; }
-  .ctext { font-size: 13px; }.card-long .ctext { font-size: 12px; }
-  .card-copy { left: 8px; right: 8px; }
-  .card-bottom { left: 7px; right: 7px; }
-  .ctype { font-size: 5.5px; letter-spacing: .3px; }
-}
-@media (max-height: 650px) and (min-width: 761px) {
-  #handWrap { grid-template-rows: 16px minmax(0, 1fr) 14px; gap: 3px; padding-bottom: 6px; }
-  .hand { padding-top: 7px; gap: 8px; }
-  .hcard { max-width: calc(var(--card-height) * .8); }
-  .hand-hint { font-size: 13px; }
-  .card-copy { left: 6px; right: 6px; bottom: 19px; gap: 3px; }
-  .cname { font-size: 13.5px; line-height: .96; }
-  .ctext, .card-long .ctext { font-size: 11.5px; line-height: 1.02; }
-  .card-bottom { bottom: 4px; left: 6px; right: 6px; }
-  .ctype { font-size: 4.5px; letter-spacing: .1px; gap: 2px; }
-  .ctype .icon { width: 8px; height: 9px; }
-  .card-rarity { font-size: 10px; }.card-bottom kbd { font-size: 11px; margin-left: 1px; }
-  .card-heading { top: 3px; left: 3px; }.cost { font-size: 21px; width: 22px; height: 25px; }
-  .cost::before { left: 10px; width: 2px; height: 2px; }
-  .hand-colophon > span { font-size: 4px; letter-spacing: .6px; }
-  .pile-label { font-size: 5px; }.pile-label b { font-size: 12px; }
-  .hcard:hover .card-leaf, .hcard.selected .card-leaf { transform: translateY(-5px); }
-}
-@media (max-width: 760px) {
-  #handWrap { grid-area: 5 / 1 / 6 / -1; width: calc(100% + var(--page-margin) * 2); margin-left: calc(-1 * var(--page-margin)); grid-template-rows: 18px minmax(0, 1fr) 17px; gap: 3px; padding-bottom: 6px; }
-  .hand-hint { font-size: 13px; padding-inline: 16px; }
-  .hand, .hand.large-hand { width: 100%; justify-content: flex-start; gap: 10px; padding: 10px var(--page-margin) 1px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding: var(--page-margin); }
-  .hand::-webkit-scrollbar { display: none; }
-  .hcard, .large-hand .hcard { flex: 0 0 clamp(108px, 29vw, 144px); max-width: none; scroll-snap-align: start; }
-  .card-leaf { transform: none; }
-  .hcard:hover .card-leaf, .hcard:focus-visible .card-leaf, .hcard.selected .card-leaf { transform: translateY(-6px); }
-  .card-copy { left: 8px; right: 8px; bottom: 22px; gap: 4px; }
-  .cname { font-size: 16px; }
-  .ctext { font-size: 12.5px; line-height: 1.08; }
-  .card-long .ctext { font-size: 12px; line-height: 1.05; }
-  .card-heading { top: 4px; left: 4px; }.cost { font-size: 23px; width: 24px; height: 28px; }
-  .cost::before { left: 11px; }
-  .card-bottom { bottom: 6px; left: 8px; right: 8px; }
-  .ctype { font-size: 5px; letter-spacing: .6px; }
-  .card-bottom kbd { font-size: 12px; }
-  .hand-colophon { padding-inline: calc(var(--page-margin) + 2px); gap: 10px; }
-  .hand-colophon > span { font-size: 3.5px; letter-spacing: .6px; }
-  .pile-label { font-size: 5px; }.pile-label b { font-size: 12px; }
-  #handCaption { font-size: 0; }
-  #handCaption::after { content: "ЛИСТАЙТЕ КАРТЫ →"; font: 5px var(--mono); color: #8b9c77; letter-spacing: .5px; }
-  .hcard.big { height: 267px; }
-  .big .cname { font-size: 20px; }.big .ctext { font-size: 16px; }.big.card-long .ctext { font-size: 14px; }
-}
-@media (max-width: 760px) and (max-height: 680px) {
-  .cname { font-size: 15px; }
-  .ctext { font-size: 12px; }.card-long .ctext { font-size: 11.5px; }
-}
+/* Table leaves use the very same material, foreshortened by the actual camera. */
+.hcard.compact { height: 100%; aspect-ratio: auto; }.compact .card-leaf { transform: none; border-color: #c4b47d94; box-shadow: 0 4px 8px #0008; }.compact .card-heading { inset: 6px 7px auto; }.compact .card-edition { font-size: 19px; }.compact .cost { font-size: 27px; }.compact .cost .icon { width: 14px; height: 19px; }.compact .card-copy { bottom: 44px; left: 9px; right: 9px; gap: 5px; }.compact .cname { font-size: 21px; line-height: .94; }.compact .card-sigils { gap: 6px; }.compact .sigil-mark { min-width: 23px; height: 24px; font-size: 23px; }.compact .no-sigil { display: none; }.compact .card-bottom { bottom: 9px; left: 10px; right: 10px; min-height: 24px; }.compact .card-stat b { font-size: 35px; }.compact .card-stat .icon { width: 17px; height: 19px; }.compact .card-rarity { font-size: 12px; }
+.queue-row .compact .card-copy, .queue-row .compact .card-heading { display: none; }.queue-row .compact .card-bottom { bottom: 6px; }.queue-row .compact .card-stat b { font-size: 26px; }.queue-row .compact .card-stat .icon { width: 13px; height: 14px; }.queue-row .card-leaf { border-style: dashed; border-color: #d1ad7799; }.queue-row .hart-wrap { opacity: .83; }
 
-@media (max-width: 760px) and (max-height: 520px) {
-  #handWrap { grid-area: 3 / 2 / 4 / 3; width: 100%; margin: 0; grid-template-rows: 16px minmax(0, 1fr) 14px; }
-  .hand, .hand.large-hand { padding: 8px 5px 1px; gap: 8px; }
-  .hcard, .large-hand .hcard { flex-basis: 90px; }
-  .hand-hint { font-size: 11px; }
-  .card-copy { bottom: 18px; left: 6px; right: 6px; gap: 3px; }
-  .cname { font-size: 13px; }.ctext, .card-long .ctext { font-size: 11px; line-height: 1.02; }
-  .card-bottom { bottom: 4px; left: 5px; right: 5px; }
-  .ctype { font-size: 4px; }
-  .cost { font-size: 20px; }
-  .hand-colophon { padding-inline: 5px; }
-  #handCaption { display: none; }
-}
+/* Codex plates. Lazy-loaded originals stay full-size on disk and in the viewer. */
+.hcard.big { width: 100%; height: 300px; max-width: none; aspect-ratio: auto; }.big .card-leaf { transform: none; }.big .card-heading { inset: 10px 10px auto; }.big .card-edition { font-size: 23px; }.big .cost { font-size: 31px; }.big .cost .icon { width: 14px; height: 21px; }.big .card-copy { left: 13px; right: 13px; bottom: 43px; gap: 7px; }.big .cname { font-size: 25px; }.big .sigil-mark { min-width: 23px; height: 23px; font-size: 20px; }.big .ctext { font-size: 13px; }.big .card-bottom { bottom: 11px; left: 13px; right: 13px; }.big .card-stat b { font-size: 30px; }.big .card-stat .icon { width: 15px; height: 17px; }
+.reward-pick:hover .card-leaf, .reward-pick:focus-visible .card-leaf, .archive-card:hover .card-leaf { border-color: #c3d88c; transform: translateY(-4px); }
+.card-archive { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 27px 22px; margin: 24px 0; }.card-archive .hcard.big { height: 298px; }.archive-card { min-width: 0; padding: 0; text-align: left; }.archive-power { display: block; font: 6px var(--mono); color: #adb995; margin-top: 13px; letter-spacing: .3px; }.archive-link { font-size: 8px; color: #c5b18f; margin-bottom: 22px; }
+.archive-toolbar { display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 9px; margin: 22px 0 13px; }.archive-toolbar input, .archive-toolbar select { min-width: 0; width: 100%; border: 1px solid #61704d; border-radius: 0; background: #101b0e; color: #d7d9b7; padding: 10px; font: 10px var(--mono); }.archive-toolbar input { grid-column: span 2; }.archive-toolbar input::placeholder { color: #9aa78b; }
+.deck-list .deck-row { width: 100%; text-align: left; padding-block: 13px; }.deck-thumb { position: relative; display: block; flex: 0 0 50px; height: 72px; }.deck-thumb .card-copy, .deck-thumb .card-heading, .deck-thumb .card-bottom { display: none; }.deck-thumb .card-leaf { border-color: #7e896557; }.deck-thumb .card-leaf::before { display: none; }.deck-list .deck-row:hover h3 { color: #cce59c; }
+.card-detail { display: grid; grid-template-columns: minmax(0, 230px) minmax(0, 1fr); gap: 35px; margin-top: 30px; }.card-detail .hcard.big { height: 350px; }.card-detail blockquote { margin: 24px 0; padding-left: 16px; border-left: 1px solid #87684e; color: #b4b798; font: italic 20px/1.25 var(--serif); }.detail-cost { font: 7px/1.8 var(--mono); color: #c7b68c; letter-spacing: .6px; }.sigil-definitions { margin: 18px 0; }.sigil-definitions > div { border-top: 1px solid #435033; padding-block: 13px; }.sigil-definitions dt { display: flex; align-items: center; gap: 10px; font: 21px/1 var(--serif); color: #d8d8b4; flex-wrap: wrap; }.sigil-definitions dt > span { font: 23px/1 Georgia, serif; color: #bdcb91; }.sigil-definitions small { display: block; width: 100%; padding-left: 33px; font: 6px var(--mono); color: #90a17a; letter-spacing: .7px; }.sigil-definitions dd { margin: 9px 0 0 33px; font: 17px/1.3 var(--serif); color: #abb99a; }.power-note { margin-top: 22px; border-top: 1px solid #4a5638; padding-top: 12px; color: #9faf8f; }.power-note summary { cursor: pointer; font: 7px var(--mono); letter-spacing: .8px; }.power-note p { font: 15px/1.35 var(--serif); }
+.campfire-list { margin-block: 24px; }.campfire-row { display: flex; align-items: center; gap: 12px; border-top: 1px solid #3b4a2d; padding: 15px 0; }.campfire-row > span { flex: 1; min-width: 0; }.campfire-row strong { display: block; font: 23px/1 var(--serif); color: #dad7b4; font-weight: 500; }.campfire-row small { display: block; font: 6px/1.5 var(--mono); color: #9aaa83; letter-spacing: .5px; margin-top: 6px; }.campfire-row button { padding: 12px 10px; font-size: 6px; white-space: nowrap; }.market-price { display: flex; flex-direction: column; font: 16px/1.3 var(--serif); color: #d3c19e; margin-top: 13px; text-align: center; gap: 5px; }.market-price b { font: 8px var(--mono); color: #c2d198; letter-spacing: .8px; font-weight: 400; }.market-pick:disabled { cursor: default; opacity: .45; }.market-pick:disabled .card-leaf { transform: none; }
 
-/* Transient leaves bridge world piles and one, stationary, accessible HUD hand. */
 #cardFlights { position: fixed; inset: 0; pointer-events: none; z-index: 24; overflow: hidden; perspective: 1000px; }
-.card-flight.hcard { position: absolute; display: block; min-width: 0; max-width: none; margin: 0; padding: 0; transform-origin: 50% 50%; transform-style: preserve-3d; pointer-events: none; will-change: transform, opacity; }
-.card-flight .card-leaf { transform: none !important; transition: none !important; backface-visibility: hidden; box-shadow: 0 14px 28px #000b; }
-.card-flight-back { position: absolute; inset: 0; display: block; backface-visibility: hidden; transform: rotateY(180deg); background-size: 100% 100%; background-color: #141c13; border: 1px solid #aba47f; box-shadow: 0 8px 20px #0009; }
-.card-flight.burning .card-leaf { border-color: #b6885b; }
-.burn-seam { position: absolute; inset-inline: 0; height: 7px; background: var(--cinder); opacity: 0; filter: blur(4px); box-shadow: 0 0 18px var(--cinder); mix-blend-mode: screen; clip-path: polygon(0 35%,15% 65%,30% 20%,48% 80%,65% 30%,82% 70%,100% 20%,100% 100%,0 100%); }
-.card-cinder { position: absolute; width: 2px; height: 4px; background: #e6ac70; box-shadow: 0 0 6px #e6713a65; pointer-events: none; }
-.card-cinder.cold { background: #a6d1c1; box-shadow: 0 0 6px #82b8ba45; }
-.card-archive { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 22px; margin-top: 24px; }
-.card-archive .hcard.big { height: 315px; }
-.archive-link { font-size: 8px; color: #bdad8e; margin-bottom: 22px; }
-.card-archive .big .cname { font-size: 21px; }
-.card-archive .big .ctext { font-size: 16px; }
-.card-archive .big.card-long .ctext { font-size: 14px; }
-@media (max-width: 600px) { .card-archive { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 13px; }.card-archive .hcard.big { height: 265px; }.card-archive .big .cname { font-size: 19px; }.card-archive .big .ctext { font-size: 14px; }.card-archive .big.card-long .ctext { font-size: 12px; } }
+.card-flight.hcard { position: absolute; min-width: 0; max-width: none; aspect-ratio: auto; padding: 0; margin: 0; pointer-events: none; transform-origin: 50% 50%; transform-style: preserve-3d; will-change: transform, opacity; }
+.card-flight .card-leaf { transform: none !important; transition: none !important; backface-visibility: hidden; }.card-flight-back { position: absolute; inset: 0; display: block; backface-visibility: hidden; transform: rotateY(180deg); background-size: 100% 100%; background-color: #141b10; border: 1px solid #b1a57a; box-shadow: 0 6px 20px #0009; }.card-flight.burning .card-leaf { border-color: #bd7a56; }.card-cinder { position: absolute; width: 2px; height: 4px; background: #e9b275; box-shadow: 0 0 6px #e6713a65; pointer-events: none; }
+#tooltip small { display: block; font: 5px/1.4 var(--mono); color: #a9b994; letter-spacing: .4px; margin-top: 11px; }#tooltip p b { color: #d1d7ad; font-weight: 500; }
+
+@media (max-width: 1100px) { .cname { font-size: 16px; }.ctext { font-size: 9px; }.card-copy { left: 7px; right: 7px; bottom: 28px; gap: 3px; }.card-bottom { left: 7px; right: 7px; bottom: 6px; }.card-stat b { font-size: 23px; }.card-sigils { min-height: 14px; }.sigil-mark { min-width: 16px; height: 16px; font-size: 15px; }.cost { font-size: 23px; }.card-heading { inset: 5px 5px auto; } }
+@media (max-height: 720px) and (min-width: 761px) { .hand { gap: 12px 10px; padding: 7px 4px 8px; }.hand .hcard { aspect-ratio: auto; height: clamp(134px, 24dvh, 175px); }.hand .cname { font-size: 15px; }.hand .ctext { font-size: 8.5px; }.hand .card-copy { bottom: 27px; gap: 3px; }.hand .card-bottom { bottom: 6px; }.hand .card-stat b { font-size: 22px; }.hand .card-stat .icon { width: 11px; height: 12px; }.hand .cost { font-size: 22px; }.hand .cost .icon { width: 10px; height: 14px; }.hand .card-edition { font-size: 16px; } }
+@media (max-height: 540px) and (min-width: 761px) { .hand .hcard { height: 124px; }.hand .cname { font-size: 13px; }.hand .ctext { display: none; }.hand .card-copy { bottom: 27px; gap: 2px; }.hand .card-stat b { font-size: 20px; }.hand .sigil-mark { min-width: 13px; height: 13px; font-size: 13px; }.hand .card-sigils { min-height: 12px; }.hand .cost { font-size: 20px; } }
+@media (max-width: 760px), (max-width: 900px) and (max-aspect-ratio: 1/1) { .hand { display: flex; align-items: stretch; gap: 12px; overflow-x: auto; overflow-y: hidden; padding: 5px 3px 8px; scroll-snap-type: x proximity; scrollbar-width: none; scroll-padding: 3px; }.hand::-webkit-scrollbar { display: none; }.hand .hcard { flex: 0 0 113px; height: 100%; aspect-ratio: auto; scroll-snap-align: start; }.hand .card-leaf { transform: none; }.hand .cname { font-size: 15px; }.hand .ctext { font-size: 9px; }.hand .card-copy { bottom: 27px; left: 7px; right: 7px; gap: 3px; }.hand .card-stat b { font-size: 23px; }.hand .card-stat .icon { width: 11px; height: 12px; }.hand .card-bottom { bottom: 6px; left: 7px; right: 7px; }.hand .cost { font-size: 23px; }.hand .card-edition { font-size: 17px; }.hand .sigil-mark { min-width: 15px; height: 15px; font-size: 14px; }.hand .card-sigils { min-height: 14px; }.hcard.big { height: 265px; }.big .cname { font-size: 21px; }.big .ctext { font-size: 12px; }.big .card-copy { left: 11px; right: 11px; }.big .cost { font-size: 28px; }.card-archive { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 13px; }.card-archive .hcard.big { height: 260px; }.archive-power { font-size: 5px; line-height: 1.5; margin-top: 11px; }.archive-toolbar { grid-template-columns: 1fr 1fr; gap: 8px; }.archive-toolbar input { grid-column: 1 / -1; }.archive-toolbar select, .archive-toolbar input { font-size: 9px; padding: 9px; }.archive-toolbar select:last-child { grid-column: 1 / -1; }.card-detail { grid-template-columns: 1fr; gap: 20px; margin-top: 24px; }.card-detail > div:first-child { width: 220px; max-width: 100%; justify-self: center; }.card-detail .hcard.big { height: 330px; }.card-detail blockquote { font-size: 19px; }.detail-cost { font-size: 7px; }.campfire-row { flex-wrap: wrap; gap: 10px; padding-block: 16px; }.campfire-row > span { flex-basis: 100%; }.campfire-row strong { font-size: 23px; }.campfire-row button { flex: 1; padding: 11px; font-size: 6px; }.reward-pick .hcard.big { height: 260px; } }
+@media (max-width: 760px) and (max-height: 680px) { .hand .hcard { flex-basis: 103px; }.hand .cname { font-size: 14px; }.hand .ctext { display: none; }.hand .card-copy { gap: 2px; }.hand .cost { font-size: 21px; }.hand .card-stat b { font-size: 21px; } }
+@media (max-width: 760px) and (max-height: 470px) { .hand { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: auto; gap: 11px 9px; padding: 5px 3px 7px; }.hand .hcard { height: 119px; }.hand .cname { font-size: 12px; }.hand .ctext { font-size: 7px; }.hand .card-copy { left: 5px; right: 5px; bottom: 26px; gap: 2px; }.hand .card-bottom { bottom: 5px; left: 5px; right: 5px; }.hand .card-stat b { font-size: 19px; }.hand .card-stat .icon { width: 9px; height: 11px; }.hand .sigil-mark { min-width: 12px; height: 12px; font-size: 11px; }.hand .card-sigils { min-height: 11px; }.hand .cost { font-size: 18px; }.hand .cost .icon { width: 9px; height: 12px; }.hand .card-heading { inset: 4px 4px auto; }.hand .card-edition { font-size: 14px; } }
+
+@media (max-width: 760px), (max-width: 900px) and (max-aspect-ratio: 1/1) {
+  .lane-row .compact .cname { font-size: 28px; }
+  .lane-row .compact .card-stat b { font-size: 46px; }
+  .lane-row .compact .card-stat .icon { width: 22px; height: 23px; }
+  .queue-row .compact .card-stat b { font-size: 48px; }
+  .queue-row .compact .card-stat .icon { width: 19px; height: 20px; }
+}
+@media (min-width: 761px) and (max-width: 900px) and (max-aspect-ratio: 1/1) {
+  .hand .hcard { flex-basis: 136px; }.hand .cname { font-size: 18px; }
+}

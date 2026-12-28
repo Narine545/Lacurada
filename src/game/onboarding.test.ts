@@ -1,45 +1,49 @@
 import { describe, expect, it } from "vitest";
+import { OPENING_HAND, STARTER_DECK, cardDef, deckEntry } from "./cards";
 import { CombatEngine } from "./combatEngine";
-import { STARTER_DECK } from "./cards";
 import { ENCOUNTERS } from "./enemies";
 import { mulberry32 } from "./types";
 
-const opening = ["rusted_blade", "ashen_shield", "grave_prayer", "pilgrim_mace", "candle_crypt"];
-const create = (seed: number, hand: string[] = opening) => new CombatEngine({
-  playerMaxHp: 78, deckDefIds: STARTER_DECK, enemy: ENCOUNTERS[0], openingHand: hand, openingMoveId: "hug",
-}, mulberry32(seed));
+const create = (seed: number, opening: readonly string[] = OPENING_HAND) => new CombatEngine({ deck: STARTER_DECK, enemy: ENCOUNTERS[0], openingHand: opening }, mulberry32(seed));
 
-describe("the authored first page", () => {
-  it("teaches five mechanics in a repeatable order without changing deck membership", () => {
-    for (const seed of [1, 53, 1429, 9711]) {
-      const engine = create(seed);
-      engine.startCombat();
-      expect(engine.hand.map(card => card.defId)).toEqual(opening);
-      expect(engine.enemy.intent.id).toBe("hug");
-      const cards = [...engine.hand, ...engine.drawPile];
-      expect(cards.map(card => card.defId).sort()).toEqual([...STARTER_DECK].sort());
-      expect(new Set(cards.map(card => card.uid)).size).toBe(STARTER_DECK.length);
+describe("the authored first four leaves", () => {
+  it("opens with three distinct main cards and one side-deck ember without changing membership", () => {
+    for (const seed of [0, 1, 53, 1429, 9711, 0xffffffff]) {
+      const e = create(seed); e.startCombat();
+      expect(e.hand.map(c => c.defId)).toEqual([...OPENING_HAND, "ember"]);
+      expect(e.sideRemaining).toBe(9); expect(e.drawPending).toBe(false); expect(e.queue[1]?.defId).toBe("pilgrim_mace");
+      expect([...e.hand, ...e.drawPile].filter(c => c.origin === "main").map(c => c.defId).sort()).toEqual(STARTER_DECK.map(c => c.defId).sort());
+      expect(e.startCombat()).toEqual([]); expect(e.hand).toHaveLength(4);
     }
   });
-  it("never creates a missing card or an extra copy for an authored draw", () => {
-    const engine = create(17, ["nonexistent", ...Array(8).fill("ashen_shield")]);
-    engine.startCombat();
-    expect([...engine.hand, ...engine.drawPile].map(card => card.defId).sort()).toEqual([...STARTER_DECK].sort());
+  it("does not invent absent cards or extra duplicates for an authored draw", () => {
+    const e = create(17, ["missing", ...Array(8).fill("hero_huntress")]); e.startCombat();
+    const main = [...e.hand, ...e.drawPile].filter(c => c.origin === "main");
+    expect(main.map(c => c.defId).sort()).toEqual(STARTER_DECK.map(c => c.defId).sort());
+    expect(new Set(main.map(c => c.uid)).size).toBe(STARTER_DECK.length);
   });
-  it("spends energy once, removes the played card, and refuses stale UIDs", () => {
-    const engine = create(1); engine.startCombat();
-    const uid = engine.hand[0].uid;
-    expect(engine.playCard(uid).ok).toBe(true);
-    expect(engine.player.energy).toBe(2); expect(engine.enemy.hp).toBe(24);
-    expect(engine.playCard(uid).ok).toBe(false);
-    expect(engine.player.energy).toBe(2); expect(engine.enemy.hp).toBe(24);
+  it("teaches free summon, selected sacrifice, replacement and a visible enemy arrival", () => {
+    const e = create(1); e.startCombat(); const ember = e.hand.find(c => c.defId === "ember")!, huntress = e.hand[0];
+    expect(e.playCard(ember.uid, 1).ok).toBe(true); const before = e.snapshot();
+    expect(e.canPlay(huntress.uid, 1, [ember.uid]).ok).toBe(true); expect(e.snapshot()).toEqual(before); // planning pays nothing
+    expect(e.playCard(huntress.uid, 1, [ember.uid]).ok).toBe(true); expect(e.bones).toBe(1);
+    expect(e.playCard(huntress.uid, 1, [ember.uid]).ok).toBe(false);
+    e.endPlayerTurn(); expect(e.enemyBoard[1]?.defId).toBe("pilgrim_mace"); expect(e.playerBoard[1]?.health).toBe(2); expect(e.scale).toBe(1);
+    expect(e.drawPending).toBe(true); expect(e.hand).toHaveLength(2);
   });
-  it("allows a shield to absorb the first intent and refreshes energy and block at dawn", () => {
-    const engine = create(1); engine.startCombat();
-    engine.playCard(engine.hand.find(card => card.defId === "ashen_shield")!.uid);
-    expect(engine.player.block).toBe(9);
-    engine.endPlayerTurn();
-    expect(engine.player.hp).toBe(78); expect(engine.player.energy).toBe(3);
-    expect(engine.player.block).toBe(0); expect(engine.turn).toBe(2);
+  it("uses Fair Hand on later deals without inventing a cheap card in an all-expensive deck", () => {
+    for (const cheap of ["hero_huntress", "thief_dagger"]) for (let seed = 0; seed < 100; seed++) {
+      const deck = [cheap, "hero_sphinx", "hero_king", "hero_alchemist", "hero_paladin", "hero_crowqueen"].map(deckEntry);
+      const e = new CombatEngine({ deck, enemy: ENCOUNTERS[1] }, mulberry32(seed)); e.startCombat();
+      expect(e.hand.slice(0, 3).some(c => { const d = cardDef(c.defId); return d.costType === "free" || d.costType === "blood" && d.cost === 1; })).toBe(true);
+      expect([...e.hand, ...e.drawPile].filter(c => c.origin === "main").map(c => c.defId).sort()).toEqual(deck.map(c => c.defId).sort());
+    }
+    const expensive = new CombatEngine({ deck: ["hero_king", "hero_sphinx", "hero_paladin"].map(deckEntry), enemy: ENCOUNTERS[0] }, mulberry32(1));
+    expensive.startCombat(); expect(expensive.hand.slice(0, 3).map(c => c.defId).sort()).toEqual(["hero_king", "hero_sphinx", "hero_paladin"].sort());
+  });
+  it("an idle reader can genuinely lose at five negative net damage", () => {
+    const e = create(4242); e.startCombat();
+    for (let turn = 0; turn < 20 && e.phase === "player"; turn++) { if (e.drawPending) e.draw(e.drawPile.length ? "main" : "side"); e.endPlayerTurn(); }
+    expect(e.phase).toBe("lost"); expect(e.scale).toBeLessThanOrEqual(-5);
   });
 });

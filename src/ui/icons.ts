@@ -1,6 +1,12 @@
-type IconName = "sound" | "muted" | "book" | "settings" | "arrow" | "eye" | "sword" | "shield" | "ember" | "cross" | "restart" | "skull" | "chevron" | "moon";
+export type IconName = "sound" | "muted" | "book" | "settings" | "arrow" | "eye" | "sword" | "shield" | "ember" | "cross" | "restart" | "skull" | "chevron" | "moon" | "blood" | "bone" | "scales" | "heart" | "bell";
 
 const paths: Record<IconName, string> = {
+  blood: '<path d="M12 2C10 6 5 10 5 15a7 7 0 0 0 14 0c0-5-5-9-7-13Z"/><path d="M8 15c0 2 1 3 3 3"/>',
+  bone: '<path d="M7 4a3 3 0 1 0-4 4 3 3 0 0 0 4 4l5 5a3 3 0 1 0 4 4 3 3 0 1 0 4-4 3 3 0 1 0-4-4l-5-5a3 3 0 1 0-4-4Z"/>',
+  scales: '<path d="M12 3v18M4 21h16M3 7l9-3 9 3M5 7l-4 8h8L5 7Zm14 0-4 8h8l-4-8Z"/><path d="M1 15c1 4 7 4 8 0m6 0c1 4 7 4 8 0"/>',
+  heart: '<path d="M12 21S2 15 2 8a5 5 0 0 1 10-1A5 5 0 0 1 22 8c0 7-10 13-10 13Z"/>',
+  bell: '<path d="M4 18h16l-2-4V9a6 6 0 0 0-12 0v5l-2 4Zm5 3h6M12 1v2"/>',
+
   sound: '<path d="M11 4 6 8H3v8h3l5 4V4Z"/><path d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>',
   muted: '<path d="M11 4 6 8H3v8h3l5 4V4Z"/><path d="m16 9 6 6m0-6-6 6"/>',
   book: '<path d="M12 6C9 3 5 3 2 4v15c4-1 7 0 10 2 3-2 6-3 10-2V4c-3-1-7-1-10 2Zm0 0v15"/><path d="M5 8h3m-3 4h3m8-4h3m-3 4h3"/>',
