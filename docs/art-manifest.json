@@ -1,0 +1,1620 @@
+{
+  "repository": "WASKERIONIN/Lacurada",
+  "revision": "0c8a935095eea441bd5202dd9b1af30af4be740e",
+  "cardTransform": "byte-for-byte original JPG; separate alpha mask for heroic foil",
+  "cards": [
+    {
+      "id": "ash_to_ash",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 529074,
+      "sha256": "48a34e9883b21c063d637e285ad2c99363c16577a2b73e5553960c44f2faadaa"
+    },
+    {
+      "id": "ashen_shield",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 592329,
+      "sha256": "057b46f76dd6444823ce9156d0cb99e5f9b582c882767ea5e9762ab57a8efe41"
+    },
+    {
+      "id": "bile_throne",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 583790,
+      "sha256": "f3cd66bfa5766034369c72d2b9f181d9eda0fccef33ffd089c5322c5abcd4271"
+    },
+    {
+      "id": "blind_fury",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 577523,
+      "sha256": "fbf2eb46aa8a7a70b1b0da011a9d3a8fbe539630c2250db19a91eb74e0f34775"
+    },
+    {
+      "id": "bone_cart",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 1000575,
+      "sha256": "61fcb52dbb38fedf4ad1702ee8e48553bb5755e626b51fe15be2d75ffb6a518c"
+    },
+    {
+      "id": "bone_strike",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 576598,
+      "sha256": "94eabdfdaa1630871275a0984a30fac808a89357ded889e938cd28d9c4ba8f7b"
+    },
+    {
+      "id": "bone_to_bone",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 595684,
+      "sha256": "feaf9832cab1cbb85026073f7f97f8eb991e8fd260eed0baba795cde35d01849"
+    },
+    {
+      "id": "brown_note",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 570099,
+      "sha256": "63b111043b8992e2d00a511b36723eb5cb92cb613ec20c56efb3688fdd60a21a"
+    },
+    {
+      "id": "candle_crypt",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 461710,
+      "sha256": "c1cef7a1f905160bb854063f36a0b0edffe2618773278944f3abbfcc75695e8b"
+    },
+    {
+      "id": "chained_grimoire",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 1048979,
+      "sha256": "5c55e8517dc0ed8fa3084d8b2e0e132e1a669a65778ae4297693a344c6ad95d8"
+    },
+    {
+      "id": "closed_eyes",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 496127,
+      "sha256": "8f9ecd5e221213d08b6662f2e4d05673f9df64a175cdc70315caa4c074466429"
+    },
+    {
+      "id": "crack_in_stone",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 608501,
+      "sha256": "572e54735c67440f344512332f28296a06d233fea3e08c6f8f89f3cee1489b45"
+    },
+    {
+      "id": "dead_hand",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 532235,
+      "sha256": "cda25b20b3c755cefa47e3054db2067abdb6f5d5516298819cda031e26a37cad"
+    },
+    {
+      "id": "dead_sun",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 594417,
+      "sha256": "3d263a2c35b095077c1f07c1df55616df92c4b6ce30613e591c69ad9878d5a77"
+    },
+    {
+      "id": "dead_table",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 1015376,
+      "sha256": "bba6cab19a909f04d8b3cb8857b6c5b0444665fab13e1522fd875349cf1b542d"
+    },
+    {
+      "id": "deep_prayer",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 553092,
+      "sha256": "e55834ca2127fe04cc05efda66824a4090ded04ea00db58cc2762a6fbd9c50e7"
+    },
+    {
+      "id": "deep_reader",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 559820,
+      "sha256": "f10995fccb402ccacc7698a8ddd72c4e4da573dde11e8447b66184d78e6ba4fe"
+    },
+    {
+      "id": "doll_swordsman",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 524164,
+      "sha256": "ab87ec7953a965fce240ffb778b042997a6d70b7dd3e6cc4a083aca8460cf6b8"
+    },
+    {
+      "id": "empty_bridge",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 583063,
+      "sha256": "0130c894156e02721bc1d552dd674ededd5c3087d140d7744db8963991a8c70f"
+    },
+    {
+      "id": "endless_library",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 567722,
+      "sha256": "e84d20e478da73204e1afda89471834388748fbabbc687c7f0f349a68d4cb141"
+    },
+    {
+      "id": "eye_vine",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 1020381,
+      "sha256": "4bc1d1d19f9f32b2803f8b12b5a8cc93698441bc4693d80127870b84b4efd450"
+    },
+    {
+      "id": "flame_shrine",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 549868,
+      "sha256": "82c244d3f90b5ae0555a2d4568bd4070afb84eb602702d5ccdebdf72f8b04e84"
+    },
+    {
+      "id": "flame_watch",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 649230,
+      "sha256": "a59d6c4d3e3bf7fc67b2779534dd7cdfa48d78136bf139bd75e375eb0606cfca"
+    },
+    {
+      "id": "flooded_catacombs",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 854759,
+      "sha256": "7f23ebed72999ec760d5f7c1be46618855dd32b30c10de55de474f300a524880"
+    },
+    {
+      "id": "flutewood_bridge",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 602249,
+      "sha256": "491cc0dbbd7d4505313b4d5eec3dcce7c2cffad670d9a9adbf39f412bc3b69c7"
+    },
+    {
+      "id": "ghost_mirror",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 573942,
+      "sha256": "324ddf3e1a0481186681f02340d26956709eadf6fa06295105da4e7ff678bb0e"
+    },
+    {
+      "id": "goblin_reveal",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 581788,
+      "sha256": "6c5ff0de6f2a0cd36a4fd8b30aad9204807a2693117082261c26cb2c3252d8f2"
+    },
+    {
+      "id": "grave_prayer",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 565939,
+      "sha256": "0ecd58140f1dac3c7bd31d1dd1be37ae1f5ff918b9d85c0bc33e0e1a7e5744a8"
+    },
+    {
+      "id": "green_necromancer",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 611168,
+      "sha256": "b148468cae756a6a3237c035ecc1c202eb54935f4afdfbd641fb9e68af5b2330"
+    },
+    {
+      "id": "green_sun",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 611771,
+      "sha256": "ed33c4e6ea2087038401d5b46a7c495ff9fc1f41f98dc4a3f172274c9ba812c3"
+    },
+    {
+      "id": "guidebook_map",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 616856,
+      "sha256": "0581fbe26ff740eedde01f069b155a525194da57636601cef645e2495c892096"
+    },
+    {
+      "id": "hemlet_pit",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 551703,
+      "sha256": "0e6bd484349dad5bc40bf37d2c4754a7cfa2b920d9f02d7a11d98a80397e865f"
+    },
+    {
+      "id": "hero_alchemist",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 408241,
+      "sha256": "05744efaa218f3fac419b43dccfbe4507b30935f9cd188b6d210f05c445c08ff",
+      "mask": "foil-masks/hero_alchemist.png"
+    },
+    {
+      "id": "hero_andes",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 520647,
+      "sha256": "1b463e45cf02be348411a5dba8fc9896977c52895eaa5d735c86e0e642c1a30b",
+      "mask": "foil-masks/hero_andes.png"
+    },
+    {
+      "id": "hero_angel",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 463477,
+      "sha256": "63f7b363ab6e56f4e57d7209fa0729e03ea68fdd988e7256133e954f148d165b",
+      "mask": "foil-masks/hero_angel.png"
+    },
+    {
+      "id": "hero_antiquarian",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 313462,
+      "sha256": "ff51b3980ef7178103e32c503148bb46a62a681d1a49e391b1d85d3c8782d92e",
+      "mask": "foil-masks/hero_antiquarian.png"
+    },
+    {
+      "id": "hero_archer",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 340906,
+      "sha256": "f010752051dca96a61a74fd3ae05532a995b9f4b7a1fb70de875bfebd7894d75",
+      "mask": "foil-masks/hero_archer.png"
+    },
+    {
+      "id": "hero_aztec",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 335827,
+      "sha256": "6a6f90a520c769021b5601be324af83cbfcc2ec8fd7a66e1041f519d2627036c",
+      "mask": "foil-masks/hero_aztec.png"
+    },
+    {
+      "id": "hero_baker",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 471525,
+      "sha256": "29ffafafb69159c76761e43187bb1d0fe5fa216dfa633c4c7edf9b00ba58be89",
+      "mask": "foil-masks/hero_baker.png"
+    },
+    {
+      "id": "hero_barbarian",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 478434,
+      "sha256": "5dd6ca05454abfe756265f8fcd6a68d60b091c6c0d2c60a3adc34ee090b5e26d",
+      "mask": "foil-masks/hero_barbarian.png"
+    },
+    {
+      "id": "hero_barmaid",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 342330,
+      "sha256": "770c103610104dd00234ebbff72bf1ecf7ba25dcea657bce2835842003d64f66",
+      "mask": "foil-masks/hero_barmaid.png"
+    },
+    {
+      "id": "hero_bazaar",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 575176,
+      "sha256": "ba50d13d34672aec7367f56359f0c9394a2c5cb550fe13bd6f7e9e5ab60d2ace",
+      "mask": "foil-masks/hero_bazaar.png"
+    },
+    {
+      "id": "hero_beekeeper",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 545296,
+      "sha256": "18fdcf872f518a0cc2b25e05135437bbe5abf55bd58f81e46158295f5af1303d",
+      "mask": "foil-masks/hero_beekeeper.png"
+    },
+    {
+      "id": "hero_beequeen",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 394080,
+      "sha256": "66b37ac7a50273a1cf1f614e68d88f962ef029c9201b7e49f6382ac2c31283b6",
+      "mask": "foil-masks/hero_beequeen.png"
+    },
+    {
+      "id": "hero_byzant",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 498866,
+      "sha256": "a3ad901b8dda36db3101cc2a7cdc8dd1d151844a0e266b72536c12141c9d69ba",
+      "mask": "foil-masks/hero_byzant.png"
+    },
+    {
+      "id": "hero_captain",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 415365,
+      "sha256": "29c1974dc9369153b69979d8a3f8d8c10a2efe0bc41769f6af172ea8da22eb23",
+      "mask": "foil-masks/hero_captain.png"
+    },
+    {
+      "id": "hero_cartographer",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 477628,
+      "sha256": "fb143cf154d16429c457411dfb21a3ce6334c5c1e02f1cbd9ecfcd55d62210e2",
+      "mask": "foil-masks/hero_cartographer.png"
+    },
+    {
+      "id": "hero_celt",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 472681,
+      "sha256": "8046479f0cabe73c9d17a524ec41cb0eab2e666288ee1f067b428ec4910beb2f",
+      "mask": "foil-masks/hero_celt.png"
+    },
+    {
+      "id": "hero_censer",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 309880,
+      "sha256": "87a66d2837d789541f69e1d7b6a9178d591d04c5f927270a2e2fade52c60dfbb",
+      "mask": "foil-masks/hero_censer.png"
+    },
+    {
+      "id": "hero_chandler",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 390695,
+      "sha256": "1387e230b235fb295f2a88033c77b4f19d33d1bc4b41fd53a7e0ee2c89d5fa88",
+      "mask": "foil-masks/hero_chandler.png"
+    },
+    {
+      "id": "hero_chef",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 456146,
+      "sha256": "bfdb62a671936a1e5133faa5bbc8f81b156e0f9b7d27f9d63a27fcdc85de9cd5",
+      "mask": "foil-masks/hero_chef.png"
+    },
+    {
+      "id": "hero_climber",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 155858,
+      "sha256": "f0d44af6dd34c3deb94d0d115f0e92be9cd0b0bf0df62ef7897db3c09bfd9607",
+      "mask": "foil-masks/hero_climber.png"
+    },
+    {
+      "id": "hero_clockmaker",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 468496,
+      "sha256": "a74259298c13a074fd0a4e5a2d73728ac31948b26b271bfd425304bd8adfb51d",
+      "mask": "foil-masks/hero_clockmaker.png"
+    },
+    {
+      "id": "hero_cooper",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 419147,
+      "sha256": "e0a6f9a2b0fba6c030e9c2ab658b6fb76adc0b72573a12fa249c896eb9616b8d",
+      "mask": "foil-masks/hero_cooper.png"
+    },
+    {
+      "id": "hero_courtesan",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 427455,
+      "sha256": "76b214ef5dc8add3199c9cb44cbf429b9baa0df4c1a18974b8c6a4eecba5aeef",
+      "mask": "foil-masks/hero_courtesan.png"
+    },
+    {
+      "id": "hero_crane",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 394586,
+      "sha256": "cb95d86b5bd52c552ed5ce34d6a4e19645266ff95e2526fe55fd6f09bc84b504",
+      "mask": "foil-masks/hero_crane.png"
+    },
+    {
+      "id": "hero_crowqueen",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 381845,
+      "sha256": "440c7c18a8f6bfb7a94c95cdcc10a0f46375f011717e6797e62916287bd06f3b",
+      "mask": "foil-masks/hero_crowqueen.png"
+    },
+    {
+      "id": "hero_dancer",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 278889,
+      "sha256": "f89465798a1401bca86d295d66c148bdab165ce3cd7c5cd540ca01b5b3d128c6",
+      "mask": "foil-masks/hero_dancer.png"
+    },
+    {
+      "id": "hero_dealer",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 416460,
+      "sha256": "5a9567f72214da60533475b4a97f1b2f63654a88eccf21c94a92c594538bb37b",
+      "mask": "foil-masks/hero_dealer.png"
+    },
+    {
+      "id": "hero_diver",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 136172,
+      "sha256": "2f9e66ff043d19491c9dc7bdd5e2fc6f7b7a133eb3cf58a0a909980522bccc71",
+      "mask": "foil-masks/hero_diver.png"
+    },
+    {
+      "id": "hero_dizzy",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 394397,
+      "sha256": "f389552dcbe3f0ba36646fcc3e440118abdd8e46b933a5a56a145aa9d7382e1c",
+      "mask": "foil-masks/hero_dizzy.png"
+    },
+    {
+      "id": "hero_doll",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 581944,
+      "sha256": "c894bd2aaf5166d27e1bade327bd009777f4b5a6dcb91d65d8a02a555bcccd61",
+      "mask": "foil-masks/hero_doll.png"
+    },
+    {
+      "id": "hero_double",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 394622,
+      "sha256": "02969275b699f63c8a42bc6d8e20e914008e987c3e6da2c5069edbfc3572edb4",
+      "mask": "foil-masks/hero_double.png"
+    },
+    {
+      "id": "hero_dubious",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 524984,
+      "sha256": "721e36ba6987c148c7e01bc63f4e9010456fd921a27e383d6990ca45a28b7e51",
+      "mask": "foil-masks/hero_dubious.png"
+    },
+    {
+      "id": "hero_duchess",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 298443,
+      "sha256": "5539d80c8e880174dc53f169c9082f88f24db683a3312368e26134fe181715ea",
+      "mask": "foil-masks/hero_duchess.png"
+    },
+    {
+      "id": "hero_duelist",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 354381,
+      "sha256": "4dc6539af3fffdb49b8b8d8479abcab993f4b3e824ea2aef61b1b3c572617041",
+      "mask": "foil-masks/hero_duelist.png"
+    },
+    {
+      "id": "hero_egypt",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 524809,
+      "sha256": "5b8b6560ab513a3b568fb0912c4095084f017b7c30d77ed3e8f50347b84297ac",
+      "mask": "foil-masks/hero_egypt.png"
+    },
+    {
+      "id": "hero_fence",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 411874,
+      "sha256": "fba6e6981ac4f2fa0f142f1887fad95bdb638bf4c4757ed923cb42bc3d83959f",
+      "mask": "foil-masks/hero_fence.png"
+    },
+    {
+      "id": "hero_ferryman",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 288655,
+      "sha256": "1ce7ebf2c9c36585001b2886297ee66fc86c043113e660c91179261c51c062ae",
+      "mask": "foil-masks/hero_ferryman.png"
+    },
+    {
+      "id": "hero_fisherwoman",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 412971,
+      "sha256": "103ebea3f061f7a26fc94de70b599d26405e3b0f20d43eb2826d3035daffe32a",
+      "mask": "foil-masks/hero_fisherwoman.png"
+    },
+    {
+      "id": "hero_flamen",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 376665,
+      "sha256": "a9a2e713bcc40720d8743b5891a27e88df28baae4f43d09c38a85b52ae08fd19",
+      "mask": "foil-masks/hero_flamen.png"
+    },
+    {
+      "id": "hero_flamenco",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 379476,
+      "sha256": "da716086261b60dcb85a00cf3898487412c5c5facc1fe665c4a5acd6b1a329e7",
+      "mask": "foil-masks/hero_flamenco.png"
+    },
+    {
+      "id": "hero_fletcher",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 331413,
+      "sha256": "19a46736180fb05a96bfe794154bcdaf8fcc499838bf12f52d71e88ae2fb0ce1",
+      "mask": "foil-masks/hero_fletcher.png"
+    },
+    {
+      "id": "hero_fortune",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 481654,
+      "sha256": "bbe4443807572ada6fead215f3fe66c5f2460873d2b5e1d54eb19452ed19f063",
+      "mask": "foil-masks/hero_fortune.png"
+    },
+    {
+      "id": "hero_gargoyle",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 462531,
+      "sha256": "7b5c01c02bbf3c10d9565a4b4fe7ca582763aeaf726c8d5054bba7df60a3dcf6",
+      "mask": "foil-masks/hero_gargoyle.png"
+    },
+    {
+      "id": "hero_ghostcaptain",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 339539,
+      "sha256": "b3dce14edf1ffd880823fb86b67b2fffa46e0c7c94eaae12cf2a7092fc84ef2a",
+      "mask": "foil-masks/hero_ghostcaptain.png"
+    },
+    {
+      "id": "hero_ghostmother",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 535189,
+      "sha256": "d4f51be753ae6460313fbe37674788079c6b334f61aeefae959b3eab007bc522",
+      "mask": "foil-masks/hero_ghostmother.png"
+    },
+    {
+      "id": "hero_goblin",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 619717,
+      "sha256": "694bff53a42af001441ca1221bf55fb6d79775b800a71711cfad0e85ece2196b",
+      "mask": "foil-masks/hero_goblin.png"
+    },
+    {
+      "id": "hero_gorgon",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 333271,
+      "sha256": "87fa7ac948273c87d76c317cbba7db3d7df866f946b0e098e8001cee06a6eff3",
+      "mask": "foil-masks/hero_gorgon.png"
+    },
+    {
+      "id": "hero_gravedigger",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 330361,
+      "sha256": "9e680380287d6173dfe273a01cc2332e1a9cfaea671016aa8f6d369716d118c6",
+      "mask": "foil-masks/hero_gravedigger.png"
+    },
+    {
+      "id": "hero_greece",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 257590,
+      "sha256": "fbc55757cecaf8bc21a532907dc006cd14942711e22417647a36b43031ab9ee5",
+      "mask": "foil-masks/hero_greece.png"
+    },
+    {
+      "id": "hero_guardian",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 281495,
+      "sha256": "34e1019173b51128769b46da55397a3a244db2340295dad56f3f4d1951b3ae58",
+      "mask": "foil-masks/hero_guardian.png"
+    },
+    {
+      "id": "hero_harpy",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 439107,
+      "sha256": "d0fb33bdf12c56089a33a6061140700c37f65d5b91cc846e27aabd225b195c3e",
+      "mask": "foil-masks/hero_harpy.png"
+    },
+    {
+      "id": "hero_headsman",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 255183,
+      "sha256": "41d094df300f08506c3f1060d3a408a73fb28f7960d261492091dd94b6ac3dcf",
+      "mask": "foil-masks/hero_headsman.png"
+    },
+    {
+      "id": "hero_healer",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 356533,
+      "sha256": "b21eae3706b975e3d3e84c4f93dbdc587c8bbf51e654bd493c2ce36e5163f6a3",
+      "mask": "foil-masks/hero_healer.png"
+    },
+    {
+      "id": "hero_hemlet",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 497065,
+      "sha256": "039eb71fe80269f55fa4d5dfa4aea1854ce526519999a02ccba105431b2cdc49",
+      "mask": "foil-masks/hero_hemlet.png"
+    },
+    {
+      "id": "hero_hiccup",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 563597,
+      "sha256": "d6d68f4eeeaba0a0d11f4bed725bcc37c54eba149711eb50d12e3842a7c4fb9e",
+      "mask": "foil-masks/hero_hiccup.png"
+    },
+    {
+      "id": "hero_highness",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 248606,
+      "sha256": "63cafe5c653fd988d8d4c550f433e1ce375faca32a56fb1f99c98eeb81cbe60b",
+      "mask": "foil-masks/hero_highness.png"
+    },
+    {
+      "id": "hero_hornblower",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 296826,
+      "sha256": "092aebc8d48ac91df5340b9d293fd5fb9ff3c21b1b709d6e72fdbb94049e9736",
+      "mask": "foil-masks/hero_hornblower.png"
+    },
+    {
+      "id": "hero_housekeeper",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 251889,
+      "sha256": "c670792ba02c2e173ced7db5879be625cfd0e5e19d0746dcb505a35e2418d9ee",
+      "mask": "foil-masks/hero_housekeeper.png"
+    },
+    {
+      "id": "hero_hunchback",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 468268,
+      "sha256": "6c9ea4872deb9ce13b8cc23c91b9e03d2668f1446017b88a48e0a8f8383d7cea",
+      "mask": "foil-masks/hero_hunchback.png"
+    },
+    {
+      "id": "hero_huntress",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 502845,
+      "sha256": "006be74dd696723cb62cd856e11212c4a9ae8e19497c36029e6b2e63ced99cbd",
+      "mask": "foil-masks/hero_huntress.png"
+    },
+    {
+      "id": "hero_jester",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 343593,
+      "sha256": "3e08e72d8b7ceeb3bcf12f01753f53dcf3625fb1a11ed0e658cbe07152e76d6a",
+      "mask": "foil-masks/hero_jester.png"
+    },
+    {
+      "id": "hero_keykeeper",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 345926,
+      "sha256": "fc31033e3006944ffe4e6af154959bd7b937ac57ae9c7c36ca94c1b0c602249b",
+      "mask": "foil-masks/hero_keykeeper.png"
+    },
+    {
+      "id": "hero_kimonosmug",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 464714,
+      "sha256": "60d51e1c88f51adf621c9123f4a6d5faaf03e985b5a3f60ed5295f7521ce9192",
+      "mask": "foil-masks/hero_kimonosmug.png"
+    },
+    {
+      "id": "hero_king",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 532579,
+      "sha256": "98e5500d830015b06dab800c35c1465d75d31772a9e58ea1a97c5df52dbbe9e7",
+      "mask": "foil-masks/hero_king.png"
+    },
+    {
+      "id": "hero_kneeling",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 421648,
+      "sha256": "59165d28a2b03051e311df17585f3700c05c979a4fbdb8ccd10425f5564026a4",
+      "mask": "foil-masks/hero_kneeling.png"
+    },
+    {
+      "id": "hero_labrys",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 323347,
+      "sha256": "dd61aa5ab964dcb94c95c40d20888c43b9e7587432d0c580c83670e03a2ee493",
+      "mask": "foil-masks/hero_labrys.png"
+    },
+    {
+      "id": "hero_lamia",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 340252,
+      "sha256": "c0ab3959ce9b9f46973d8b9f73a60113f5ea6e667e35b08489b3abebbb6cad15",
+      "mask": "foil-masks/hero_lamia.png"
+    },
+    {
+      "id": "hero_lampkeeper",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 339847,
+      "sha256": "25e6317379dce2ee163c3b1d13b02e5632cc2d22351492320e21df03922c9fce",
+      "mask": "foil-masks/hero_lampkeeper.png"
+    },
+    {
+      "id": "hero_lamplighter",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 313655,
+      "sha256": "401cc03b2d70e9faef421358afcef34b4ae593a6fb5100b31c53207ec1ed011b",
+      "mask": "foil-masks/hero_lamplighter.png"
+    },
+    {
+      "id": "hero_laugh",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 368751,
+      "sha256": "cc3c7b85f0f04b127effa4d799dc21168e4de6e1aaea4cbe92f09463fb770b35",
+      "mask": "foil-masks/hero_laugh.png"
+    },
+    {
+      "id": "hero_leanin",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 586137,
+      "sha256": "3f35342fb85f4e1594c0bc006de5cb855bb9fadb924e2e106feb8c08aac6e3b3",
+      "mask": "foil-masks/hero_leanin.png"
+    },
+    {
+      "id": "hero_levitator",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 298616,
+      "sha256": "9b676ff9f1d7291c8cf96eae389db98a1e89414bd48243d219b1f03b2556b93e",
+      "mask": "foil-masks/hero_levitator.png"
+    },
+    {
+      "id": "hero_lifter",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 270885,
+      "sha256": "8a776e0e2f529429894fec94c192d65622fa673c968a45dd5ec63f848fe9f045",
+      "mask": "foil-masks/hero_lifter.png"
+    },
+    {
+      "id": "hero_lilyqueen",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 421837,
+      "sha256": "3403b42cf14c638bfc904cd68d9b9daf5fb45cd0247511f8b77f542f3798a70f",
+      "mask": "foil-masks/hero_lilyqueen.png"
+    },
+    {
+      "id": "hero_lookout",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 406573,
+      "sha256": "6c110a647c5997bf89a85a65094d81f60ad815ebfbf5e5680419ec8e642e877c",
+      "mask": "foil-masks/hero_lookout.png"
+    },
+    {
+      "id": "hero_marble",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 245923,
+      "sha256": "0c6a98403eb496d21b47a2840710eeabdfffd273ab5121e86e32ca2273891826",
+      "mask": "foil-masks/hero_marble.png"
+    },
+    {
+      "id": "hero_mason",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 461287,
+      "sha256": "0678cacfd6415def3132e6d0d40314d39ddaf9b51d76e003b43162680852a182",
+      "mask": "foil-masks/hero_mason.png"
+    },
+    {
+      "id": "hero_matriarch",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 433435,
+      "sha256": "807e7cd9fe1f29a8819510b8ab8c1e91b6e7bfa1fc275dd8f1b5a268ae74d649",
+      "mask": "foil-masks/hero_matriarch.png"
+    },
+    {
+      "id": "hero_mender",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 384803,
+      "sha256": "35c20fe53e76720f6899ebd1ce027c8fa116dfefd3617378a4eb7e99f3916499",
+      "mask": "foil-masks/hero_mender.png"
+    },
+    {
+      "id": "hero_merchant",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 572559,
+      "sha256": "d33c835e3de509bf530bb4836c8b1f6bb3ea80b0a1888f21bef76e7590bf7a8c",
+      "mask": "foil-masks/hero_merchant.png"
+    },
+    {
+      "id": "hero_mermaid",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 353758,
+      "sha256": "67d33fef74d970e3ca3605118458cb23e140a7565bd2de3a4b1364f447a3ad49",
+      "mask": "foil-masks/hero_mermaid.png"
+    },
+    {
+      "id": "hero_mirth",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 273680,
+      "sha256": "9834591004e2e649fa32e880eaf3a2e59df6f5b4ddf532932783b859730ea146",
+      "mask": "foil-masks/hero_mirth.png"
+    },
+    {
+      "id": "hero_moon",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 403811,
+      "sha256": "ae990fd099b25b41e52c22ec5387137f5c0431fe936dcc8cf992214beb198a0f",
+      "mask": "foil-masks/hero_moon.png"
+    },
+    {
+      "id": "hero_moonpriest",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 395922,
+      "sha256": "768305a445615c3cba9d752d589ed98c3dc1fe01db87576ed81a76c9409ac59a",
+      "mask": "foil-masks/hero_moonpriest.png"
+    },
+    {
+      "id": "hero_mothmadonna",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 579430,
+      "sha256": "c1e4f79bc0231eb2358201b266dcf9ac29e5919880092f9365216954f0fbc1fa",
+      "mask": "foil-masks/hero_mothmadonna.png"
+    },
+    {
+      "id": "hero_necromancer",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 569584,
+      "sha256": "5a34632fca735ec9b37dba3b2d72e547a022f64247c5789b2c84db41c3d219dd",
+      "mask": "foil-masks/hero_necromancer.png"
+    },
+    {
+      "id": "hero_nightqueen",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 380321,
+      "sha256": "425c214a4c9c6081834bd3232355de4e3600301163ebf8780d2ec4fbaa67ee82",
+      "mask": "foil-masks/hero_nightqueen.png"
+    },
+    {
+      "id": "hero_nord",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 382077,
+      "sha256": "9052657cae61dfe4acc8e097d1607b692dc4450f9fbb36ee94ed07e86a8bee83",
+      "mask": "foil-masks/hero_nord.png"
+    },
+    {
+      "id": "hero_odalisque",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 434544,
+      "sha256": "76598f6d22a3720fa1422ce49c8ffa67d9e783d7b8e40a85c78b561ced30480f",
+      "mask": "foil-masks/hero_odalisque.png"
+    },
+    {
+      "id": "hero_overlook",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 375649,
+      "sha256": "00ee94653b7a0ec8dbaf6071000673542bc243c7c8f127015c591a25d24997d0",
+      "mask": "foil-masks/hero_overlook.png"
+    },
+    {
+      "id": "hero_overseer",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 324710,
+      "sha256": "f3617463d7d047e07d206d4471a6474c83f164dce6c2f20a2e565d1db5f52d3a",
+      "mask": "foil-masks/hero_overseer.png"
+    },
+    {
+      "id": "hero_paladin",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 587364,
+      "sha256": "40cea6cb4871612609b846ea5eb411c6bad9f5d0648c033c848c0fb57c92eccd",
+      "mask": "foil-masks/hero_paladin.png"
+    },
+    {
+      "id": "hero_pauper",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 379770,
+      "sha256": "c35942c811d4288c82e47caf6e61355fe42dfc6028fdb9fce691fdd03e7622f4",
+      "mask": "foil-masks/hero_pauper.png"
+    },
+    {
+      "id": "hero_pearl",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 378695,
+      "sha256": "02254e7f88a73336875b8074026ad2f1a1be0ab39a0f21d1552816b891caf382",
+      "mask": "foil-masks/hero_pearl.png"
+    },
+    {
+      "id": "hero_pearlqueen",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 413718,
+      "sha256": "11b184cca5d06938e22777f457049d439db23bf5bda53b60b7eb1f53cb30e317",
+      "mask": "foil-masks/hero_pearlqueen.png"
+    },
+    {
+      "id": "hero_pensive",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 250717,
+      "sha256": "e3cec80a40b7aff4e3dcb407271a6aea7643aaf39c6dbdb391f00c94c3eb255e",
+      "mask": "foil-masks/hero_pensive.png"
+    },
+    {
+      "id": "hero_pilot",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 438226,
+      "sha256": "ee9b78305fd9a8af0d4f21810365740f71a17ff065a4ad6d553ff9c2b277e97a",
+      "mask": "foil-masks/hero_pilot.png"
+    },
+    {
+      "id": "hero_piper",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 576656,
+      "sha256": "9828da8de37ff76d06abea624aa41d3679fed057e88f3f42c1d4ec1fb907db77",
+      "mask": "foil-masks/hero_piper.png"
+    },
+    {
+      "id": "hero_pirate",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 415041,
+      "sha256": "59a165ba2597c696846f5f990e084ae93767141c5ee104ec549088ed7a63b2b0",
+      "mask": "foil-masks/hero_pirate.png"
+    },
+    {
+      "id": "hero_plague",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 318227,
+      "sha256": "d7fb0e105e8316e0b5f984e422b6f686e5e84e792f3e27950b00d0489ee0e4da",
+      "mask": "foil-masks/hero_plague.png"
+    },
+    {
+      "id": "hero_poet",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 486970,
+      "sha256": "027380232b2dc83d328b3b1b5ef535c7f8d1fa6dfe7fb22eb39cc1834e6d2358",
+      "mask": "foil-masks/hero_poet.png"
+    },
+    {
+      "id": "hero_pout",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 445006,
+      "sha256": "5d4f84a2f795f4fa29793e06b2632bcc7ab46bc4ccb839a6d0e3171721a795aa",
+      "mask": "foil-masks/hero_pout.png"
+    },
+    {
+      "id": "hero_proud",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 509002,
+      "sha256": "bedddb301ad9bd9669b3ac666457286fa96ab77f922e459c7940aa5f9813d9e6",
+      "mask": "foil-masks/hero_proud.png"
+    },
+    {
+      "id": "hero_reader",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 558544,
+      "sha256": "3f5027b02f6a4a96a6ff6c780599d08ae6a3229060839cb93ab0234c83fa1c4d",
+      "mask": "foil-masks/hero_reader.png"
+    },
+    {
+      "id": "hero_reaper",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 355085,
+      "sha256": "149fdcb3cb990c64aed8ae2c9b8303280d784af63f9ac842e01108ab8698047e",
+      "mask": "foil-masks/hero_reaper.png"
+    },
+    {
+      "id": "hero_regent",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 497740,
+      "sha256": "6c99785e8c2941eac72a2ab1db4a5a70df7d2e736b8eec9802f7f01fd10de901",
+      "mask": "foil-masks/hero_regent.png"
+    },
+    {
+      "id": "hero_renaiss",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 404425,
+      "sha256": "e8477bd3b9c7fe0e51f5e63810006dda7fd4c38147383b0ed1c60c8d1a0348be",
+      "mask": "foil-masks/hero_renaiss.png"
+    },
+    {
+      "id": "hero_rome",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 493575,
+      "sha256": "5f714a542360597c6201f092ed501ca7f48914f6d96c3460a7d70fb1ec66094e",
+      "mask": "foil-masks/hero_rome.png"
+    },
+    {
+      "id": "hero_rose",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 513096,
+      "sha256": "ad61940550b90851e435d85c4cce19d77ea053353833e5293a08f4c7692c788c",
+      "mask": "foil-masks/hero_rose.png"
+    },
+    {
+      "id": "hero_rower",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 319922,
+      "sha256": "edb43013fc345e931f2307d29105b9c6710fa39f406fa9b718ab3613acfab83a",
+      "mask": "foil-masks/hero_rower.png"
+    },
+    {
+      "id": "hero_sage",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 534696,
+      "sha256": "7327cefdd6fd14d31a80ea316ab1df669e226ae19b1e514639075f63d0d7d7de",
+      "mask": "foil-masks/hero_sage.png"
+    },
+    {
+      "id": "hero_savanna",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 393875,
+      "sha256": "995779f08c47fb9aec87fb80a898e7ac82f7e37824b12846762590b311cb8838",
+      "mask": "foil-masks/hero_savanna.png"
+    },
+    {
+      "id": "hero_scared",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 608743,
+      "sha256": "080c2fb240383bafc37efe73ab15402f233fb4f91ba77ebba1d35cd2165d7d9b",
+      "mask": "foil-masks/hero_scared.png"
+    },
+    {
+      "id": "hero_scholar",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 544772,
+      "sha256": "7fa157dc61ff8f9fc36fd45af5ed8f8d27d1349c1c786aa1232b20187829cdf8",
+      "mask": "foil-masks/hero_scholar.png"
+    },
+    {
+      "id": "hero_sealkeeper",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 400827,
+      "sha256": "906ed715bfd8100170edeb65b6925ff2be1b65ac561a74cde5d804505e35e54a",
+      "mask": "foil-masks/hero_sealkeeper.png"
+    },
+    {
+      "id": "hero_seductress",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 335134,
+      "sha256": "64b4c49f19825345941a5c4e13abea61b27cf07cd5ab016e212057a97ed7b00c",
+      "mask": "foil-masks/hero_seductress.png"
+    },
+    {
+      "id": "hero_sheba",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 416498,
+      "sha256": "e64e6886236b57ded266f27588b6d21423d5a1b9b8ad78bd9a6db664c5948040",
+      "mask": "foil-masks/hero_sheba.png"
+    },
+    {
+      "id": "hero_shrine",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 327309,
+      "sha256": "73f238a87427d8534bfb17c3141db7193bc9afd8236d57a2cd5c9b3e86138d33",
+      "mask": "foil-masks/hero_shrine.png"
+    },
+    {
+      "id": "hero_siren",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 344774,
+      "sha256": "8b385c68880c3864f757def59a9c8ee993bd7f30a9501afd3c9a4502814c4e68",
+      "mask": "foil-masks/hero_siren.png"
+    },
+    {
+      "id": "hero_snakegoddess",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 384183,
+      "sha256": "93e8e898089afc23e807064a85cdbf27b471fe8f4ed2ccacd7dd5af03749b87c",
+      "mask": "foil-masks/hero_snakegoddess.png"
+    },
+    {
+      "id": "hero_sneeze",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 566654,
+      "sha256": "ac2b28393d19cb2e90760c60c8972b8b00015a2a2e6ed41ee4c7ef351774cd68",
+      "mask": "foil-masks/hero_sneeze.png"
+    },
+    {
+      "id": "hero_sorceress",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 307534,
+      "sha256": "745237b004a91e6dbf56a624d6d839fa8705814464df66797d71108b6cb2ed6c",
+      "mask": "foil-masks/hero_sorceress.png"
+    },
+    {
+      "id": "hero_sovereign",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 384114,
+      "sha256": "8e070547bdce383344eaedf25c15a8c4d811a0c448cffecc389914120730569c",
+      "mask": "foil-masks/hero_sovereign.png"
+    },
+    {
+      "id": "hero_spark",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 333885,
+      "sha256": "9c0633db377e21628659dfe0c5aa9af37004c4304e1e875bf69ffcd21420bdd5",
+      "mask": "foil-masks/hero_spark.png"
+    },
+    {
+      "id": "hero_sphinx",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 385694,
+      "sha256": "93cd9f3fbd90d303a5626a9008142d96d961c03d6beb1b95e822f26e2afd1901",
+      "mask": "foil-masks/hero_sphinx.png"
+    },
+    {
+      "id": "hero_stench",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 551266,
+      "sha256": "fafc5807bc0f267d846dfc565c1132a49bae0f125f2c5df96dd32f957f79ed52",
+      "mask": "foil-masks/hero_stench.png"
+    },
+    {
+      "id": "hero_steppe",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 412623,
+      "sha256": "748ec105d8236fdeb315fe75b3764cdcbfe78bc612c40589d95df1fe40a34721",
+      "mask": "foil-masks/hero_steppe.png"
+    },
+    {
+      "id": "hero_sultana",
+      "width": 1536,
+      "height": 1024,
+      "bytes": 466381,
+      "sha256": "2f81f1d6940102cf669b3d12b418bb90c306cc161dd3e5a8edaf9ab1f5cab2cc",
+      "mask": "foil-masks/hero_sultana.png"
+    },
+    {
+      "id": "hero_tea",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 310664,
+      "sha256": "0b9eb009510e54b3e9d3a1c6e7665bc4edf8de1a94f6925448252e6446c16f3a",
+      "mask": "foil-masks/hero_tea.png"
+    },
+    {
+      "id": "hero_tease",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 255221,
+      "sha256": "83375018bc94d0002f5a4704c9a3f6dae4d5a6c961518f66921545c4dc889a63",
+      "mask": "foil-masks/hero_tease.png"
+    },
+    {
+      "id": "hero_thrower",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 236410,
+      "sha256": "831ddb335d852501d4efd6d5c5549d4d1ec8641c02af17fa28955c8f48ebaae7",
+      "mask": "foil-masks/hero_thrower.png"
+    },
+    {
+      "id": "hero_tinker",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 416409,
+      "sha256": "fc462ffde1fc6859abcda3f30165db386cb86b98be9c1c840903108810644dc3",
+      "mask": "foil-masks/hero_tinker.png"
+    },
+    {
+      "id": "hero_torchbearer",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 327953,
+      "sha256": "032c5b860540bd7666945be35f773b4e265e3f86f33993ee6355fe005de723d3",
+      "mask": "foil-masks/hero_torchbearer.png"
+    },
+    {
+      "id": "hero_vampbride",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 313217,
+      "sha256": "a3b21112392dadbf968c6277118f97932a4810bbcda9f61804e7fb9b39ecdc1f",
+      "mask": "foil-masks/hero_vampbride.png"
+    },
+    {
+      "id": "hero_vampire",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 221752,
+      "sha256": "3fc0e8b42c4877bd27aa44bab3f26b1eca3a9f345a0898b3168a92fb415caa02",
+      "mask": "foil-masks/hero_vampire.png"
+    },
+    {
+      "id": "hero_vault",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 401347,
+      "sha256": "03077b8983fd4d9a686b1865410da729c13f557ce69cabcfc4bc1a090cab25a0",
+      "mask": "foil-masks/hero_vault.png"
+    },
+    {
+      "id": "hero_veilkeeper",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 405851,
+      "sha256": "1fe78986039070ee8d22c4755c5b6aa68865f058218a69c2dd7861030955914a",
+      "mask": "foil-masks/hero_veilkeeper.png"
+    },
+    {
+      "id": "hero_victoria",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 239808,
+      "sha256": "1b11cee7053c42b54998c0b798329dbf27b2aa11037fa9b28a3d4c65fcdcdcb4",
+      "mask": "foil-masks/hero_victoria.png"
+    },
+    {
+      "id": "hero_violin",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 451352,
+      "sha256": "57d20b696fd42b50a4da8208a5430db9a26862f2935dfca38f7b981c3961d1fa",
+      "mask": "foil-masks/hero_violin.png"
+    },
+    {
+      "id": "hero_warden",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 398842,
+      "sha256": "364dd7d4785d45332ab7225a852efc202e1a236d76a478c265697076af4571bc",
+      "mask": "foil-masks/hero_warden.png"
+    },
+    {
+      "id": "hero_warwidow",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 288745,
+      "sha256": "7c4a99db36045582bf43abdeb2aa0dce2093e35c5a4db360395e973641699805",
+      "mask": "foil-masks/hero_warwidow.png"
+    },
+    {
+      "id": "hero_wink",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 489666,
+      "sha256": "eabfafe221ecbe39223db106ddc58a60c61817ccdea121472ab599c9bc9ab126",
+      "mask": "foil-masks/hero_wink.png"
+    },
+    {
+      "id": "hero_witch",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 528886,
+      "sha256": "8c78f05cc1b955ce80c5adceb4e64c83a6142bf8eb04a6ac683b83e38e1204a8",
+      "mask": "foil-masks/hero_witch.png"
+    },
+    {
+      "id": "hero_witchqueen",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 317882,
+      "sha256": "3adea7a4c67f90093148717683ab8d61a5798aa1262a363e5f92ff8e7253471b",
+      "mask": "foil-masks/hero_witchqueen.png"
+    },
+    {
+      "id": "hero_wormview",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 478469,
+      "sha256": "705b2c6f86f8dc489e5ca16227681018a9a25699ad594181576d0041f576c677",
+      "mask": "foil-masks/hero_wormview.png"
+    },
+    {
+      "id": "hero_yawn",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 323494,
+      "sha256": "33e606d02f1cf03fd5c6e9897c86c7d67aecd08db7612d1887d29954588c12f3",
+      "mask": "foil-masks/hero_yawn.png"
+    },
+    {
+      "id": "hero_yoke",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 281687,
+      "sha256": "12845056a86927f8b0460c54b53daec2d78d05403ba3482a644c02b3b074b806",
+      "mask": "foil-masks/hero_yoke.png"
+    },
+    {
+      "id": "immortal_blade",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 582682,
+      "sha256": "4b4061a9949952d892bf7afa87bc893efe37a34acf42567ce53a122a19583d16"
+    },
+    {
+      "id": "knight_serpent",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 638768,
+      "sha256": "a227cc2f9c3316d2cdd1d352d8fc09edd69b2c39f865933083e2b024bc4db786"
+    },
+    {
+      "id": "lantern_oath",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 477128,
+      "sha256": "f9d3aee65f29642c0d5cddbcac6262211c8d97a1c96755fa63d219b86008a402"
+    },
+    {
+      "id": "mine_cage",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 920247,
+      "sha256": "27de85f5fbd144850ca0cb55254019a106235248e6f2030b00a5e5a77cc47425"
+    },
+    {
+      "id": "moth_statue",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 960324,
+      "sha256": "d6c924f87c30011ed841552e6df424919fd9590a5acc5bc886bac92957f3ed14"
+    },
+    {
+      "id": "necropolis_bell",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 554165,
+      "sha256": "f1868cd050d4018361182f9cf49d136b3e45238c85cd2627079616bd4b61382a"
+    },
+    {
+      "id": "ouroboros",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 984504,
+      "sha256": "5f23fffa1ccdf4e44c4c640df9c8eaf07897f87abd7167380e05f88ec28daa41"
+    },
+    {
+      "id": "pauper_crown",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 569477,
+      "sha256": "639e4f5816d4170233f123af768f1b8e56dd5fa3720bd5895bdd56ccd57f9488"
+    },
+    {
+      "id": "pilgrim_mace",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 538400,
+      "sha256": "ecb8b7293e01985fba0de56df2d8f35f3604e64cf9b92e08352a08a3b4c0fbe7"
+    },
+    {
+      "id": "reader_devour",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 628851,
+      "sha256": "1f33ef5fa632f7735451374f59cf9495969b584bd3a9a3ee4006ecd9fbc5ad8e"
+    },
+    {
+      "id": "rusted_blade",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 459792,
+      "sha256": "492e26ea6772acc76d4b0e5fda6429280d93e172edd11fe0cf31a2bf52003901"
+    },
+    {
+      "id": "salt_figure",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 584518,
+      "sha256": "b8f29ac6500d9a4edc50feeb8d0a5800afa7db64d5c05d9a8a47168dd0f4a433"
+    },
+    {
+      "id": "spit_resin",
+      "width": 1145,
+      "height": 1374,
+      "bytes": 559212,
+      "sha256": "98d7f818c9fdab095ec11b9ef0cfd026e75d62d644c2db28daa5ab7eee2066c6"
+    },
+    {
+      "id": "stone_scholars",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 588607,
+      "sha256": "cebb756d616b83c2bccfc7371928179f563e28bbb1247435139ef37135afa08a"
+    },
+    {
+      "id": "swamp_sickle",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 603214,
+      "sha256": "63de083ee0d1c8cd95dcf404ce3bd03f065fbd48c6a1bd00cafed53a44a2c339"
+    },
+    {
+      "id": "swamp_sleep",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 564014,
+      "sha256": "7a07cce932b01e13d7a9eaea2faa67beff55bd43851cb41295dcda4b49034463"
+    },
+    {
+      "id": "the_choir",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 984895,
+      "sha256": "9e1d685e120964ba3b562ec73a7f5a21e22e310ac6e012f3ae9bdcbf1ae9ea94"
+    },
+    {
+      "id": "thief_dagger",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 394728,
+      "sha256": "fab607ee9c4a551e56edbca23f24f3a50225f118bfdb1c47766168a3ccc274c6"
+    },
+    {
+      "id": "well_face",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 534309,
+      "sha256": "78361bfb8524cb2d652be0cebe3cc1c198a4196f0aa030dafc8e184f34e6a880"
+    },
+    {
+      "id": "witch_tongue",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 597402,
+      "sha256": "4ab184d4cd746a6133811e785ce25b997dbc75fdaabc984875e1ccbb6cb826a0"
+    },
+    {
+      "id": "worm_crown",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 521555,
+      "sha256": "fe3a078572fe6b34f990a97f77cf8218d57fa2e2228c66a1b64c27e7648d1d45"
+    }
+  ],
+  "enemies": [
+    {
+      "id": "dubious",
+      "width": 1024,
+      "height": 1536,
+      "sourceSha256": "b2567c9a4e64c5949a293d1dc0848abdc6057a165df9a77d2496ac8ff3e0151d",
+      "bytes": 935804,
+      "interior": "opaque scanline envelope; original RGB lossless"
+    },
+    {
+      "id": "ghostmother",
+      "width": 1024,
+      "height": 1536,
+      "sourceSha256": "69c88e49ebc713b69d6b7fa8994441b4be8b71f6052fde85c33ad25ec2e4ac71",
+      "bytes": 740500,
+      "interior": "opaque scanline envelope; original RGB lossless"
+    },
+    {
+      "id": "goblin",
+      "width": 1024,
+      "height": 1536,
+      "sourceSha256": "bad80bd64fd0d1ea704222fd4334987826e760c18122e77fe8d4e18e26e3288a",
+      "bytes": 1463648,
+      "interior": "opaque scanline envelope; original RGB lossless"
+    },
+    {
+      "id": "hemlet",
+      "width": 1536,
+      "height": 1024,
+      "sourceSha256": "f8e485dc784ca2169c58cc93e5494054318a164c84a4d3cc3f21dbaf0c1627a6",
+      "bytes": 1071302,
+      "interior": "opaque scanline envelope; original RGB lossless"
+    },
+    {
+      "id": "king",
+      "width": 1024,
+      "height": 1536,
+      "sourceSha256": "a995ed3c444045ea5e3ba104148da6e77f68b6757f8ab49a608beab8267fba9b",
+      "bytes": 1256558,
+      "interior": "opaque scanline envelope; original RGB lossless"
+    },
+    {
+      "id": "paladin",
+      "width": 1024,
+      "height": 1536,
+      "sourceSha256": "66037be057f04f2c9aa02d2da89dc6c3ef82b26fa5f8a04a2dfd403ea1288238",
+      "bytes": 1196612,
+      "interior": "opaque scanline envelope; original RGB lossless"
+    },
+    {
+      "id": "stench",
+      "width": 1024,
+      "height": 1536,
+      "sourceSha256": "24e2f2276a6586dbceabbde39b85407bc6fb78784a6bf2d6273086edb9163e87",
+      "bytes": 1451038,
+      "interior": "opaque scanline envelope; original RGB lossless"
+    },
+    {
+      "id": "witch",
+      "width": 1024,
+      "height": 1536,
+      "sourceSha256": "101d908ab031f779e9f0cddc69d68963ece4ea54ec493af5410a2550c8dc3345",
+      "bytes": 1464606,
+      "interior": "opaque scanline envelope; original RGB lossless"
+    }
+  ]
+}
