@@ -9,12 +9,17 @@ import { icon, seal } from "./icons";
 import { readPreferences, savePreferences } from "../preferences";
 import { HandMotion, type ScreenPoint } from "./HandMotion";
 import { cardHTML, powerExplanation, RARITY_RU } from "./CardMarkup";
-import { projectiveMatrix, type Quad } from "./projective";
+import { BOARD_SIZE, type TableProjection } from "../scene/tableLayout";
+import { projectiveMatrix, transformPoint, type Quad } from "./projective";
+import { FoilRenderer } from "./FoilRenderer";
+import { CardInspector } from "./CardInspector";
+import { hasFoil, foilPrint } from "./cardAppearance";
 import { newRunSeed } from "../game/runStorage";
 export { cardHTML } from "./CardMarkup";
 
 export interface HudCallbacks {
   onCardClick(uid: number): void;
+  onCancelSelection(): void;
   onSacrifice(uid: number): void;
   onPlace(lane: number): void;
   onDraw(pile: DrawPile): void;
@@ -27,13 +32,13 @@ export interface HudCallbacks {
 }
 export interface HudInfo {
   depth: DepthInfo; selectedUid: number | null; sacrifices: readonly number[];
-  busy: boolean; deckTotal: number; teeth: number; instantHand?: boolean;
+  busy: boolean; placing: boolean; deckTotal: number; teeth: number; instantHand?: boolean;
 }
 export interface RewardOffer { choices: CardDef[]; market: CardDef[]; deck: readonly DeckEntry[]; teeth: number }
 export interface RewardActions { card(def: CardDef): void; upgrade(index: number, stat: "attack" | "health"): void; trade(index: number): void }
 const el = (id: string): HTMLElement => document.getElementById(id)!;
 const pad = (n: number) => String(n).padStart(2, "0");
-const center = (node: Element): ScreenPoint => { const r = node.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, width: r.width }; };
+const center = (node: Element): ScreenPoint => { const r = node.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, width: r.width, height: r.height }; };
 const emptyFrame = (): BoardFrame => ({ playerBoard: [null, null, null, null], enemyBoard: [null, null, null, null], queue: [null, null, null, null], bones: 0, scale: 0 });
 const roman = ["I", "II", "III", "IV"];
 
@@ -43,7 +48,10 @@ export class Hud {
   private root: HTMLElement;
   private dialog: HTMLDialogElement;
   private motion = new HandMotion();
+  private foil = new FoilRenderer();
   private handSignature = "";
+  private pileQuads: Record<DrawPile, Quad> | null = null;
+  private boardMatrix: number[] | null = null;
   private handFrozen = false;
   private presentation = 0;
   private muted = true;
@@ -57,6 +65,7 @@ export class Hud {
   private onDialogClose: (() => void) | null = null;
   private bannerTimer: number | undefined;
   private logCount = 0;
+  private archiveState = { query: "", family: "all", cost: "all", sigil: "all", sort: "name", limit: 24, scroll: 0 };
   private abort = new AbortController();
 
   constructor(private cb: HudCallbacks) {
@@ -73,28 +82,27 @@ export class Hud {
         <div class="system-nav"><button id="btnHelp" class="icon-button" aria-label="Руководство (H)" title="Руководство (H)">${icon("book")}</button><button id="btnMusic" class="icon-button" aria-label="Включить звук (M)" aria-pressed="false">${icon("muted")}</button><button id="btnSettings" class="icon-button" aria-label="Настройки печати и графики">${icon("settings")}</button></div>
       </header>
 
-      <aside class="hand-panel" aria-label="Ваша колода и рука">
-        <div class="rail-heading"><span id="depthLine">I · GREENGRAVE</span><span id="depthCount">01 / 08</span></div>
-        <section id="handWrap" aria-label="Карты в руке"><div class="hand-topline"><span>ВАША РУКА</span><b id="handCount">04</b><span class="hand-scroll-note">↕</span></div><div id="hand" class="hand"></div></section>
-        <div class="draw-piles" id="drawPiles" aria-label="Две стопки добора">
-          <button class="draw-pile" id="btnDrawMain" data-draw="main" aria-label="Взять карту из основной колоды"><span class="pile-stack" style="--back:url('${CARD_BACK_URL}')"><i></i><i></i><i></i><b id="drawCount">05</b></span><span class="pile-copy">КОЛОДА<small>ЗНАКОМОЕ НЕИЗВЕСТНОЕ</small></span></button>
-          <button class="draw-pile side-pile" id="btnDrawSide" data-draw="side" aria-label="Взять бесплатный уголёк"><span class="pile-stack" style="--back:url('${CARD_BACK_URL}')"><i></i><i></i><i></i><span class="pile-ember">${icon("ember")}</span><b id="sideCount">09</b></span><span class="pile-copy">УГОЛЬКИ<small>0 / 1 · БЕСПЛАТНАЯ ЖЕРТВА</small></span></button>
-        </div>
-        <div class="rail-tools"><button id="btnGraveyard" class="text-button">${icon("bone")} ПРАХ <b id="graveCount">00</b></button><button id="btnRestart" class="text-button" aria-label="Новый спуск">${icon("restart")} НОВЫЙ СПУСК</button></div>
-      </aside>
+      <div class="chapter-strip"><div class="rail-heading"><span id="depthLine">I · GREENGRAVE</span><span id="depthCount">01 / 08</span></div></div>
 
       <section class="table-ui" id="tableUi" aria-label="Четыре линии ритуала">
         <div class="table-heading"><div class="opponent-heading"><span class="micro-label">ПО ТУ СТОРОНУ СТОЛА</span><button id="enemyTarget" class="enemy-name-button"><h1 id="enemyName">Сомнительный друг</h1></button><span id="enemyTitle" class="enemy-english">THE DUBIOUS FRIEND</span></div><div class="table-resources"><span class="bone-counter" title="Кости от ваших погибших существ">${icon("bone")}<b id="boneCount">0</b><small>КОСТИ</small></span><span class="teeth-counter" title="Лишний урон после победы превращается в зубы"><span class="tooth-mark">♧</span><b id="teethCount">0</b><small>ЗУБЫ</small></span><button id="btnInspect" class="icon-button" aria-label="Осмотреть стол" aria-pressed="false" title="Осмотреть стол">${icon("eye")}</button></div></div>
+        <span id="phaseLabel"><i class="live-dot"></i> ВАШ ХОД <b id="turnNumber">01</b></span>
         <div id="board" class="lane-board" aria-label="Очередь, противник и ваши четыре линии">
           <div class="board-row-label queue-label">СЛЕДУЮЩИЕ <span>↓</span></div><div class="lane-row queue-row" id="queueRow">${[0, 1, 2, 3].map(i => `<div class="lane-slot queue-slot" id="queueLane${i}" data-row="queue" data-lane="${i}"></div>`).join("")}</div>
           <div class="board-row-label enemy-label">ПРОТИВНИК</div><div class="lane-row enemy-row" id="enemyRow">${[0, 1, 2, 3].map(i => `<div class="lane-slot" id="enemyLane${i}" data-row="enemy" data-lane="${i}"></div>`).join("")}</div>
           <div class="board-divider"><span></span><i>✛</i><span></span></div>
           <div class="board-row-label player-label">ЧИТАТЕЛЬ</div><div class="lane-row player-row" id="playerRow">${[0, 1, 2, 3].map(i => `<div class="lane-slot" id="playerLane${i}" data-row="player" data-lane="${i}"></div>`).join("")}</div>
         </div>
-        <div class="table-controls"><div class="scale-panel"><div class="scale-caption"><span>ПОРАЖЕНИЕ</span>${icon("scales")}<span>ПОБЕДА</span></div><div id="damageScale" class="damage-scale" role="meter" aria-label="Весы урона" aria-valuemin="-5" aria-valuemax="5" aria-valuenow="0"><span class="scale-track">${Array.from({ length: 11 }, (_, i) => `<i class="scale-tick ${i === 5 ? "neutral" : ""}"></i>`).join("")}</span><span id="scaleNeedle" class="scale-needle"></span></div><div class="scale-values"><span>−5</span><strong id="scaleValue">0</strong><span>+5</span></div></div><div class="bell-panel"><span id="phaseLabel"><i class="live-dot"></i> ВАШ ХОД <b id="turnNumber">01</b></span><button id="endTurn" class="end-turn">${icon("bell")}<span>УДАРИТЬ В КОЛОКОЛ<small>АТАКА СЛЕВА НАПРАВО</small></span><kbd>E</kbd></button></div></div>
+        <div class="draw-piles" id="drawPiles" aria-label="Две стопки добора">
+          <button class="draw-pile" id="btnDrawMain" data-draw="main" aria-label="Взять карту из основной колоды"><span class="pile-stack" style="--back:url('${CARD_BACK_URL}')"><i></i><i></i><i></i><b id="drawCount">05</b></span><span class="pile-copy">КОЛОДА<small>ЗНАКОМОЕ НЕИЗВЕСТНОЕ</small></span></button>
+          <button class="draw-pile side-pile" id="btnDrawSide" data-draw="side" aria-label="Взять бесплатный уголёк"><span class="pile-stack" style="--back:url('${CARD_BACK_URL}')"><i></i><i></i><i></i><span class="pile-ember">${icon("ember")}</span><b id="sideCount">09</b></span><span class="pile-copy">УГОЛЬКИ<small>0 / 1 · БЕСПЛАТНАЯ ЖЕРТВА</small></span></button>
+        </div>
+        <button id="btnCancelPlacement" class="placement-cancel" hidden>← ОТЛОЖИТЬ КАРТУ <kbd>Esc</kbd></button>
+        <div class="table-controls"><div class="scale-panel"><div class="scale-caption"><span>ПОРАЖЕНИЕ</span>${icon("scales")}<span>ПОБЕДА</span></div><div id="damageScale" class="damage-scale" role="meter" aria-label="Весы урона" aria-valuemin="-5" aria-valuemax="5" aria-valuenow="0"><span class="scale-track">${Array.from({ length: 11 }, (_, i) => `<i class="scale-tick ${i === 5 ? "neutral" : ""}"></i>`).join("")}</span><span id="scaleNeedle" class="scale-needle"></span></div><div class="scale-values"><span>−5</span><strong id="scaleValue">0</strong><span>+5</span></div></div><div class="bell-panel"><button id="endTurn" class="end-turn">${icon("bell")}<span>УДАРИТЬ В КОЛОКОЛ<small>АТАКА СЛЕВА НАПРАВО</small></span><kbd>E</kbd></button></div></div>
         <div id="hint" class="table-hint" role="status" aria-live="polite">Выставьте уголёк. Любая жизнь начинается с жертвы.</div>
       </section>
-      <footer class="colophon"><button id="btnRunInfo" class="run-imprint" title="Seed и память спуска">SEED <b id="runSeed">—</b><i class="save-dot"></i><span id="saveState">ПАМЯТЬ КАМНЯ</span></button><details class="chronicle" id="logPanel"><summary>ХРОНИКА <b id="eventCount">00</b> +</summary><div id="log" role="log" aria-label="Хроника боя" aria-live="off"></div></details><span class="key-legend"><kbd>1—9</kbd> КАРТА <span>·</span><kbd>A S D F</kbd> ЛИНИЯ <span>·</span><kbd>H</kbd> ПРАВИЛА</span><span class="volume-imprint">ТОМ I <i>✦</i> <span id="pageNumber">001</span> / 008</span></footer>
+      <section class="hand-panel" aria-label="Ваша рука — перед вами"><section id="handWrap" aria-label="Карты в руке"><div class="hand-topline"><span>ВАША РУКА</span><b id="handCount">04</b><span class="hand-scroll-note">↔</span></div><div id="hand" class="hand"></div></section></section>
+      <footer class="colophon"><div class="rail-tools"><button id="btnGraveyard" class="text-button">${icon("bone")} ПРАХ <b id="graveCount">00</b></button><button id="btnRestart" class="text-button" aria-label="Новый спуск">${icon("restart")} НОВЫЙ СПУСК</button></div><button id="btnRunInfo" class="run-imprint" title="Seed и память спуска">SEED <b id="runSeed">—</b><i class="save-dot"></i><span id="saveState">ПАМЯТЬ КАМНЯ</span></button><details class="chronicle" id="logPanel"><summary>ХРОНИКА <b id="eventCount">00</b> +</summary><div id="log" role="log" aria-label="Хроника боя" aria-live="off"></div></details><span class="key-legend"><kbd>1—9</kbd> КАРТА <span>·</span><kbd>A S D F</kbd> ЛИНИЯ <span>·</span><kbd>H</kbd> ПРАВИЛА</span><span class="volume-imprint">ТОМ I <i>✦</i> <span id="pageNumber">001</span> / 008</span></footer>
       <div id="banner" class="battle-banner" aria-live="polite"><span id="bannerMain"></span><em id="bannerSub"></em></div>`;
     this.dialog = document.createElement("dialog"); this.dialog.id = "codexDialog"; this.dialog.setAttribute("aria-labelledby", "dialogTitle"); document.body.appendChild(this.dialog);
     this.bind(); this.setMusicMuted(true);
@@ -120,7 +128,7 @@ export class Hud {
       const instance = [...this.frame.playerBoard, ...this.frame.enemyBoard, ...this.frame.queue].find(u => u?.uid === uid);
       if (instance) this.showCard(cardDef(instance.defId), instance);
     }, { signal });
-    click("endTurn", this.cb.onEndTurn); click("btnDrawMain", () => this.cb.onDraw("main")); click("btnDrawSide", () => this.cb.onDraw("side"));
+    click("btnCancelPlacement", this.cb.onCancelSelection); click("endTurn", this.cb.onEndTurn); click("btnDrawMain", () => this.cb.onDraw("main")); click("btnDrawSide", () => this.cb.onDraw("side"));
     click("btnMusic", this.cb.onMusicToggle); click("btnHelp", this.cb.onHelp); click("btnDeck", this.cb.onDeck); click("btnGraveyard", this.cb.onGraveyard); click("btnRestart", this.cb.onRestart);
     click("btnBestiary", () => this.showBestiary()); click("enemyTarget", () => this.showBestiary()); click("btnArchive", () => this.showCardArchive());
     click("btnSettings", () => this.showSettings()); click("btnRunInfo", () => this.showSettings()); click("btnInspect", () => this.toggleInspect());
@@ -141,14 +149,24 @@ export class Hud {
     this.muted = muted; el("btnMusic").innerHTML = icon(muted ? "muted" : "sound"); el("btnMusic").setAttribute("aria-pressed", String(!muted)); el("btnMusic").setAttribute("aria-label", muted ? "Включить звук (M)" : "Выключить звук (M)");
     const setting = document.getElementById("settingSound"); if (setting) { setting.textContent = muted ? "ВКЛЮЧИТЬ ЗВУК" : "ВЫКЛЮЧИТЬ ЗВУК"; setting.setAttribute("aria-pressed", String(!muted)); }
   }
-  setBoardQuad(quad: Quad): void {
+  setTableProjection(projection: TableProjection): void {
+    this.pileQuads = projection.piles; this.boardMatrix = projectiveMatrix(BOARD_SIZE.width, BOARD_SIZE.height, projection.board);
     const r = el("tableUi").getBoundingClientRect();
-    const local = quad.map(p => ({ x: p.x - r.left, y: p.y - r.top })) as Quad;
-    el("board").style.transform = `matrix3d(${projectiveMatrix(760, 680, local).join(",")})`;
-    el("board").classList.add("projected");
+    const put = (node: HTMLElement, width: number, height: number, quad: Quad) => {
+      const local = quad.map(p => ({ x: p.x - r.left, y: p.y - r.top })) as Quad;
+      node.style.transform = `matrix3d(${projectiveMatrix(width, height, local).join(",")})`;
+      node.classList.add("projected");
+    };
+    put(el("board"), BOARD_SIZE.width, BOARD_SIZE.height, projection.board);
+    put(el("btnDrawMain"), 140, 210, projection.piles.main);
+    put(el("btnDrawSide"), 140, 210, projection.piles.side);
+    put(this.root.querySelector<HTMLElement>(".scale-panel")!, 220, 110, projection.scale);
+    put(this.root.querySelector<HTMLElement>(".bell-panel")!, 200, 210, projection.bell);
   }
   sync(engine: CombatEngine, info: HudInfo): void {
     this.currentEngine = engine; this.info = info; this.currentEnemy = engine.enemyDef;
+    document.body.classList.toggle("placing", info.placing);
+    el("btnCancelPlacement").hidden = !info.placing || info.busy;
     const index = ENCOUNTERS.findIndex(e => e.id === engine.enemyId), ended = engine.phase === "won" || engine.phase === "lost";
     el("depthLine").textContent = `${info.depth.depth} · ${info.depth.placeEn}`; el("depthCount").textContent = `${pad(index + 1)} / 08`; el("pageNumber").textContent = String(index + 1).padStart(3, "0");
     el("enemyName").textContent = engine.enemyDef.name; el("enemyTitle").textContent = engine.enemyDef.title;
@@ -172,7 +190,7 @@ export class Hud {
       engine.hand.forEach((card, index) => {
         let node = hand.querySelector<HTMLButtonElement>(`[data-uid="${card.uid}"]`);
         if (!node) { const t = document.createElement("template"); t.innerHTML = cardHTML(cardDef(card.defId), { uid: card.uid, index, bonus: card }); node = t.content.firstElementChild as HTMLButtonElement; added.push({ node, origin: card.origin === "side" ? "side" : "main" }); }
-        node.querySelector("kbd")!.textContent = index < 9 ? String(index + 1) : ""; hand.appendChild(node);
+        node.querySelector("kbd")!.textContent = index < 9 ? String(index + 1) : ""; node.style.setProperty("--card-angle", `${(index - (engine.hand.length - 1) / 2) * Math.min(3.1, 17 / engine.hand.length)}deg`); hand.appendChild(node);
       });
       this.handSignature = signature;
       if (!info.instantHand) { this.motion.reflow(before); added.forEach(({ node, origin }, index) => this.motion.deal(node, this.projectPile(origin), index)); }
@@ -204,8 +222,14 @@ export class Hud {
     el("damageScale").setAttribute("aria-valuenow", String(Math.max(-5, Math.min(5, frame.scale)))); el("damageScale").setAttribute("aria-valuetext", `${frame.scale}. Победа при +5, поражение при −5.`);
     el("damageScale").classList.toggle("favourable", frame.scale > 0); el("damageScale").classList.toggle("danger", frame.scale < 0);
   }
-  projectPile(pile: DrawPile): ScreenPoint { return center(el(pile === "main" ? "btnDrawMain" : "btnDrawSide").querySelector(".pile-stack")!); }
-  projectLane(side: "player" | "enemy" | "queue", lane: number): ScreenPoint { return center(el(`${side}Lane${lane}`)); }
+  projectPile(pile: DrawPile): ScreenPoint { return { ...center(el(pile === "main" ? "btnDrawMain" : "btnDrawSide").querySelector(".pile-stack")!), quad: this.pileQuads?.[pile] }; }
+  projectLane(side: "player" | "enemy" | "queue", lane: number): ScreenPoint {
+    const slot = el(`${side}Lane${lane}`), point = center(slot);
+    if (!this.boardMatrix) return point;
+    const x = slot.offsetLeft + slot.clientLeft, y = slot.offsetTop + slot.clientTop;
+    const w = slot.clientWidth, h = slot.clientHeight;
+    return { ...point, quad: [{x,y},{x:x+w,y},{x:x+w,y:y+h},{x,y:y+h}].map(p => transformPoint(this.boardMatrix!, p)) as Quad };
+  }
   freezeHand(value: boolean): void { this.handFrozen = value; }
   whenHandSettled(): Promise<void> { return this.motion.settled(); }
   clearHandInstant(): void { this.presentation++; this.motion.clear(); el("hand").replaceChildren(); this.handSignature = ""; this.handFrozen = false; }
@@ -256,17 +280,21 @@ export class Hud {
 
   private openDialog(title: string, body: string, options: { closable?: boolean; className?: string; eyebrow?: string } = {}): void {
     this.hideTooltip(); const wasOpen = this.dialog.open;
-    if (wasOpen) { this.onDialogClose?.(); this.onDialogClose = null; }
+    this.onDialogClose?.(); this.onDialogClose = null;
     this.canCloseDialog = options.closable !== false; this.dialog.className = `codex-dialog ${options.className ?? ""}`;
     this.dialog.innerHTML = `<div class="dialog-topline"><span>ЗАПРЕТНЫЙ АРХИВ <i>✦</i> ${options.eyebrow ?? "ЛИСТЫ ЧИТАТЕЛЯ"}</span>${this.canCloseDialog ? `<button class="icon-button" data-close-dialog aria-label="Закрыть">${icon("cross")}</button>` : ""}</div><h2 id="dialogTitle">${title}</h2>${body}<div class="dialog-footer">LACURADA <span>НЕ ОСТАВЛЯЙТЕ СТРАНИЦЫ ОТКРЫТЫМИ</span> VOL. I</div>`;
     document.body.classList.add("modal-open"); if (!wasOpen) this.dialog.showModal(); else this.dialog.querySelector<HTMLElement>("button, input, select")?.focus();
     this.dialog.scrollTop = 0;
   }
-  hideOverlays(): void { if (this.dialog.open) this.dialog.close(); el("overlays").replaceChildren(); }
+  hideOverlays(): void { this.onDialogClose?.(); this.onDialogClose = null; if (this.dialog.open) this.dialog.close(); el("overlays").replaceChildren(); }
   showCard(def: CardDef, unit?: BoardUnit, back?: () => void): void {
-    this.openDialog(def.name, `<div class="card-detail"><div>${cardHTML(def, { big: true, bonus: unit, eager: true })}</div><div><p class="micro-label">${def.heroic ? "ГЕРОИЧЕСКАЯ ГРАВЮРА" : "НАЙДЕННАЯ СТРАНИЦА"} · ${RARITY_RU[def.rarity]}</p><p class="detail-cost">${costLabel(def)} · ${def.attack + (unit?.attackBonus ?? 0)} АТАКИ / ${def.health + (unit?.healthBonus ?? 0)} ЗДОРОВЬЯ</p><dl class="sigil-definitions">${def.sigils.map(id => `<div><dt><span>${SIGILS[id].mark}</span>${SIGILS[id].name}<small>${SIGILS[id].english}</small></dt><dd>${SIGILS[id].text}</dd></div>`).join("") || "<p>Без печатей. Бьёт прямо напротив; по пустой линии — в весы.</p>"}</dl>${!def.sacrificable ? "<p>Нельзя принести в жертву.</p>" : ""}<blockquote>${def.flavor}</blockquote><details class="power-note"><summary>ОЦЕНКА СИЛЫ · ${cardPower(def, unit)}</summary><p>${powerExplanation(def, unit)}</p><p>Базовая линия: ${def.reference}.</p></details></div></div>${back ? '<button class="text-button" id="backToArchive">← К КАРТОТЕКЕ</button>' : ""}`, { className: "card-detail-dialog", eyebrow: "ЧТЕНИЕ КАРТЫ" });
+    const finish = hasFoil(def) ? `ГЛИТТЕР · ${foilPrint(def.id).name}` : "МАТОВЫЙ ОТПЕЧАТОК";
+    this.openDialog(def.name, `<div class="card-inspector" id="cardInspector"><div class="inspector-preview"><div class="card-turntable" tabindex="0" role="group" aria-roledescription="Поворотная карта" aria-label="${def.name}. Перетаскивайте, чтобы повернуть карту. Стрелки — поворот, плюс и минус — масштаб, Home — сброс."><div class="card-object"><div class="card-obverse">${cardHTML(def, { big: true, bonus: unit, unit, eager: true })}</div><div class="card-reverse"><span>Lacurada</span></div><div class="card-stock-edge"></div></div></div><div class="inspector-tools" aria-label="Положение карты"><button data-card-view="front">ЛИЦО</button><button data-card-view="back">ОБОРОТ</button><button data-card-view="out" aria-label="Уменьшить">−</button><output class="card-zoom-value">100%</output><button data-card-view="in" aria-label="Увеличить">+</button><button data-card-view="reset" aria-label="Сбросить поворот и масштаб">↺</button><button data-card-view="art" aria-label="Показать исходную иллюстрацию без подписей и фольги" aria-pressed="false">ГРАВЮРА</button></div><p class="inspector-instruction">Потяните карту, чтобы повернуть её к свету.<br>Стрелки · поворот / + − · масштаб</p></div><div class="inspector-notes"><p class="micro-label inspector-finish">${finish}</p><p class="detail-cost">${costLabel(def)} · ${def.attack + (unit?.attackBonus ?? 0)} АТАКИ / ${unit?.health ?? def.health + (unit?.healthBonus ?? 0)} ЗДОРОВЬЯ</p><dl class="sigil-definitions">${def.sigils.map(id => `<div><dt><span>${SIGILS[id].mark}</span>${SIGILS[id].name}<small>${SIGILS[id].english}</small></dt><dd>${SIGILS[id].text}</dd></div>`).join("") || "<p>Без печатей. Бьёт прямо напротив; по пустой линии — в весы.</p>"}</dl>${!def.sacrificable ? "<p>Нельзя принести в жертву.</p>" : ""}<blockquote>${def.flavor}</blockquote><details class="power-note"><summary>ОЦЕНКА СИЛЫ · ${cardPower(def, unit)}</summary><p>${powerExplanation(def, unit)}</p><p>Базовая линия: ${def.reference}.</p></details></div></div>${back ? '<button class="text-button" id="backToArchive">← К КАРТОТЕКЕ</button>' : ""}`, { className: "card-detail-dialog", eyebrow: "КАРТА В РУКАХ" });
+    const inspector = new CardInspector(el("cardInspector"));
+    this.onDialogClose = () => inspector.dispose();
     if (back) el("backToArchive").addEventListener("click", back);
   }
+
   showHelp(): void {
     this.openDialog("Цена одной жизни", `<p class="dialog-intro">Четыре линии. Две стопки. Ничего лишнего — кроме тех, кто сел напротив.</p><div class="help-grid"><section><span class="help-index">01</span><h3>Возьми одну</h3><p>В начале боя — <b>3 карты колоды и 1 уголёк</b>. В следующие ходы сначала выберите ровно одну карту: из колоды или из стопки угольков. Рука <b>не сбрасывается</b>, погибшие карты не перемешиваются обратно.</p></section><section><span class="help-index">02</span><h3>Заплати кровью</h3><p>Уголёк бесплатен: выберите его, затем пустую линию. Для карты с каплей отметьте своих существ в жертву и нажмите <b>ПРИЗВАТЬ</b> в свободной или освобождаемой линии. Кровь действует только на этот призыв; <b>Esc</b> отменяет план без потерь.</p></section><section><span class="help-index">03</span><h3>Сохрани кости</h3><p>Каждое <b>ваше</b> погибшее существо даёт 1 кость, включая жертвы. Кости накапливаются до конца боя. Чужая смерть не даёт костей без Падальщика. Цены с костью оплачиваются без жертв.</p></section><section><span class="help-index">04</span><h3>Позвони</h3><p>Колокол завершает расстановку. Ваши существа атакуют <b>слева направо</b>. Затем свободные линии противника принимают карты из верхней очереди, и его существа атакуют. Следующая волна всегда видна заранее.</p></section><section><span class="help-index">05</span><h3>Склони весы</h3><p>Пустая линия пропускает урон в весы. Нужно <b>+5 чистого урона</b> для победы; −5 означает конец. Избыток при убийстве достаёт только карту в очереди той же линии, не весы. Лишний урон при победе становится <b>зубами</b>.</p></section><section><span class="help-index">06</span><h3>Читай печати</h3><p>Полёт, жертвы, могильщики и другие печати следуют справочнику Inscryption. Двойной клик по карте или клик по существу открывает полные правила. После победы — карта, костёр или обмен шкур у торговца. Впереди <b>восемь глубин</b>.</p></section></div><div class="help-controls"><kbd>1—9</kbd> карта <kbd>A S D F</kbd> линия / жертва <kbd>E / У</kbd> колокол <kbd>M / Ь</kbd> звук <kbd>Esc</kbd> отмена<br><span>Когда обе стопки пусты, каждый новый ход приводит усиливающийся Голод. Seed повторяет решения, а не гарантирует победу.</span></div><button class="primary-button" data-close-dialog>Я ЗАПОМНЮ ${icon("arrow")}</button>`, { className: "help-dialog", eyebrow: "ПРАВИЛА ЧЕТЫРЁХ ЛИНИЙ" });
   }
@@ -280,9 +308,12 @@ export class Hud {
   showCardArchive(): void {
     const all = Object.values(CARDS);
     this.openDialog("Листы, найденные под камнем", `<p class="dialog-intro">200 привезённых гравюр и Киноварный обет. Не содержимое вашей колоды.</p><div class="archive-toolbar"><input id="archiveSearch" type="search" placeholder="Имя карты…" aria-label="Поиск карт по имени"/><select id="archiveFamily" aria-label="Вид гравюры"><option value="all">Все гравюры</option><option value="hero">Героические · 147</option><option value="other">Иные страницы · 54</option></select><select id="archiveCost" aria-label="Цена карт"><option value="all">Любая цена</option><option value="blood">Кровь</option><option value="bones">Кости</option><option value="free">Бесплатно</option></select><select id="archiveSigil" aria-label="Печать карты"><option value="all">Любая печать</option>${Object.entries(SIGILS).map(([id, s]) => `<option value="${id}">${s.name}</option>`).join("")}</select><select id="archiveSort" aria-label="Сортировка карт"><option value="name">По имени</option><option value="power">По оценке силы</option><option value="cost">По цене</option></select></div><p id="archiveCount" class="micro-label" role="status"></p><div id="cardArchive" class="card-archive"></div><button id="archiveMore" class="secondary-button">ЕЩЁ 24 СТРАНИЦЫ</button>`, { className: "archive-dialog", eyebrow: "КАРТОТЕКА · 201" });
-    let limit = 24;
+    const state = this.archiveState;
+    for (const [id, value] of [["archiveSearch", state.query], ["archiveFamily", state.family], ["archiveCost", state.cost], ["archiveSigil", state.sigil], ["archiveSort", state.sort]]) (el(id) as HTMLInputElement).value = value;
+    let limit = state.limit;
     const render = () => {
       const query = (el("archiveSearch") as HTMLInputElement).value.trim().toLocaleLowerCase("ru"), family = (el("archiveFamily") as HTMLSelectElement).value, cost = (el("archiveCost") as HTMLSelectElement).value, sigil = (el("archiveSigil") as HTMLSelectElement).value, sort = (el("archiveSort") as HTMLSelectElement).value;
+      Object.assign(state, { query, family, cost, sigil, sort, limit });
       const matches = all.filter(c => (!query || c.name.toLocaleLowerCase("ru").includes(query) || c.id.includes(query)) && (family === "all" || c.heroic === (family === "hero")) && (cost === "all" || c.costType === cost) && (sigil === "all" || c.sigils.includes(sigil as keyof typeof SIGILS))).sort((a, b) => sort === "power" ? cardPower(b) - cardPower(a) || a.name.localeCompare(b.name, "ru") : sort === "cost" ? a.cost - b.cost || a.name.localeCompare(b.name, "ru") : a.name.localeCompare(b.name, "ru"));
       el("archiveCount").textContent = `НАЙДЕНО ${matches.length} / 201 · ПОКАЗАНО ${Math.min(limit, matches.length)}`;
       el("cardArchive").innerHTML = matches.slice(0, limit).map(c => `<button class="archive-card" data-archive-card="${c.id}" aria-label="Прочесть: ${c.name}">${cardHTML(c, { big: true })}<span class="archive-power">ОЦЕНКА ${cardPower(c)} · ${costLabel(c)}</span></button>`).join("") || '<p class="empty-pile">Такая страница ещё не написана.</p>';
@@ -290,8 +321,16 @@ export class Hud {
     };
     for (const id of ["archiveSearch", "archiveFamily", "archiveCost", "archiveSigil", "archiveSort"]) el(id).addEventListener(id === "archiveSearch" ? "input" : "change", () => { limit = 24; render(); });
     el("archiveMore").addEventListener("click", () => { limit += 24; render(); });
-    el("cardArchive").addEventListener("click", event => { const card = (event.target as Element).closest<HTMLElement>("[data-archive-card]"); if (card) this.showCard(cardDef(card.dataset.archiveCard!), undefined, () => this.showCardArchive()); });
-    render();
+    el("cardArchive").addEventListener("click", event => {
+      const card = (event.target as Element).closest<HTMLElement>("[data-archive-card]");
+      if (!card) return;
+      state.scroll = this.dialog.scrollTop; const id = card.dataset.archiveCard!;
+      this.showCard(cardDef(id), undefined, () => {
+        this.showCardArchive(); this.dialog.scrollTop = state.scroll;
+        this.dialog.querySelector<HTMLElement>(`[data-archive-card="${id}"]`)?.focus({ preventScroll: true });
+      });
+    });
+    render(); this.dialog.scrollTop = state.scroll;
   }
   showInterlude(depth: DepthInfo, enemy: EnemyDef, onContinue: () => void): void {
     this.openDialog(depth.place, `<div class="interlude-layout"><img src="${getEnemyImageURL(enemy.archetype)}" alt="${enemy.name}"/><div><div class="micro-label">ГЛУБИНА ${depth.depth} · ${depth.placeEn}</div><p class="dialog-lore">${depth.whisper}</p><h3>${enemy.name}</h3><p>${enemy.intro}</p><button class="primary-button" id="btnContinue">СЕСТЬ ЗА СТОЛ ${icon("arrow")}</button></div></div>`, { closable: false, eyebrow: "СЛЕДУЮЩАЯ ГЛАВА" });
@@ -333,6 +372,6 @@ export class Hud {
     el("randomizeSeed").addEventListener("click", () => { input.value = String(newRunSeed(Number(input.value))); input.setCustomValidity(""); }); input.addEventListener("input", () => input.setCustomValidity(""));
     el("confirmRestart").addEventListener("click", () => { const text = input.value.trim(), n = Number(text); if (!/^\d{1,10}$/.test(text) || !Number.isSafeInteger(n) || n < 0 || n > 0xffffffff) { input.setCustomValidity("Введите целый seed от 0 до 4294967295."); input.reportValidity(); return; } this.hideOverlays(); restart(n); });
   }
-  dispose(): void { this.presentation++; this.motion.dispose(); this.abort.abort(); window.clearTimeout(this.bannerTimer); this.dialog.remove(); }
+  dispose(): void { this.presentation++; this.onDialogClose?.(); this.foil.dispose(); this.motion.dispose(); this.abort.abort(); window.clearTimeout(this.bannerTimer); this.dialog.remove(); document.body.classList.remove("placing", "modal-open", "inspecting"); }
 }
 const DEPTH_LABELS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"];

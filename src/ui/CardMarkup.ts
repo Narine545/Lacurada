@@ -1,4 +1,5 @@
-import { cardArtURL, cardMaskURL } from "../scene/textures";
+import { cardArtURL } from "../scene/textures";
+import { hasFoil, foilPrint, artFormat } from "./cardAppearance";
 import type { BoardUnit, CardDef, DeckEntry, SigilId } from "../game/types";
 import { hashString } from "../game/types";
 import { SIGILS, cardPower } from "../game/sigils";
@@ -14,18 +15,18 @@ export interface CardOptions {
 }
 export function cardHTML(def: CardDef, opts: CardOptions = {}): string {
   const interactive = opts.uid !== undefined, tag = interactive ? "button" : opts.compact ? "span" : "article";
-  const seed = hashString(def.id), mask = def.heroic ? cardMaskURL(def.artId ?? def.id) : undefined;
+  const seed = hashString(def.id), foil = hasFoil(def), print = foilPrint(def.id);
   const attack = opts.attack ?? def.attack + (opts.bonus?.attackBonus ?? opts.unit?.attackBonus ?? 0);
   const health = opts.unit?.health ?? def.health + (opts.bonus?.healthBonus ?? 0);
   const sigils = opts.unit ? unitSigils(opts.unit) : def.sigils;
   const a11y = `${def.name}. Атака ${attack}, здоровье ${health}. Цена: ${costLabel(def)}. ${sigils.map(id => `${SIGILS[id].name}: ${SIGILS[id].text}`).join(" ")}`;
   return `<${tag} ${interactive ? `type="button" data-uid="${opts.uid}" aria-pressed="${!!opts.selected}" aria-label="${a11y}"` : ""}
-    class="hcard rarity-${def.rarity} ${def.heroic ? `heroic foil-${seed % 6} pattern-${seed % 4}` : ""} ${opts.big ? "big" : ""} ${opts.compact ? "compact" : ""} ${opts.selected ? "selected" : ""} ${opts.playable === false ? "unplayable" : ""}"
-    data-card-id="${def.id}" style="--foil-angle:${seed % 150 + 15}deg;--foil-delay:-${seed % 19}s;--card-angle:${((opts.index ?? 0) % 2 ? 1 : -1) * 1.4}deg">
+    class="hcard rarity-${def.rarity} ${def.heroic ? "heroic" : ""} finish-${foil ? "foil" : "matte"} art-${artFormat(def)} ${opts.big ? "big" : ""} ${opts.compact ? "compact" : ""} ${opts.selected ? "selected" : ""} ${opts.playable === false ? "unplayable" : ""}"
+    data-card-id="${def.id}" data-finish="${foil ? "foil" : "matte"}" style="--foil-angle:${seed % 150 + 15}deg;--foil-delay:-${seed % 19}s;--card-angle:${((opts.index ?? 0) % 2 ? 1 : -1) * 1.4}deg">
     <span class="card-leaf">
-      ${def.heroic ? '<span class="foil-surface" aria-hidden="true"></span>' : ""}
-      <span class="hart-wrap"><img class="hart" src="${cardArtURL(def)}" ${mask ? `style="mask-image:url('${mask}');-webkit-mask-image:url('${mask}')"` : ""} alt="" draggable="false" loading="${interactive || opts.eager ? "eager" : "lazy"}" decoding="async"/></span>
-      <span class="card-heading"><span class="card-edition">${def.heroic ? "✧" : "†"}</span><span class="cost cost-${def.costType}">${def.cost || "·"}${icon(def.costType === "blood" ? "blood" : def.costType === "bones" ? "bone" : "ember")}<span class="sr-only">${costLabel(def)}</span></span></span>
+      <span class="hart-wrap"><img class="hart" src="${cardArtURL(def)}" alt="" draggable="false" loading="${interactive || opts.eager ? "eager" : "lazy"}" decoding="async"/></span>
+      <span class="card-registration ${foil ? "foil-surface" : ""}" ${foil ? `data-seed="${print.seed}" data-variant="${print.variant}"` : ""} aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <span class="card-heading"><span class="card-edition">${foil ? "✧" : def.heroic ? "◇" : "†"}</span><span class="cost cost-${def.costType}">${def.cost || "·"}${icon(def.costType === "blood" ? "blood" : def.costType === "bones" ? "bone" : "ember")}<span class="sr-only">${costLabel(def)}</span></span></span>
       <span class="card-copy"><span class="cname">${def.name}</span><span class="card-sigils">${sigils.map(sigilHTML).join("") || '<span class="no-sigil">—</span>'}</span>${!opts.compact ? `<span class="ctext">${sigils.length ? sigils.map(id => SIGILS[id].name).join(" · ") : def.id === "ember" ? "Бесплатная жертва" : "Без печатей"}</span>` : ""}</span>
       <span class="card-bottom"><span class="card-stat attack-stat ${attack > def.attack ? "enhanced" : ""}">${icon("sword")}<b>${attack}</b></span>${interactive ? `<kbd>${(opts.index ?? 0) < 9 ? (opts.index ?? 0) + 1 : ""}</kbd>` : `<span class="card-rarity" title="${RARITY_RU[def.rarity]}">${def.rarity === "rare" ? "✦" : def.rarity === "uncommon" ? "◇" : "·"}</span>`}<span class="card-stat health-stat ${health < def.health + (opts.unit?.healthBonus ?? opts.bonus?.healthBonus ?? 0) ? "wounded" : ""}"><b>${health}</b>${icon("heart")}</span></span>
     </span>

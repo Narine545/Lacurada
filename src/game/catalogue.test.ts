@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { CARDS, ALL_CARDS, OPENING_HAND, STARTER_DECK, TOKENS, rollMarket, rollRewards } from "./cards";
@@ -23,7 +23,6 @@ describe("the complete imported catalogue", () => {
       expect(files.some(file => file === `${card.id}.jpg` || file === `${card.id}.webp`), card.id).toBe(true);
       for (const sigil of card.sigils) expect(SIGILS[sigil], card.id).toBeDefined();
       expect(Number.isFinite(cardPower(card))).toBe(true);
-      if (card.heroic) expect(statSync(`src/assets/foil-masks/${card.id}.png`).size).toBeGreaterThan(0);
     }
     expect(Object.keys(TOKENS)).toHaveLength(2);
     for (const c of Object.values(TOKENS)) expect(CARDS[c.artId!]).toBeDefined();
@@ -39,13 +38,10 @@ describe("the complete imported catalogue", () => {
       expect(Math.min(card.width, card.height)).toBeGreaterThanOrEqual(1024); expect(Math.max(card.width, card.height)).toBeGreaterThanOrEqual(1374);
     }
   });
-  it("keeps heroic masks full-resolution and in a real alpha channel, not opaque grayscale", () => {
-    for (const card of manifest.cards.filter((c: { mask?: string }) => c.mask)) {
-      const data = readFileSync(`src/assets/${card.mask}`);
-      expect(data.subarray(0,8).toString("hex"), card.id).toBe("89504e470d0a1a0a");
-      expect(data.readUInt32BE(16), card.id).toBe(card.width); expect(data.readUInt32BE(20), card.id).toBe(card.height);
-      expect([4,6], card.id).toContain(data[25]); // PNG grayscale+alpha or RGBA, never grayscale-only.
-    }
+  it("does not attach any obsolete destructive hero alpha masks to the import", () => {
+    expect(manifest.cardTransform).toContain("always opaque");
+    expect(manifest.cards.every((card: { mask?: string }) => !card.mask)).toBe(true);
+    expect(readdirSync("src/assets")).not.toContain("foil-masks");
   });
   it("has implemented rules for every printed sigil and valid telegraphed encounters", () => {
     const seen = new Set(Object.values(ALL_CARDS).flatMap(c => c.sigils));

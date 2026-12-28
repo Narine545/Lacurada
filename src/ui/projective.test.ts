@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { projectiveMatrix, type Point, type Quad } from "./projective";
+import { projectiveMatrix, transformPoint, type Point, type Quad } from "./projective";
 
 function map(m: number[], x: number, y: number): Point {
   const w = m[3] * x + m[7] * y + m[15];
@@ -32,6 +32,11 @@ describe("accessible lanes projected onto the physical tabletop", () => {
       const m=projectiveMatrix(760,680,quad);
       [[0,0],[760,0],[760,680],[0,680]].forEach(([x,y],i) => expectPoint(map(m,x,y),quad[i]));
     }
+  });
+  it("uses the same homogeneous point projection for a flying card and its destination lane", () => {
+    const quad: Quad = [{x:281,y:185},{x:659,y:196},{x:753,y:489},{x:193,y:476}];
+    const m = projectiveMatrix(760,855,quad);
+    for (const [x,y] of [[0,0],[35,580],[379,428],[725,807],[760,855]]) expectPoint(transformPoint(m,{x,y}),map(m,x,y));
   });
   it("never emits NaN or Infinity for a temporarily collapsed resize quad", () => {
     const quad: Quad = [{x:0,y:0},{x:0,y:0},{x:0,y:0},{x:0,y:0}];

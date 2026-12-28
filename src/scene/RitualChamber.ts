@@ -39,7 +39,7 @@ export function material(scene: Scene, name: string, color: string, glow = 0): S
   return mat;
 }
 
-/** Geometry, not a screen-space mockup: a carved stone altar, wax candles,
+/** Geometry, not a screen-space mockup: a close wooden table, wax candles,
  * smoke, embers and shadow-casting lights.
  * The distant illustrated vault is a matte painting; all foreground props are 3D.
  */
@@ -62,13 +62,13 @@ export class RitualChamber {
     this.altar = new TransformNode("Ritual altar", scene);
 
     const ambient = new HemisphericLight("Vault fill", new Vector3(0, 1, -0.4), scene);
-    ambient.diffuse = Color3.FromHexString("#779e93");
+    ambient.diffuse = Color3.FromHexString("#b4ad91");
     ambient.groundColor = Color3.FromHexString("#1e2821");
-    ambient.intensity = 0.85;
+    ambient.intensity = 0.95;
 
     const moon = new SpotLight("Moon through the vault", new Vector3(-1, 8, 3.5), new Vector3(0.1, -1, -0.22), 1.35, 1.3, scene);
-    moon.diffuse = Color3.FromHexString("#b9d2c4");
-    moon.intensity = 4.5;
+    moon.diffuse = Color3.FromHexString("#d2c8ac");
+    moon.intensity = 6.5;
     moon.falloffType = Light.FALLOFF_PHYSICAL;
     moon.intensityMode = Light.INTENSITYMODE_LUMINOUSINTENSITY;
     moon.shadowMinZ = 0.5; moon.shadowMaxZ = 18;
@@ -109,21 +109,21 @@ export class RitualChamber {
     topMat.diffuseTexture = textureFromCanvas(scene, topCanvas, "Split-grain oak");
     topMat.bumpTexture = textureFromCanvas(scene, normalCanvas(topCanvas, 1.2), "Oak grain normals");
     topMat.bumpTexture.level = 0.32;
-    const top = CreateBox("The four-lane table", { width: 7.4, height: 0.28, depth: 6.5 }, scene);
-    top.parent = this.altar; top.position.set(0, 0.54, 0.20);
+    const top = CreateBox("The four-lane table", { width: 9.6, height: 0.28, depth: 8.5 }, scene);
+    top.parent = this.altar; top.position.set(0, 0.54, -.10);
     top.material = topMat; top.receiveShadows = true; top.isPickable = false;
     this.shadow.addShadowCaster(top);
-    for (const x of [-3.5, 3.5]) {
-      const rail = CreateBox("Worn table rim", { width: 0.12, height: 0.12, depth: 6.6 }, scene);
-      rail.position.set(x, .69, .20); rail.material = iron; rail.isPickable = false;
+    for (const x of [-4.65, 4.65]) {
+      const rail = CreateBox("Worn table rim", { width: 0.12, height: 0.12, depth: 8.5 }, scene);
+      rail.position.set(x, .69, -.10); rail.material = iron; rail.isPickable = false;
       this.shadow.addShadowCaster(rail);
-      for (const z of [-2.5, 2.7]) {
+      for (const z of [-3.55, 3.4]) {
         const leg = CreateBox("Carved table leg", { width: .32, height: 1.1, depth: .32 }, scene);
         leg.position.set(x * .92, -.12, z); leg.material = this.stone; leg.isPickable = false;
       }
     }
-    for (const z of [-3.02, 3.42]) {
-      const rail = CreateBox("Table end binding", { width: 7.12, height: .09, depth: .10 }, scene);
+    for (const z of [-4.30, 4.1]) {
+      const rail = CreateBox("Table end binding", { width: 9.35, height: .09, depth: .10 }, scene);
       rail.position.set(0, .70, z); rail.material = iron; rail.isPickable = false;
     }
     this.runeMat = material(scene, "Lichen-filled copperplate", "#b7e64a", 0.45);
@@ -133,7 +133,7 @@ export class RitualChamber {
     this.runeMat.useAlphaFromDiffuseTexture = true;
     this.runeMat.emissiveTexture = runesTexture;
     this.runeMat.backFaceCulling = false;
-    this.runeMat.alpha = 0.20;
+    this.runeMat.alpha = 0.09;
     this.runeMat.disableLighting = true;
     this.runeMat.diffuseColor.set(0, 0, 0);
     this.runes = CreatePlane("Altar inscription", { size: 2.5 }, scene);
@@ -156,9 +156,9 @@ export class RitualChamber {
     flameMat.backFaceCulling = false;
     const candlePositions: [number, number, number][] = [];
     for (const side of [-1, 1]) {
-      for (let i = 0; i < 5; i++) candlePositions.push([side * (3.17 + rng() * 0.18), 0.69, -1.45 - rng() * 1.0]);
-      const light = new PointLight("Candle pool", new Vector3(side * 3.2, 1.35, -1.6), scene);
-      light.diffuse = Color3.FromHexString("#f9ad58"); light.intensity = 0.55; light.range = 5;
+      for (let i = 0; i < 5; i++) candlePositions.push([side * (4.15 + rng() * 0.25), 0.69, -2.85 - rng() * .8]);
+      const light = new PointLight("Candle pool", new Vector3(side * 4.1, 1.35, -3.0), scene);
+      light.diffuse = Color3.FromHexString("#f9ad58"); light.intensity = 1.2; light.range = 7;
       light.falloffType = Light.FALLOFF_PHYSICAL;
       light.intensityMode = Light.INTENSITYMODE_LUMINOUSINTENSITY;
       this.lights.push(light);
@@ -244,7 +244,7 @@ export class RitualChamber {
   update(time: number, reducedMotion: boolean): void {
     if (reducedMotion && !this.motionWasReduced) for (const { system } of this.particles) system.reset();
     this.motionWasReduced = reducedMotion;
-    this.lights.forEach((light, i) => { light.intensity = reducedMotion ? 0.55 : 0.55 + Math.sin(time * 7 + i * 3) * 0.035 + Math.sin(time * 19) * 0.015; });
+    this.lights.forEach((light, i) => { light.intensity = reducedMotion ? 1.2 : 1.2 + Math.sin(time * 7 + i * 3) * 0.035 + Math.sin(time * 19) * 0.015; });
     for (const flame of this.flames) {
       const f = reducedMotion ? 1 : 1 + Math.sin(time * 11 + flame.phase) * 0.1 + Math.sin(time * 23 + flame.phase) * 0.04;
       flame.mesh.scaling.set(1 / Math.sqrt(f), f, 1);

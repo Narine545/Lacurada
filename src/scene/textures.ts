@@ -2,7 +2,6 @@ import type { CardDef } from "../game/types";
 import { hashString, mulberry32 } from "../game/types";
 
 const cards = import.meta.glob("../assets/cards/*.{jpg,webp}", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
-const masks = import.meta.glob("../assets/foil-masks/*.png", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
 const enemies = import.meta.glob("../assets/enemies/*.webp", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
 export const CHAMBER_URL = new URL("../assets/ritual-sanctum.webp", import.meta.url).href;
 export const CARD_BACK_URL = new URL("../assets/card_back.webp", import.meta.url).href;
@@ -10,11 +9,6 @@ export const CARD_BACK_URL = new URL("../assets/card_back.webp", import.meta.url
 export function cardArtURL(def: CardDef): string {
   const id = def.artId ?? def.id;
   return cards[`../assets/cards/${id}.jpg`] ?? cards[`../assets/cards/${id}.webp`] ?? CARD_BACK_URL;
-}
-
-/** Separate non-destructive matte; no colour-key blend is applied to the art. */
-export function cardMaskURL(id: string): string | undefined {
-  return masks[`../assets/foil-masks/${id}.png`];
 }
 
 export function getEnemyImageURL(archetype: string): string {
@@ -25,7 +19,7 @@ export function getEnemyImageURL(archetype: string): string {
 /** The establishing plate and authored first deal are local critical assets. */
 export async function preloadArtwork(): Promise<void> {
   const opening = ["hero_huntress", "hero_gravedigger", "hero_paladin", "candle_crypt"].map(id => cards[`../assets/cards/${id}.jpg`] ?? cards[`../assets/cards/${id}.webp`]);
-  await Promise.all([CHAMBER_URL, getEnemyImageURL("dubious"), CARD_BACK_URL, ...opening, ...["hero_huntress", "hero_gravedigger", "hero_paladin"].map(cardMaskURL).filter((url): url is string => !!url)].map((url) => new Promise<void>((resolve) => {
+  await Promise.all([CHAMBER_URL, getEnemyImageURL("dubious"), CARD_BACK_URL, ...opening].map((url) => new Promise<void>((resolve) => {
     const image = new Image();
     image.onload = () => resolve();
     image.onerror = () => resolve();
@@ -188,7 +182,7 @@ export function woodTableCanvas(): HTMLCanvasElement {
   for (let y = 0; y < 1024; y++) for (let x = 0; x < 1024; x++) {
     const grain = Math.sin(x * .085 + Math.sin(y * .008) * 3.2) * 5 + Math.sin(x * .7 + y * .011) * 2;
     const plank = Math.floor(x / 128) % 3;
-    const shade = 49 + grain + (rng() - .5) * 11 + plank * 3;
+    const shade = 77 + grain + (rng() - .5) * 11 + plank * 3;
     const i = (y * 1024 + x) * 4;
     pixels.data[i] = shade * 1.12; pixels.data[i + 1] = shade; pixels.data[i + 2] = shade * .76; pixels.data[i + 3] = 255;
   }

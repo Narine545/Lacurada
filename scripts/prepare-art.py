@@ -3,7 +3,7 @@
 
 Usage: python scripts/prepare-art.py PATH_TO_EXTRACTED_SRC_ASSETS
 The source revision and source URLs are recorded in docs/ARTWORK.md.
-Hero masks are separate full-resolution alpha mattes. Enemy RGB is preserved
+Cards are opaque originals; no hero masks are created. Enemy RGB is preserved
 losslessly; border-connected exterior trimming and opaque figure cores protect
 internal blacks (eyes, armour, robes) without a rectangular scanline hull.
 """
@@ -77,9 +77,8 @@ def main():
     args = parser.parse_args()
     source = args.source
     target = ROOT / 'src/assets'
-    (target / 'foil-masks').mkdir(parents=True, exist_ok=True)
     manifest = {'repository': 'WASKERIONIN/Lacurada', 'revision': SOURCE_REVISION,
-                'cardTransform': 'byte-for-byte original JPG; separate alpha mask for heroic foil', 'cards': [], 'enemies': []}
+                'cardTransform': 'byte-for-byte original JPG; always opaque; independent GPU foil finish, no hero alpha masks', 'cards': [], 'enemies': []}
     for path in sorted((source / 'cards').glob('*.jpg')):
         image = Image.open(path).convert('RGB')
         dest = target / 'cards' / path.name
@@ -88,14 +87,6 @@ def main():
         (dest.with_suffix('.webp')).unlink(missing_ok=True)
         entry = {'id': path.stem, 'width': image.width, 'height': image.height,
                  'bytes': path.stat().st_size, 'sha256': sha256(path.read_bytes()).hexdigest()}
-        if path.stem.startswith('hero_'):
-            mask_path = target / 'foil-masks' / (path.stem + '.png')
-            if not mask_path.exists():
-                mask = exterior_mask(image)
-                alpha = Image.new("LA", mask.size, (255, 255))
-                alpha.putalpha(mask)
-                alpha.save(mask_path, optimize=True)
-            entry['mask'] = f'foil-masks/{path.stem}.png'
         manifest['cards'].append(entry)
     for path in sorted((source / 'enemies').glob('*.jpg')):
         image = Image.open(path).convert('RGB')
@@ -112,7 +103,7 @@ def main():
                                    'bytes': dest.stat().st_size, 'interior': 'border-connected exterior; protected opaque figure cores; original RGB lossless'})
     (ROOT / 'docs').mkdir(exist_ok=True)
     (ROOT / 'docs/art-manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n')
-    print(Counter({'cards': len(manifest['cards']), 'heroMasks': sum('mask' in c for c in manifest['cards']), 'enemies': len(manifest['enemies'])}))
+    print(Counter({'cards': len(manifest['cards']), 'enemies': len(manifest['enemies'])}))
     print('Original card bytes:', sum(c['bytes'] for c in manifest['cards']))
     print('Restored enemy bytes:', sum(c['bytes'] for c in manifest['enemies']))
 

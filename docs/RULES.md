@@ -8,7 +8,9 @@ clock, DOM or audio dependency.
 This is an **Inscryption Act I-style adaptation for LACURADA**, not the complete
 commercial game. Its 200 imported illustrations are mapped by explicit authored
 tuples to **31 reusable stat-line baselines**. They are not 200 independently
-balanced designs. The 147 heroic editions receive foil, not a hidden stat bonus.
+balanced designs. Reflective finishes follow an explicit visual allowlist
+(135 of the 147 heroic illustrations), not a stat bonus or rarity rule. This presentation policy is not
+verified upstream edition metadata; see [ARTWORK.md](ARTWORK.md).
 The separately retained **Киноварный обет** brings the playable catalogue to 201.
 Уголёк and Голод are two additional tokens which reuse existing project art.
 

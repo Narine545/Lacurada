@@ -4,13 +4,14 @@ import { SAVE_KEY, saved, ready, idle, summon, recordFlights } from './support/b
 test('four leaves visibly deal from the two real left stacks after loading, without a duplicate hand', async ({ page }) => {
   await recordFlights(page); const errors = await ready(page, {reduced:false});
   const deals = await page.evaluate(() => window.__flights.filter(f => f.kind === 'deal'));
-  expect(deals).toHaveLength(4); expect(deals.map(f => f.options.delay)).toEqual([0, 64, 128, 192]);
+  expect(deals).toHaveLength(4); expect(deals.map(f => f.options.delay)).toEqual([0, 115, 230, 345]);
   expect(deals.every(f => !f.bootHidden && !f.inputReady)).toBe(true);
   const piles = await page.evaluate(() => ['#btnDrawMain', '#btnDrawSide'].map(id => { const r = document.querySelector(`${id} .pile-stack`).getBoundingClientRect(); return {x:r.left+r.width/2,y:r.top+r.height/2}; }));
   for (const [i, deal] of deals.entries()) {
     const p = piles[i === 3 ? 1 : 0]; expect(deal.originX).toBeCloseTo(p.x, 1); expect(deal.originY).toBeCloseTo(p.y, 1);
-    expect(deal.frames[0].transform).toContain('rotateY(180deg)');
+    expect(deal.sourceQuad).toHaveLength(4);expect(deal.frames[0].transform).toContain('matrix3d(');
   }
+  const flips=await page.evaluate(()=>window.__flips);expect(flips).toHaveLength(4);expect(flips.every(f=>f.frames[0].transform==='rotateY(180deg)')).toBe(true);
   await expect(page.locator('#cardFlights')).toHaveAttribute('aria-hidden', 'true'); expect(await page.locator('#cardFlights').evaluate(n => n.inert)).toBe(true);
   await expect(page.locator('#cardFlights > *')).toHaveCount(0); expect(errors).toEqual([]);
 });

@@ -43,8 +43,8 @@ The descent opens directly at the table, without a title overlay.
 
 This is an **Act I-style adaptation**, not a complete Inscryption recreation.
 The 201 catalogue entries use 31 explicitly assigned baselines and 21 working
-sigils, not 201 independently balanced abilities. Heroic foil is an edition,
-not a hidden damage bonus. Costs, assessment values, timing, source references
+sigils, not 201 independently balanced abilities. Reflective finishes are
+presentation only, never a hidden damage bonus. Costs, assessment values, timing, source references
 and deliberate differences are documented in **[docs/RULES.md](docs/RULES.md)**.
 
 | Input | Action |
@@ -64,27 +64,45 @@ and deliberate differences are documented in **[docs/RULES.md](docs/RULES.md)**.
 
 ## The printed table
 
-- **One physical playing surface:** oak-grain board, stone/copper trim, modeled
-  wax candles, shadows, incense, embers and a locally stored Gothic vault matte.
-  The opponents are illustrated **2.5D apparitions**, not rigged 3D characters.
-- **Camera-projected DOM lanes:** accessible buttons follow the physical table's
-  four projected corners, including parallax, resize and high-DPI rendering.
-  The seated apparition is across the table; the only hand and both draw stacks
-  are anchored at the left. Phones and portrait tablets use a bottom hand rail
-  with the two stacks still at its left; short landscape retains a left column.
-- **Uncropped artwork:** original JPG plates use `object-fit: contain`. Typography,
-  costs, wounds and sigils are live UI, not baked into the image. Long names
-  wrap rather than disappearing under an ellipsis. Full rules are in the codex.
-- **Varied heroic foil:** six stable palettes, four patterns, plate-specific
-  angles/phases and a separate real-alpha silhouette mask. The foil sits under
-  the original art; no screen blend punches holes in black armour or hair.
-  Reduced motion retains the static material without animated glints.
+- **One physical playing surface:** a wood-grain table, modeled wax candles,
+  two actual draw stacks on the left, a brass balance and a desk bell on the
+  right. A dark chair, silhouette and eyes mark the seated opponent; this is an
+  explicit placeholder, not a standing bestiary poster or a rigged character.
+- **Seated / overhead camera:** selecting a hand card leans over the same table
+  to expose all three rows. Cancelling returns to the chair without paying.
+  Camera-projected DOM lanes, draw buttons, scale and bell follow the actual
+  world corners through parallax, resizing and high-DPI rendering.
+- **A single bottom-centred hand:** the Reader's cards stay in front of the
+  Reader at every viewport. Only the draw stacks belong to the left. The hand
+  scrolls horizontally when necessary and lowers during placement, rather than
+  turning into a left sidebar or covering the entire scene.
+- **Opaque, uncropped artwork:** original JPG plates use `object-fit: contain`
+  on 2:3 stock; exceptional source formats retain their full insets. Queue,
+  archive and reward cards have complete proportions. Typography, costs, wounds
+  and sigils are live UI, not baked into or cut out of the image.
+- **A reflective GPU finish:** one shared WebGL canvas shades microfacets,
+  embossed grooves, specular flakes and thin-film colour at the actual card
+  angle. Six stable palettes and per-card seeds vary the coating. The original
+  remains opaque: all generated hero masks and luminance keying were removed.
+  A positive 135-card allowlist excludes twelve scene heroes, including
+  **Дудочница**, and defaults unknown IDs to matte. This is a visual
+  classification, not verified upstream edition history; see
+  **[docs/ARTWORK.md](docs/ARTWORK.md)**. Reduced motion freezes idle drift; an
+  unavailable extra WebGL context falls back to intact matte originals.
+- **A card in your hands:** a large double-sided inspector supports drag,
+  arrow-key rotation, zoom, front/back and reset. **ГРАВЮРА** hides the live
+  labels and coating to inspect the source illustration. The finish follows
+  all four tilted corners and is clipped to the hand/dialog/zoom viewport;
+  it does not spill over notes or shine through the reverse. Returning to the
+  archive retains the search, filters, loaded page and focus.
 - **Conservative enemy cutouts:** original-resolution, lossless RGB, exterior
   trimming and protected opaque figure cores. Genuine spaces between raised
   limbs are transparent; faces, robes and interior shadows stay intact.
 - **Stable hand buttons:** only the inner leaf lifts on hover. New cards visibly
-  deal from the actual left stacks after loading. Summons travel to their lane;
-  mortal sacrifices burn, while Many Lives gives a retained-card blood pulse.
+  deal from the projected top of the actual left stacks after loading. Separate
+  stock flips inside the four-corner flight; summons land on the projected lane
+  before the camera returns to the chair. Mortal sacrifices burn, while Many
+  Lives gives a retained-card blood pulse.
   Temporary clones are inert and hidden from assistive technology. Resize,
   reduced motion, tab hiding, restart and disposal clean them up.
 - **Copperplate post-process:** actual scene GLSL for colour grading, 4×4 Bayer
@@ -135,13 +153,15 @@ src/game/
   heroCatalogue.ts / cards.ts        explicit 200-plate mappings, tokens and rewards
   enemies.ts                        eight telegraphed encounter decks
 src/ui/
-  Hud.ts / CardMarkup.ts             keyed hand, board, codex, rewards and materials
-  projective.ts                     tabletop-to-DOM homography
-  HandMotion.ts                     deals, summons, sacrifices and cancellation
-  spread.css / cards.css            finite responsive layout, print and foil
+  Hud.ts / CardMarkup.ts             keyed hand, projected controls, codex and rewards
+  FoilRenderer.ts / cardAppearance.ts shared GPU coating and explicit finish policy
+  CardInspector.ts                  double-sided drag/keyboard/zoom inspection
+  projective.ts / HandMotion.ts      homography, projected flights and cancellation
+  spread.css / cards.css             responsive layout and printed stock
 src/scene/
-  TableScene.ts / RitualChamber.ts   camera, table, candles and enemy presenter
-  PrintPostProcess.ts / RitualSeal.ts  original GLSL print/ornament effects
+  TableScene.ts / tableLayout.ts     seated/overhead camera and shared world geometry
+  RitualChamber.ts / TableFurniture.ts table, candles, stacks, balance and bell
+  PrintPostProcess.ts                original GLSL print effects
   textures.ts / tween.ts             local assets, procedural textures and tweens
 src/audio/DungeonSynth.ts           opt-in local synthesis
 scripts/prepare-art.py              non-destructive original-art import (Pillow)
@@ -159,7 +179,9 @@ tests/support/reader.ts              test-only legal-action lookahead, never gam
 - Browser tests exercise actual lane/sacrifice/draw/bell/reward controls, a full
   eight-depth victory, real defeat, mid-flight reloads, reward/interlude reloads,
   Many Lives presentation, animation cancellation, codex focus, opt-in audio and
-  missing WebGL. A 17-viewport composition matrix spans **320×568 / 640×360 to
+  missing WebGL. Material tests check rotation-dependent shader uniforms,
+  pixel-level coating boundaries, reverse/art-only modes, zoom/scroll clipping,
+  matte exceptions and graceful failure of the extra WebGL context. A 17-viewport composition matrix spans **320×568 / 640×360 to
   2560×1440**, plus **980×490 at 1.6× density**. Typography stress checks every
   catalogue name, sigil line and stat row without decoding 200 full-size images
   simultaneously.
@@ -181,10 +203,11 @@ tests/support/reader.ts              test-only legal-action lookahead, never gam
 ## Artwork and scope
 
 The 200 supplied JPGs are **byte-for-byte originals**, not resized/recompressed
-WebPs: **92,771,043 bytes (88.47 MiB)**. Alongside them are 147 separate foil
-masks, eight restored lossless enemy plates and the pre-existing original
-Cinnabar Vow. The archive loads originals in pages of 24; only the establishing
-scene, first apparition, card back, opening leaves and their masks are preloaded.
+WebPs: **92,771,043 bytes (88.47 MiB)**. Alongside them are eight restored
+lossless enemy plates and the pre-existing original Cinnabar Vow. There are
+**no hero alpha-mask assets**. The archive loads originals in pages of 24;
+startup preloads the local chamber, first bestiary plate, card back and opening
+leaves, not the entire catalogue.
 The large original payload is a deliberate quality choice, not a 6 MB asset set.
 See **[docs/ARTWORK.md](docs/ARTWORK.md)** and its per-file dimensions/hashes.
 

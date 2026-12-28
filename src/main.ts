@@ -19,7 +19,7 @@ async function boot(): Promise<void> {
     table = TableScene.create(canvas, {
       onEnemyPicked: () => game?.onEnemyClicked(),
       onEnemyHover: (hover) => game?.on3DEnemyHover(hover),
-      onBoardProjected: (quad) => game?.setBoardQuad(quad),
+      onProjected: (projection) => game?.setTableProjection(projection),
     });
     if (import.meta.env.DEV) Object.assign(window, { __lacuradaScene: table.scene });
     audio = new DungeonSynth();

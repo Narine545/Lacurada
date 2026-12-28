@@ -35,7 +35,7 @@ vi.mock("../ui/Hud", () => ({
     showBestiary() { view.overlay = true; view.bestiary++; }
     showHelp() { view.overlay = true; }
     hideOverlays() { view.overlay = false; }
-    clearHandInstant() {} freezeHand() {} setBoardQuad() {}
+    clearHandInstant() {} freezeHand() {} setTableProjection() {}
     setRunInfo(seed: number, saved: boolean) { view.seed = seed; view.saved = saved; }
     confirmRestart(_seed: number, restart: (seed: number) => void) { view.restart = restart; }
     whenHandSettled() { return Promise.resolve(); }
@@ -49,6 +49,7 @@ vi.mock("../ui/Hud", () => ({
 function presentation() {
   const table = {
     engine: { getRenderingCanvas: () => ({ style: { cursor: "default" } }) },
+    setPlacementMode: vi.fn(), setPiles: vi.fn(), setScale: vi.fn(), whenViewSettled: vi.fn(async () => {}), pulsePile: vi.fn(), ringBell: vi.fn(),
     setDepth: vi.fn(), setTargeting: vi.fn(), setEnemyHover: vi.fn(), hideDefeatedEnemy: vi.fn(),
     spawnEnemy: vi.fn(async (_enemy: EnemyDef) => {}), enemyHitAnim: vi.fn(async () => {}),
     enemyDeathAnim: vi.fn(async () => {}), playerHitAnim: vi.fn(),
@@ -106,6 +107,20 @@ describe("four-lane run director", () => {
     expect(engine().bones).toBe(1); expect(engine().playerBoard[1]?.uid).toBe(huntress.uid); expect(engine().graveyard).toHaveLength(1);
     expect(engine().hand).toHaveLength(2); expect(saved().combat).toEqual(engine().snapshot());
     callbacks().onGraveyard(); expect(view.pile.map(c => c.defId)).toEqual(["ember"]);
+  });
+  it("checkpoints a paid summon before waiting for the overhead camera, keeping the view overhead through the flight", async () => {
+    const { game, table } = presentation(); current = game; await start(game);
+    let release!: () => void; const camera = new Promise<void>(resolve => { release = resolve; });
+    table.whenViewSettled.mockReturnValueOnce(camera);
+    const ember = engine().hand[3]; game.onCardClicked(ember.uid); game.onPlace(2);
+    expect(saved().combat.playerBoard[2]?.uid).toBe(ember.uid);
+    expect(saved().combat.hand).toHaveLength(3);
+    expect(view.events.some(event => event.type === "summon")).toBe(false);
+    expect(table.setPlacementMode).toHaveBeenLastCalledWith(true);
+    release(); await flush();
+    expect(view.events.filter(event => event.type === "summon")).toHaveLength(1);
+    expect(table.setPlacementMode).toHaveBeenLastCalledWith(false);
+    expect(saved().combat).toEqual(engine().snapshot());
   });
   it("requires a draw, ignores repeated draws/bells, and preserves the remaining hand", async () => {
     const { game } = presentation(); current = game; await start(game);

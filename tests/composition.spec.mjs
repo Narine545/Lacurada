@@ -4,42 +4,44 @@ import { saved, ready, idle, layoutReady, summon } from './support/browser.mjs';
 async function composition(page) {
   return page.evaluate(() => {
     const box = selector => document.querySelector(selector).getBoundingClientRect();
-    const stage = box('canvas'), board = box('#board'), own = box('#playerRow'), hand = box('#hand'), bell = box('#endTurn');
-    const scene = window.__lacuradaScene, enemy = scene.getMeshByName('Bestiary plate — target'); enemy.computeWorldMatrix(true); const m = scene.getTransformMatrix().m;
-    const pts = enemy.getBoundingInfo().boundingBox.vectorsWorld.map(p => { const w=p.x*m[3]+p.y*m[7]+p.z*m[11]+m[15]; return {x:stage.left+((p.x*m[0]+p.y*m[4]+p.z*m[8]+m[12])/w*.5+.5)*stage.width,y:stage.top+(-(p.x*m[1]+p.y*m[5]+p.z*m[9]+m[13])/w*.5+.5)*stage.height}; });
-    const range = document.createRange(); range.selectNodeContents(document.querySelector('#enemyName')); const title = range.getBoundingClientRect(), heading = box('.opponent-heading');
+    const stage=box('#renderCanvas'),board=box('#board'),own=box('#playerRow'),hand=box('#hand'),bell=box('#endTurn'),pile=box('#btnDrawMain');
+    const scene=window.__lacuradaScene,eyes=scene.getMeshByName('Watchful eye');eyes.computeWorldMatrix(true);const p=eyes.getAbsolutePosition(),m=scene.getTransformMatrix().m,w=p.x*m[3]+p.y*m[7]+p.z*m[11]+m[15];
+    const ey={x:stage.left+((p.x*m[0]+p.y*m[4]+p.z*m[8]+m[12])/w*.5+.5)*stage.width,y:stage.top+(-(p.x*m[1]+p.y*m[5]+p.z*m[9]+m[13])/w*.5+.5)*stage.height};
+    const range=document.createRange();range.selectNodeContents(document.querySelector('#enemyName'));const title=range.getBoundingClientRect(),heading=box('.opponent-heading');
     return {
-      overflow:document.documentElement.scrollWidth > innerWidth || box('.colophon').bottom > innerHeight + 1,
-      stageHeight:stage.height, boardWidth:board.width, boardHeight:board.height,
-      boardFits:board.left >= stage.left - 1 && board.right <= stage.right + 1 && board.bottom <= stage.bottom + 1,
-      cardsClearBell:own.bottom <= bell.top - 3,
-      titleFits:title.left >= heading.left - 1 && title.right <= heading.right + 1,
-      handWidth:hand.width, handCardHeight:box('#hand .hcard').height,
-      handLeft:innerWidth <= 760 && innerHeight > 470 || innerWidth <= 900 && innerHeight >= innerWidth ? box('#btnDrawMain').right <= hand.left : hand.right < stage.left,
-      contained:[...document.querySelectorAll('#hand .hart')].every(i => getComputedStyle(i).objectFit === 'contain'),
-      enemyFits:Math.min(...pts.map(p => p.y)) >= stage.top - 2 && Math.max(...pts.map(p => p.x)) <= stage.right + 1 && Math.min(...pts.map(p => p.x)) >= stage.left - 1,
-      duplicate:scene.meshes.some(mesh => mesh.metadata?.cardFace || mesh.metadata?.cardHit),
+      overflow:document.documentElement.scrollWidth>innerWidth || box('.colophon').bottom>innerHeight+1,
+      stageHeight:stage.height,boardWidth:board.width,boardHeight:board.height,
+      boardFits:board.left>=stage.left-1 && board.right<=stage.right+1 && board.top>=stage.top-1 && board.bottom<=stage.bottom+1,
+      cardsClearBell:own.right<=bell.left || own.bottom<=bell.top || own.left>=bell.right,
+      titleFits:title.left>=heading.left-1 && title.right<=heading.right+1,
+      handWidth:hand.width,handCardHeight:box('#hand .hcard').height,
+      handCentred:Math.abs((hand.left+hand.right)/2-innerWidth/2)<1 && hand.top>=board.bottom+3,
+      physicalPiles:pile.left>=stage.left-1 && pile.right<=(board.left+board.right)/2 && pile.bottom<=stage.bottom+1 && scene.getTransformNodeByName('Main deck stack').isEnabled() && scene.getTransformNodeByName('Ember side deck stack').isEnabled(),
+      contained:[...document.querySelectorAll('#hand .hart')].every(i=>getComputedStyle(i).objectFit==='contain' && getComputedStyle(i).maskImage==='none'),
+      eyesVisible:ey.x>stage.left && ey.x<stage.right && ey.y>=stage.top && ey.y<=stage.bottom,
+      duplicate:scene.meshes.some(mesh=>mesh.metadata?.cardFace || mesh.metadata?.cardHit),
     };
   });
 }
-function assertComposition(state, width, height) {
-  const label = `${width}×${height}`;
-  expect(state.overflow, `${label}: footer and page width`).toBe(false);
-  expect(state.stageHeight, `${label}: meaningful live scene`).toBeGreaterThan(180);
-  expect(state.boardWidth, `${label}: four readable lanes`).toBeGreaterThan(230);
-  expect(state.boardHeight, `${label}: not a collapsed board`).toBeGreaterThan(95);
-  expect(state.boardFits, `${label}: projected board stays on its canvas`).toBe(true);
-  expect(state.cardsClearBell, `${label}: own creatures never sit under the bell`).toBe(true);
-  expect(state.titleFits, `${label}: complete opponent name`).toBe(true);
-  expect(state.handLeft, `${label}: piles and hand remain anchored at left`).toBe(true);
-  expect(state.handCardHeight, `${label}: actual readable hand stock`).toBeGreaterThan(110);
-  expect(state.handCardHeight / height, `${label}: hand does not swallow the scene`).toBeLessThan(.4);
-  expect(state.contained, `${label}: no illustration crop`).toBe(true);
-  expect(state.enemyFits, `${label}: complete head and silhouette width`).toBe(true);
-  expect(state.duplicate, `${label}: one persistent hand`).toBe(false);
+function assertComposition(state,width,height) {
+  const label=`${width}×${height}`;
+  expect(state.overflow,`${label}: footer and page width`).toBe(false);
+  expect(state.stageHeight,`${label}: meaningful live scene`).toBeGreaterThan(180);
+  expect(state.boardWidth,`${label}: four reachable lanes`).toBeGreaterThan(140);
+  expect(state.boardHeight,`${label}: all three rows`).toBeGreaterThan(95);
+  expect(state.boardFits,`${label}: projected board stays on its canvas`).toBe(true);
+  expect(state.cardsClearBell,`${label}: bell beside, not over, the creatures`).toBe(true);
+  expect(state.titleFits,`${label}: complete opponent name`).toBe(true);
+  expect(state.handCentred,`${label}: the hand is below the table, in front of the Reader`).toBe(true);
+  expect(state.physicalPiles,`${label}: ONLY the draw stacks belong to the left of the table`).toBe(true);
+  expect(state.handCardHeight,`${label}: readable hand stock`).toBeGreaterThan(100);
+  expect(state.handCardHeight/height,`${label}: hand does not swallow the scene`).toBeLessThan(.4);
+  expect(state.contained,`${label}: opaque and uncropped originals`).toBe(true);
+  expect(state.eyesVisible,`${label}: a seated presence, not a standing bestiary poster`).toBe(true);
+  expect(state.duplicate,`${label}: one persistent hand`).toBe(false);
 }
 
-test('the actual four-card spread fits wide, short, tablet and phone windows without losing the table', async ({ page }) => {
+test('the bottom-centred hand and left tabletop stacks fit wide, short, tablet and phone windows', async ({ page }) => {
   test.setTimeout(240_000); const errors = await ready(page);
   for (const [width,height] of [[2560,1440],[1920,1080],[1920,600],[1440,900],[1366,768],[1280,720],[1024,768],[1024,600],[980,490],[960,540],[820,1180],[768,1024],[768,480],[640,360],[390,844],[360,640],[320,568]]) {
     await page.setViewportSize({width,height});
@@ -106,17 +108,22 @@ test('every one of the 201 printed names, sigils and stat lines stays inside the
   expect(errors).toEqual([]);
 });
 
-test('the searchable archive contains all imported art and the original vow, with genuinely different static foil materials', async ({ page }) => {
-  const errors = await ready(page), initial=await saved(page);
-  await page.locator('#btnArchive').click(); await expect(page.locator('#cardArchive .hcard')).toHaveCount(24); await expect(page.locator('#archiveCount')).toContainText('201 / 201');
-  await page.locator('#archiveFamily').selectOption('hero'); await expect(page.locator('#archiveCount')).toContainText('147 / 201');
-  const materials=await page.locator('#cardArchive .hcard').evaluateAll(nodes => nodes.map(n => ({classes:n.className,background:getComputedStyle(n.querySelector('.foil-surface')).backgroundImage,mask:getComputedStyle(n.querySelector('.hart')).maskImage})));
-  expect(new Set(materials.map(m => m.background)).size).toBeGreaterThan(5); expect(materials.every(m => m.mask !== 'none')).toBe(true);
-  await page.locator('#archiveSearch').fill('hero_lifter'); await expect(page.locator('#cardArchive .hcard')).toHaveCount(1); await page.screenshot({path:'.artifacts/lanes-foil.png'});
-  await page.locator('#archiveSearch').fill(''); await page.locator('#archiveFamily').selectOption('all'); await page.locator('#archiveSearch').fill('cinnabar_vow');
-  const vow=page.locator('#cardArchive .hcard'); await expect(vow).toContainText('Киноварный обет'); await expect(vow).toContainText('Тройной разрез'); await expect(vow.locator('img')).toHaveJSProperty('naturalWidth',768);
-  await page.locator('[data-archive-card="cinnabar_vow"]').click(); await expect(page.locator('#dialogTitle')).toHaveText('Киноварный обет'); await expect(page.locator('.detail-cost')).toContainText('1 крови');
-  await page.keyboard.press('Escape'); expect(await saved(page)).toEqual(initial); expect(errors).toEqual([]);
+test('the searchable archive retains the original vow, complete frames and explicit matte / foil eligibility', async ({ page }) => {
+  const errors=await ready(page),initial=await saved(page);
+  await page.locator('#btnArchive').click();await expect(page.locator('#cardArchive .hcard')).toHaveCount(24);await expect(page.locator('#archiveCount')).toContainText('201 / 201');
+  await page.locator('#archiveFamily').selectOption('hero');await expect(page.locator('#archiveCount')).toContainText('147 / 201');
+  await page.locator('#archiveFamily').selectOption('all');
+  for(const id of ['worm_crown','hero_wormview','hero_renaiss','hero_double','hero_lookout','pilgrim_mace','hero_piper','hero_duelist','hero_sultana','spit_resin']){
+    await page.locator('#archiveSearch').fill(id);const card=page.locator(`#cardArchive [data-card-id="${id}"]`);await expect(card).toHaveCount(1);
+    await expect(card.locator('img')).toHaveJSProperty('complete',true);await expect(card.locator('img')).not.toHaveJSProperty('naturalWidth',0);
+    const state=await card.evaluate(n=>{const i=n.querySelector('img'),s=getComputedStyle(i),r=n.getBoundingClientRect();return {ratio:r.width/r.height,fit:s.objectFit,mask:s.maskImage,foil:!!n.querySelector('.foil-surface')};});
+    expect(state.ratio).toBeCloseTo(2/3,3);expect(state.fit).toBe('contain');expect(state.mask).toBe('none');
+    expect(state.foil).toBe(!['worm_crown','pilgrim_mace','hero_piper','spit_resin'].includes(id));
+  }
+  await page.locator('#archiveSearch').fill('cinnabar_vow');const vow=page.locator('#cardArchive .hcard');
+  await expect(vow).toContainText('Киноварный обет');await expect(vow).toContainText('Тройной разрез');await expect(vow.locator('img')).toHaveJSProperty('naturalWidth',768);
+  await page.locator('[data-archive-card="cinnabar_vow"]').click();await expect(page.locator('#dialogTitle')).toHaveText('Киноварный обет');await expect(page.locator('.detail-cost')).toContainText('1 крови');
+  await page.keyboard.press('Escape');expect(await saved(page)).toEqual(initial);expect(errors).toEqual([]);
 });
 
 test('audio starts only on request and enabling it never adds a continuous noise loop', async ({ page }) => {

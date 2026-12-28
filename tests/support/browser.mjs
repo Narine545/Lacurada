@@ -16,22 +16,48 @@ export async function layoutReady(page) {
   // ResizeObserver, camera matrices, WebGL and DOM projection have independent
   // scheduling. Await agreement with the CURRENT viewport, not a fixed sleep or
   // two animation frames (software WebGL may not have presented by then).
-  await page.waitForFunction(() => {
-    const scene = window.__lacuradaScene, canvas = document.querySelector('canvas'), board = document.querySelector('#board');
+  const corners = await page.evaluate(async () => (await import('/src/scene/tableLayout.ts')).BOARD_CORNERS);
+  await page.waitForFunction(({width,height,corners}) => {
+    if (innerWidth!==width || innerHeight!==height) return false;
+    const scene = window.__lacuradaScene, canvas = document.querySelector('#renderCanvas'), board = document.querySelector('#board');
     if (!scene || !canvas || !board) return false;
     // Chromium updates innerWidth/Height before dvh and media-query layout when
     // a software-GL frame is still in progress. Don't accept the old, internally
     // consistent layout in the new viewport while that invalidation is pending.
     const app = document.querySelector('#app').getBoundingClientRect();
-    const rail = innerWidth <= 760 || innerWidth <= 900 && innerHeight >= innerWidth;
-    if (Math.abs(app.height-(rail ? innerHeight : Math.min(innerHeight,1000)))>1 || Math.abs(app.width-Math.min(innerWidth,1440))>1) return false;
+    if (Math.abs(app.height-innerHeight)>1 || Math.abs(app.width-innerWidth)>1) return false;
     const engine = scene.getEngine(), r = canvas.getBoundingClientRect(), b = board.getBoundingClientRect(), m = scene.getTransformMatrix().m;
     if (Math.abs(engine.getRenderWidth()*engine.getHardwareScalingLevel()-r.width)>2 || Math.abs(engine.getRenderHeight()*engine.getHardwareScalingLevel()-r.height)>2) return false;
-    const points = [[2.95,.705,-2.55],[-2.95,.705,-2.55],[-2.95,.705,2.95],[2.95,.705,2.95]].map(([x,y,z]) => {
+    const points = corners.map(([x,y,z]) => {
       const w=x*m[3]+y*m[7]+z*m[11]+m[15];
       return {x:r.left+((x*m[0]+y*m[4]+z*m[8]+m[12])/w*.5+.5)*r.width,y:r.top+(-(x*m[1]+y*m[5]+z*m[9]+m[13])/w*.5+.5)*r.height};
     });
     return Math.abs(b.left-Math.min(...points.map(p=>p.x)))<1 && Math.abs(b.right-Math.max(...points.map(p=>p.x)))<1 && Math.abs(b.top-Math.min(...points.map(p=>p.y)))<1 && Math.abs(b.bottom-Math.max(...points.map(p=>p.y)))<1;
+  }, {...page.viewportSize(),corners});
+}
+/** CSS/container-query invalidation and the compositor can trail an inline
+ * transform in software GL. Await the actual layout/pose, not just its label. */
+export async function inspectorReady(page) {
+  await page.waitForFunction(() => {
+    const object=document.querySelector('.card-object'),dialog=document.querySelector('dialog.card-detail-dialog[open]');
+    if(!object || !dialog)return false;
+    const width=innerWidth<=760 ? innerWidth-24 : Math.min(1180,innerWidth-44);
+    if(Math.abs(dialog.getBoundingClientRect().width-width)>1)return false;
+    const a=new DOMMatrix(getComputedStyle(object).transform).toFloat64Array(),b=new DOMMatrix(object.style.transform).toFloat64Array();
+    return a.every((n,i)=>Math.abs(n-b[i])<.0001);
+  });
+}
+export async function foilAligned(page) {
+  await inspectorReady(page);
+  await page.waitForFunction(() => {
+    const canvas=document.querySelector('dialog #foilCanvas'),surface=document.querySelector('.card-obverse .foil-surface');
+    if(!canvas || !surface || canvas.dataset.rendered!=='1')return false;
+    const gl=canvas.getContext('webgl'),program=gl?.getParameter(gl.CURRENT_PROGRAM);if(!program)return false;
+    const m=gl.getUniform(program,gl.getUniformLocation(program,'u_quad')),r=canvas.getBoundingClientRect();
+    return [[0,0],[1,0],[1,1],[0,1]].every(([x,y],i)=>{
+      const w=m[2]*x+m[5]*y+m[8],p=surface.children[i].getBoundingClientRect();
+      return Math.abs((m[0]*x+m[3]*y+m[6])/w+r.left-p.x)<.7 && Math.abs((m[1]*x+m[4]*y+m[7])/w+r.top-p.y)<.7;
+    });
   });
 }
 export async function ready(page, { reduced = true } = {}) {
@@ -83,13 +109,14 @@ export async function projectMesh(page, name) {
 }
 export async function recordFlights(page) {
   await page.addInitScript(() => {
-    window.__flights = []; window.__offers = 0;
+    window.__flights = []; window.__flips = []; window.__offers = 0;
     const original = Element.prototype.animate;
     Element.prototype.animate = function(frames, options) {
-      if (this.closest('#cardFlights')) {
+      if (this.classList.contains('flight-stock')) window.__flips.push({ frames, options });
+      if (this.classList.contains('card-flight')) {
         const r = this.getBoundingClientRect();
         window.__flights.push({ kind:this.dataset.motion, className:this.className, frames, options,
-          originX:Number(this.dataset.originX), originY:Number(this.dataset.originY), x:r.x, y:r.y, width:r.width, height:r.height,
+          originX:Number(this.dataset.originX), originY:Number(this.dataset.originY), sourceQuad:this.dataset.sourceQuad ? JSON.parse(this.dataset.sourceQuad) : null, targetQuad:this.dataset.targetQuad ? JSON.parse(this.dataset.targetQuad) : null, x:r.x, y:r.y, width:r.width, height:r.height,
           bootHidden:!!document.querySelector('.boot-screen'), inputReady:document.body.classList.contains('ready') });
       }
       if (frames.some(frame => frame.boxShadow?.includes('#a62e34'))) window.__offers++;

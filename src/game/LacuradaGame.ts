@@ -1,6 +1,6 @@
 import type { TableScene } from "../scene/TableScene";
 import type { DungeonSynth } from "../audio/DungeonSynth";
-import type { Quad } from "../ui/projective";
+import type { TableProjection } from "../scene/tableLayout";
 import { Hud } from "../ui/Hud";
 import { CombatEngine } from "./combatEngine";
 import { OPENING_HAND, PELT_PRICES, STARTER_DECK, cardDef, costLabel, deckEntry, rollMarket, rollRewards } from "./cards";
@@ -27,6 +27,7 @@ export class LacuradaGame {
   private selectedUid: number | null = null;
   private sacrifices: number[] = [];
   private busy = false;
+  private placing = false;
   private session = 0;
   private disposed = false;
   private reveal: (() => Promise<void>) | undefined;
@@ -34,7 +35,7 @@ export class LacuradaGame {
 
   constructor(private table: TableScene, private audio: DungeonSynth) {
     this.hud = new Hud({
-      onCardClick: uid => this.onCardClicked(uid), onSacrifice: uid => this.onSacrifice(uid), onPlace: lane => this.onPlace(lane),
+      onCancelSelection: () => this.cancelSelection(), onCardClick: uid => this.onCardClicked(uid), onSacrifice: uid => this.onSacrifice(uid), onPlace: lane => this.onPlace(lane),
       onDraw: pile => void this.drawFlow(pile), onEndTurn: () => void this.endTurnFlow(), onMusicToggle: () => this.toggleMusic(),
       onHelp: () => this.hud.showHelp(), onDeck: () => this.hud.showDeck(this.runDeck),
       onGraveyard: () => { if (this.engine && !this.busy) this.hud.showDeck(this.engine.graveyard, "То, что вернулось в прах"); },
@@ -42,7 +43,7 @@ export class LacuradaGame {
     });
     window.addEventListener("keydown", event => this.onKey(event), { signal: this.abort.signal });
   }
-  setBoardQuad(quad: Quad): void { if (!this.disposed) this.hud.setBoardQuad(quad); }
+  setTableProjection(projection: TableProjection): void { if (!this.disposed) this.hud.setTableProjection(projection); }
 
   async start(onReveal?: () => Promise<void>): Promise<void> {
     this.reveal = onReveal; this.audio.setMuted(true); this.hud.setMusicMuted(true); this.hud.clearLog();
@@ -117,7 +118,9 @@ export class LacuradaGame {
   }
   private sync(instantHand = false): void {
     if (!this.engine || this.disposed) return;
-    this.hud.sync(this.engine, { depth: DEPTHS[this.depthIndex], selectedUid: this.selectedUid, sacrifices: this.sacrifices,
+    if (!this.busy || this.stage !== "combat") this.placing = this.stage === "combat" && this.selectedUid !== null;
+    this.table.setPlacementMode(this.placing); this.table.setPiles(this.engine.drawPile.length, this.engine.sideRemaining); this.table.setScale(this.engine.scale);
+    this.hud.sync(this.engine, { placing: this.placing, depth: DEPTHS[this.depthIndex], selectedUid: this.selectedUid, sacrifices: this.sacrifices,
       busy: this.busy || this.stage !== "combat", deckTotal: this.runDeck.length, teeth: this.teeth, instantHand });
     this.table.setTargeting(false); // Creatures target lanes, never the seated opponent.
     this.audio.intensity = this.stage !== "combat" ? .3 : this.engine.enemyDef.boss ? .92 : this.engine.scale < -2 ? .78 : .52;
@@ -126,7 +129,7 @@ export class LacuradaGame {
     if (!this.engine || this.disposed) return;
     if (this.busy) { this.hud.setHint("Камень считает жизни…"); return; }
     if (this.stage !== "combat") { this.hud.setHint(""); return; }
-    if (this.engine.drawPending) { this.hud.setHint("Возьмите одну карту слева: колода или бесплатный уголёк. Q / R"); return; }
+    if (this.engine.drawPending) { this.hud.setHint("Возьмите карту из стопок на столе слева: колода или бесплатный уголёк. Q / R"); return; }
     const selected = this.engine.hand.find(c => c.uid === this.selectedUid);
     if (selected) {
       const def = cardDef(selected.defId);
@@ -139,7 +142,7 @@ export class LacuradaGame {
   private reject(message: string): void { this.audio.error(); this.hud.setHint(message); this.hud.log(message, "bad"); }
   onCardClicked(uid: number): void {
     if (!this.canAct() || !this.engine) return;
-    if (this.engine.drawPending) { this.reject("Сначала возьмите одну карту из левых стопок."); return; }
+    if (this.engine.drawPending) { this.reject("Сначала возьмите одну карту из стопок на столе слева."); return; }
     if (!this.engine.hand.some(c => c.uid === uid)) return;
     this.selectedUid = this.selectedUid === uid ? null : uid; this.sacrifices = []; this.audio.select(); this.hud.hideTooltip(); this.sync(); this.refreshHint();
   }
@@ -160,12 +163,12 @@ export class LacuradaGame {
   }
   private async drawFlow(pile: DrawPile): Promise<void> {
     if (!this.canAct() || !this.engine) return;
-    await this.actionFlow(() => this.engine!.draw(pile));
+    this.table.pulsePile(pile); await this.actionFlow(() => this.engine!.draw(pile));
   }
   private async endTurnFlow(): Promise<void> {
     if (!this.canAct() || !this.engine) return;
     if (this.engine.drawPending) { this.reject("Перед колоколом возьмите одну карту из колоды или уголёк."); return; }
-    await this.actionFlow(() => {
+    this.table.ringBell(); await this.actionFlow(() => {
       const before = this.engine!.turn, events = this.engine!.endPlayerTurn(); this.turnsPlayed += this.engine!.turn - before;
       return { ok: true, events };
     });
@@ -176,6 +179,7 @@ export class LacuradaGame {
     const result = action();
     if (!result.ok) { this.busy = false; this.sync(); this.reject(result.reason ?? "Действие невозможно."); return; }
     this.hud.freezeHand(true); this.checkpoint(); // Exactly one durable rules transaction, BEFORE any await.
+    await this.table.whenViewSettled(); if (session !== this.session) return;
     await this.processEvents(result.events, session); if (session !== this.session) return;
     this.hud.freezeHand(false); this.sync(); await this.hud.whenHandSettled(); if (session !== this.session) return;
     this.busy = false; this.sync();
@@ -240,13 +244,17 @@ export class LacuradaGame {
     else if (key === "e" || key === "у") { event.preventDefault(); void this.endTurnFlow(); }
     else if (key === "q" || key === "й") { event.preventDefault(); void this.drawFlow("main"); }
     else if (key === "r" || key === "к") { event.preventDefault(); void this.drawFlow("side"); }
-    else if (key === "Escape".toLowerCase()) { this.selectedUid = null; this.sacrifices = []; this.hud.hideTooltip(); this.sync(); this.refreshHint(); }
+    else if (key === "Escape".toLowerCase()) this.cancelSelection();
     else {
       const lane = ["a", "s", "d", "f"].includes(key) ? ["a", "s", "d", "f"].indexOf(key) : ["ф", "ы", "в", "а"].indexOf(key);
       if (lane < 0 || this.selectedUid === null) return;
       event.preventDefault(); const unit = this.engine.playerBoard[lane];
       if (unit && !this.sacrifices.includes(unit.uid)) this.onSacrifice(unit.uid); else this.onPlace(lane);
     }
+  }
+  cancelSelection(): void {
+    if (!this.canAct()) return;
+    this.selectedUid = null; this.sacrifices = []; this.hud.hideTooltip(); this.sync(); this.refreshHint();
   }
   toggleMusic(): void { this.audio.start(); const muted = !this.audio.muted; this.audio.setMuted(muted); this.hud.setMusicMuted(muted); }
   onEnemyClicked(): void { if (!this.busy && !this.hud.hasOverlay) this.hud.showBestiary(); }

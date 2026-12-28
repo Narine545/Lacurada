@@ -41,15 +41,15 @@ test('free summon, reversible sacrifice planning, replacement, bell and exactly 
   await page.keyboard.press('q'); expect(await saved(page)).toEqual(after); expect(errors).toEqual([]);
 });
 
-test('picking the seated apparition opens the bestiary instead of attacking with a selected card', async ({ page }) => {
-  const errors = await ready(page), initial = await saved(page);
-  await page.keyboard.press('4');
-  const point = await projectMesh(page, 'Bestiary plate — target'); await page.mouse.click(point.x, point.y);
-  await expect(page.locator('#dialogTitle')).toHaveText('О тех, кто ждёт'); expect(await saved(page)).toEqual(initial);
-  await page.keyboard.press('e'); await page.keyboard.press('q'); expect(await saved(page)).toEqual(initial);
-  await page.keyboard.press('Escape');
-  await expect(page.locator('#hand .hcard').last()).toHaveAttribute('aria-pressed', 'true');
-  expect(await page.evaluate(() => window.__lacuradaScene.getMeshByName('Ritual seal — living target').metadata.targeting)).toBe(false);
+test('picking the seated placeholder and inspecting it with a selected card never attacks or pays a summon', async ({ page }) => {
+  const errors=await ready(page),initial=await saved(page);
+  const point=await projectMesh(page,'Watchful eye');await page.mouse.click(point.x,point.y);
+  await expect(page.locator('#dialogTitle')).toHaveText('О тех, кто ждёт');expect(await saved(page)).toEqual(initial);await page.keyboard.press('Escape');
+  await page.keyboard.press('4');await page.locator('#btnBestiary').click();
+  await expect(page.locator('#dialogTitle')).toHaveText('О тех, кто ждёт');expect(await saved(page)).toEqual(initial);
+  await page.keyboard.press('e');await page.keyboard.press('q');expect(await saved(page)).toEqual(initial);await page.keyboard.press('Escape');
+  await expect(page.locator('#hand .hcard').last()).toHaveAttribute('aria-pressed','true');
+  expect(await page.evaluate(()=>window.__lacuradaScene.meshes.filter(m=>m.metadata?.enemy).every(m=>m.metadata.placeholder===true))).toBe(true);
   expect(errors).toEqual([]);
 });
 
