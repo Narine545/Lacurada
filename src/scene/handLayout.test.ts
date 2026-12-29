@@ -15,6 +15,13 @@ describe("a camera-local, spring-driven hand",()=>{
     expect(restingHandSlot(1,4)).toEqual(snapshot);
     expect(handSlot(2,4,-1,2).lift).toBeGreaterThan(0);expect(handSlot(2,4,-1,-1).lift).toBe(0);
   });
+  it("bounds the entire fan, angle and depth even with a 201-card deck in a long match",()=>{
+    for(const count of[1,5,17,64,128,201])for(const available of[1.7,3,6]){
+      const slots=Array.from({length:count},(_,i)=>restingHandSlot(i,count,available));
+      expect(slots.at(-1)!.x-slots[0].x).toBeLessThanOrEqual(available-1+1e-8);
+      for(const slot of slots){expect(Math.abs(slot.angle)).toBeLessThan(.4);expect(slot.y).toBeGreaterThan(-.6);expect(slot.z).toBeGreaterThanOrEqual(-.22);}
+    }
+  });
   it("has the same critically damped result at 30, 60 and 144Hz",()=>{
     const simulate=(hz:number)=>{let x=0,v=0;for(let i=0;i<hz;i++)[x,v]=springStep(x,v,1,1/hz);return[x,v];};
     const expected=simulate(30);for(const hz of[60,144]){const actual=simulate(hz);expect(actual[0]).toBeCloseTo(expected[0],10);expect(actual[1]).toBeCloseTo(expected[1],10);}

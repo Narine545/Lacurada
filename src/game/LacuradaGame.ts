@@ -36,7 +36,8 @@ export class LacuradaGame {
   constructor(private table: TableScene, private audio: DungeonSynth) {
     this.hud = new Hud({
       onHandChanged: cards => this.table.setHand(cards), onHandHover: (uid,x,y) => this.table.setHandHover(uid,x,y),
-      onHandCardVisible: (uid,visible) => this.table.setHandCardVisible(uid,visible), onTableView: view => { if(!this.busy)this.table.setView(view); },
+      onHandCardVisible: (uid,visible) => this.table.setHandCardVisible(uid,visible),
+      onBoardChanged: (frame,selected,sacrifices,valid) => this.table.setBoard(frame,selected,sacrifices,valid), onBoardCardVisible: (uid,visible) => this.table.setBoardCardVisible(uid,visible), onTableView: view => { if(!this.busy)this.table.setView(view); },
       onCancelSelection: () => this.cancelSelection(), onCardClick: uid => this.onCardClicked(uid), onSacrifice: uid => this.onSacrifice(uid), onPlace: lane => this.onPlace(lane),
       onDraw: pile => void this.drawFlow(pile), onEndTurn: () => void this.endTurnFlow(), onMusicToggle: () => this.toggleMusic(),
       onHelp: () => this.hud.showHelp(), onDeck: () => this.hud.showDeck(this.runDeck),
@@ -248,7 +249,7 @@ export class LacuradaGame {
     else if (key === "e" || key === "у") { event.preventDefault(); void this.endTurnFlow(); }
     else if (key === "q" || key === "й") { event.preventDefault(); void this.drawFlow("main"); }
     else if (key === "r" || key === "к") { event.preventDefault(); void this.drawFlow("side"); }
-    else if (key === "Escape".toLowerCase()) this.cancelSelection();
+    else if (key === "escape" || key === "backspace") {event.preventDefault();this.cancelSelection();}
     else {
       const lane = ["a", "s", "d", "f"].includes(key) ? ["a", "s", "d", "f"].indexOf(key) : ["ф", "ы", "в", "а"].indexOf(key);
       if (lane < 0 || this.selectedUid === null) return;
@@ -258,7 +259,7 @@ export class LacuradaGame {
   }
   cancelSelection(): void {
     if (!this.canAct()) return;
-    this.selectedUid = null; this.sacrifices = []; this.hud.hideTooltip(); this.sync(); this.table.setView(this.engine?.drawPending ? "decks" : "seated"); this.refreshHint();
+    this.selectedUid = null; this.sacrifices = []; this.table.setHandHover(null); this.hud.hideTooltip(); this.sync(); this.table.setView(this.engine?.drawPending ? "decks" : "seated"); this.refreshHint();
   }
   toggleMusic(): void { this.audio.start(); const muted = !this.audio.muted; this.audio.setMuted(muted); this.hud.setMusicMuted(muted); }
   onEnemyClicked(): void { if (!this.busy && !this.hud.hasOverlay) this.hud.showBestiary(); }

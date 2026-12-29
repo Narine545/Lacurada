@@ -126,7 +126,7 @@ export class FoilRenderer {
     const root=document.querySelector<HTMLDialogElement>("dialog[open]") ?? document.body;
     if (this.canvas.parentElement!==root) { root.appendChild(this.canvas); this.lastSignature=""; }
     const rootClip=root===document.body ? {left:0,top:0,right:innerWidth,bottom:innerHeight} : root.getBoundingClientRect();
-    const surfaces=[...root.querySelectorAll<HTMLElement>(".foil-surface")].filter(n=>!n.closest(".card-flight-back, .art-only, .hand, .lane-board, .card-flight"));
+    const surfaces=[...root.querySelectorAll<HTMLElement>(".foil-surface")].filter(n=>!n.closest(".card-flight-back, .art-only, .hand, .lane-board, .card-flight, .visit-gifts, .collection-grid"));
     const draws: {quad:Quad;view:number[];light:number[];text:number;seed:number;variant:number;clip:{left:number;top:number;right:number;bottom:number}}[]=[];
     for (const surface of surfaces) {
       const rect=surface.getBoundingClientRect();

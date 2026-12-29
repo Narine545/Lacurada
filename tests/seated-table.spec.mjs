@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test';
-import { ready, saved, idle, viewReady, layoutReady, recordFlights } from './support/browser.mjs';
+import { ready, saved, idle, viewReady, layoutReady, recordFlights, clickHand } from './support/browser.mjs';
 
 const world=page=>page.evaluate(()=>{
-  const s=window.__lacuradaScene,m=s.getMeshByName('The four-lane table');m.computeWorldMatrix(true);
+  const s=window.__lacuradaScene,m=s.getMeshByName('Walnut top — rounded corners, worn bevel and ogee edge');m.computeWorldMatrix(true);
   return {table:[...m.getWorldMatrix().m],eye:s.activeCamera.position.asArray(),board:document.querySelector('#board').getBoundingClientRect().toJSON()};
 });
 
@@ -29,7 +29,7 @@ test.describe('touch-only seat',()=>{
     await recordFlights(page);const errors=await ready(page,{reduced:false}),[huntress,,,ember]=(await saved(page)).combat.hand;
     expect(await page.evaluate(()=>matchMedia('(hover: none)').matches)).toBe(true);
     const tapSummon=async(uid,sacrifices=[])=>{
-      await page.locator(`#hand [data-uid="${uid}"]`).tap();await viewReady(page,'field');for(const id of sacrifices)await page.locator(`[data-unit-uid="${id}"]`).tap();await page.locator('[data-place="1"]').tap();await idle(page);await viewReady(page,'seated');
+      await clickHand(page,uid,{touch:true});await viewReady(page,'field');for(const id of sacrifices)await page.locator(`[data-unit-uid="${id}"]`).tap();await page.locator('[data-place="1"]').tap();await idle(page);await viewReady(page,'seated');
     };
     await tapSummon(ember.uid);await tapSummon(huntress.uid,[ember.uid]);await expect(page.locator('#boneCount')).toHaveText('1');
     await page.locator('#lookBalance').tap();await viewReady(page,'balance');await page.locator('#endTurn').tap();await idle(page);await viewReady(page,'decks');await page.locator('#btnDrawSide').tap();await idle(page);await viewReady(page,'seated');

@@ -1,6 +1,8 @@
-# Four lanes: rules, economy and baselines
+# Four lanes: the aunt visit and shared combat rules
 
-Rules identifier: **`four-lanes-1`**. The executable authority is
+The shared combat rules are unchanged; the default visit envelope is
+**`aunt-table-1`**, and the retained campaign envelope is **`four-lanes-1`**.
+The executable combat authority is
 `src/game/combatEngine.ts`; `sigils.ts`, `cardTemplates.ts`, `heroCatalogue.ts`
 and `cards.ts` supply inspectable content. The rules layer has no renderer,
 clock, DOM or audio dependency.
@@ -15,6 +17,56 @@ Gameplay cards are currently matte while the coating is reconsidered. This
 changes no rules, RNG or save format.
 The separately retained **Киноварный обет** brings the playable catalogue to 201.
 Уголёк and Голод are two additional tokens which reuse existing project art.
+
+## Default mode: a visit to the aunt
+
+`VisitSession` / `VisitGame` now provide the production entry. The player arrives,
+can talk about the cards and life candles, and chooses to sit down. Contextual
+remarks occur occasionally during matches. The aunt remains the visible opponent;
+the old eight enemies are not a visible campaign in this mode. Their definitions
+and old director remain intact. The aunt cycles authored reserve patterns indexed
+`0, 1, 0, 2, 1, 3, 0, 4`, without boss/elite presentation or an eight-round ending.
+
+### Ownership, deck and gifts
+
+- Eight different starter cards are owned initially. There are **201** collectible
+  definitions; Уголёк and Голод are tokens, not collection rewards.
+- A victory fixes up to **three distinct unowned cards**, sampled without
+  replacement with the visit RNG. This is a uniform unowned-card offer, not the
+  archived campaign's rarity-weighted market. Near completion the offer shrinks
+  to two, then one. An empty unowned pool means the collection is complete.
+- Choose one gift per win. Claiming it adds the same ID to both **owned album**
+  and **active deck**, clears all offers and changes stage in one transaction.
+  Reloading cannot reroll the offer or grant a second card.
+- The selected deck contains **8–201 unique owned cards**. Every gift is included
+  automatically, including cards 17, 128 and 201. The player may remove cards
+  between matches, but never loses ownership. Deck edits are locked mid-match.
+- Losses, a fresh seed and new matches preserve album/deck. There is no campfire,
+  pelt shop, tooth wallet, permanent stat upgrade or duplicate reward in the aunt
+  loop. At all 201 cards the completion conversation appears; play may continue.
+
+### Two life candles, one direct-damage advantage
+
+The underlying signed value still runs from −5 to +5: direct damage on opposite
+turns cancels. There are **not two independent HP pools**. The player candle has
+`5 + min(0, value)` life and the aunt candle `5 − max(0, value)`. At +5 the aunt's
+flame goes out; at −5 the player's does. Wax height follows remaining life.
+There is no visible balance beam, scale graph or redundant damage HUD.
+The word “scale” below names the shared rules field, not a rendered prop.
+
+### Visit persistence
+
+The key is `lacurada.aunt-visit.v1` (version 1, `aunt-table-1`), independent of
+`lacurada.descent.v1`. Stages are `welcome`, `playing`, `gift`, `between` and
+`complete`. A checkpoint stores exact RNG position, round/wins/losses, owned
+IDs, selected deck, current battle deck, fixed gift offers and the whole combat.
+All committed actions save **before** camera/flight awaits. Strict hydration
+checks conservation, ownership, unique IDs, gift validity, phase and progression;
+it bypasses the shuffling constructor. Damaged input is backed up once under
+`lacurada.aunt-visit.recovery.v1`. Blocked/full storage is explicitly marked
+**БЕЗ ЗАПИСИ**. The album exports JSON, with no in-app import/cloud synchronization.
+
+The combat sections below apply to both modes unless labelled archived campaign.
 
 ## Opening, hand and drawing
 
@@ -70,8 +122,9 @@ is not a second, simulated player wallet.
    Normally one is queued; the last two encounters queue two on even turns.
 6. The next player turn starts and requires its single chosen draw.
 
-The seated apparition is the opponent/presenter, **not a directly targetable HP
-pool**. Clicking it opens the bestiary. Creatures attack lanes, not that sprite.
+The seated person is the opponent/presenter, **not a directly targetable HP
+pool**. Clicking the aunt opens conversation; the archived apparition opens
+the bestiary. Creatures attack lanes, not that sprite.
 The opponent does not pay card costs; its authored deck and visible queue are
 its constraints. Late encounters have stronger reserves, not hidden stat boosts.
 
@@ -81,9 +134,11 @@ An ordinary strike damages the creature directly opposite. An empty lane deals
 the attack to the shared scale: positive for the player, negative for the
 opponent. Direct damage on opposite turns cancels numerically.
 
-At **+5** the player wins; at **−5** the run ends. This engine resolves the
+At **+5** the player wins; at **−5** the player loses the match (and the
+archived campaign ends). This engine resolves the
 threshold immediately, so subsequent strikes/the opposing attack are cancelled.
-The excess of the winning strike becomes persistent teeth:
+In the **archived campaign only**, the excess of the winning strike becomes
+persistent teeth (the aunt loop has no spendable tooth currency):
 
 ```text
 teeth gained = max(0, final scale − 5)
@@ -185,13 +240,16 @@ Negative sigils can reduce it. **Airborne is 0**, Bone Digger and Scavenger are
 pricing algorithm, a universal balance proof, or a claim that all equal-score
 cards are equally strong in this campaign.
 
-## Exhaustion, rewards and route adaptations
+## Exhaustion and archived-campaign route adaptations
 
 When both draw stacks are empty at the next turn start, drawing is skipped and
 **Starvation** enters the first empty opposing lane (replacing lane zero if all
 are full). Successive arrivals are 1/1, 2/2, etc., with Repulsive. From the fifth
 arrival they also have Airborne. From the ninth, each arrival also puts one
 direct weight against the player. There is still no reshuffle or refill.
+
+**The following encounter/reward economy is retained only in the archived
+campaign (`/?legacy` in development), not the aunt visit.**
 
 There are eight fixed encounters. The last two open with one threat in lane two
 and then accelerate with double waves: this shortened route does not demand a
@@ -220,7 +278,7 @@ Ouroboros permanent-growth mechanic, or complete Inscryption story implementatio
 Names such as Уроборос are project illustrations using the displayed baseline;
 they do not silently grant an unprinted canonical ability.
 
-## Determinism and saves
+## Shared determinism and archived-campaign saves
 
 A seeded Mulberry32 stream drives shuffles and offers. Identical seed **and
 choices** reproduce a run under this rules version. All legal rules actions are
@@ -228,7 +286,7 @@ synchronous and checkpointed **before** animation. Saves include the exact RNG
 state, every UID/zone/order, queue, wounds, permanent upgrades, bones, scale,
 side-stack remainder, reward offers and campaign stage.
 
-The storage key remains `lacurada.descent.v1`; its new envelope is **version 2**,
+The archived campaign storage key remains `lacurada.descent.v1`; its envelope is **version 2**,
 `four-lanes-1`. Old version-1 HP/energy runs are archived once under
 `lacurada.descent.legacy.v1` instead of being reinterpreted. Restore bypasses the
 combat constructor and consumes no RNG. Validation checks whole-deck/side-token

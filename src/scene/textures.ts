@@ -3,7 +3,7 @@ import { hashString, mulberry32 } from "../game/types";
 
 const cards = import.meta.glob("../assets/cards/*.{jpg,webp}", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
 const enemies = import.meta.glob("../assets/enemies/*.webp", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
-export const CHAMBER_URL = new URL("../assets/ritual-sanctum.webp", import.meta.url).href;
+export const CHAMBER_URL = new URL("../assets/visit/room.webp", import.meta.url).href;
 export const CARD_BACK_URL = new URL("../assets/card_back.webp", import.meta.url).href;
 
 export function cardArtURL(def: CardDef): string {

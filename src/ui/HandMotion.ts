@@ -1,8 +1,9 @@
+import type { DrawPile } from "../game/types";
 import { CARD_BACK_URL } from "../scene/textures";
 import { readPreferences } from "../preferences";
 import { projectiveMatrix, type Point, type Quad } from "./projective";
 
-export interface ScreenPoint { x: number; y: number; width?: number; height?: number; quad?: Quad }
+export interface ScreenPoint { x: number; y: number; width?: number; height?: number; quad?: Quad; lane?:number }
 const EASE = "cubic-bezier(.2,.72,.22,1)";
 const midpoint = (q: Quad): Point => ({ x: q.reduce((n,p)=>n+p.x,0)/4, y: q.reduce((n,p)=>n+p.y,0)/4 });
 const rectangle = (cx:number,cy:number,w:number,h:number,angle=0): Quad => {
@@ -26,7 +27,7 @@ export class HandMotion {
   private hidden = new Set<HTMLElement>();
   private abort = new AbortController();
 
-  constructor(private onVisibility: (card: HTMLElement, visible: boolean) => void = () => {}) {
+  constructor(private onVisibility: (card: HTMLElement, visible: boolean) => void = () => {},private physical?:{deal(uid:number,pile:DrawPile,index:number):Promise<void>;play(uid:number,lane:number):Promise<void>;clear():void}) {
     this.layer.id="cardFlights";this.layer.setAttribute("aria-hidden","true");this.layer.inert=true;document.body.appendChild(this.layer);
     const signal=this.abort.signal;
     window.addEventListener("resize",()=>this.clear(),{signal});
@@ -45,14 +46,15 @@ export class HandMotion {
   private ghost(card:HTMLElement,kind:string):{node:HTMLElement;width:number;height:number;quad:Quad} {
     const quad=corners(card),width=card.clientWidth,height=card.clientHeight,node=document.createElement("div");
     node.className=`${card.className} card-flight flight-${kind}${card.closest(".hand")?" from-hand":""}`;node.style.cssText=card.style.cssText;
-    Object.assign(node.style,{left:"0",top:"0",width:`${width}px`,height:`${height}px`,transformOrigin:"0 0",transform:pose(width,height,quad)});
+    Object.assign(node.style,{left:"0",top:"0",width:`${width}px`,height:`${height}px`,clipPath:"none",transformOrigin:"0 0",transform:pose(width,height,quad)});
     node.dataset.motion=kind;node.dataset.cardId=card.dataset.cardId;
     node.innerHTML=`<span class="flight-stock">${card.innerHTML}<span class="card-flight-back"></span></span>`;
     node.querySelector<HTMLElement>(".card-flight-back")!.style.backgroundImage=`url("${CARD_BACK_URL}")`;
     this.layer.appendChild(node);return {node,width,height,quad};
   }
   /** Only genuinely new UIDs deal. A stat sync never starts the flight again. */
-  deal(card:HTMLElement,source:ScreenPoint,index:number):void {
+  deal(card:HTMLElement,source:ScreenPoint,index:number,pile:DrawPile="main"):void {
+    if(this.physical && card.dataset.uid){if(this.reduced)return;this.conceal(card);const task=this.physical.deal(Number(card.dataset.uid),pile,index).finally(()=>{this.reveal(card);this.pending.delete(task);});this.pending.add(task);return;}
     const rect=card.getBoundingClientRect();if(this.reduced || rect.right<=0 || rect.left>=innerWidth || !rect.width)return;
     const {node,width,height,quad:target}=this.ghost(card,"deal"),sourceQuad=source.quad ?? rectangle(source.x,source.y,source.width??30,source.height??45);
     const from=midpoint(sourceQuad),to=midpoint(target),mid=rectangle(from.x*.34+to.x*.66,from.y*.42+to.y*.58-62,width*.96,height*.96,.055);
@@ -71,6 +73,7 @@ export class HandMotion {
   }
   async play(card:HTMLElement,destination:ScreenPoint):Promise<void> {
     if(this.reduced)return;
+    if(this.physical && card.dataset.uid){this.conceal(card);try{await this.physical.play(Number(card.dataset.uid),destination.lane??0);}finally{this.reveal(card);}return;}
     const {node,width,height,quad}=this.ghost(card,"summon"),from=midpoint(quad);
     const target=destination.quad ?? rectangle(destination.x,destination.y,destination.width??width*.65,destination.height??height*.65);
     const to=midpoint(target),mid=rectangle(from.x*.37+to.x*.63,from.y*.43+to.y*.57-64,width*.94,height*.94,-.04);
@@ -138,6 +141,7 @@ export class HandMotion {
   }
   async settled():Promise<void> {await Promise.all([...this.pending]);}
   clear():void {
+    this.physical?.clear();
     for(const animation of this.animations)animation.cancel();this.animations.clear();
     for(const card of this.hidden){card.style.removeProperty("visibility");this.onVisibility(card,true);}this.hidden.clear();this.layer.replaceChildren();
   }

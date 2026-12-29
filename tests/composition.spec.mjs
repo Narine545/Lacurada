@@ -18,7 +18,7 @@ async function composition(page) {
       rightPiles:box('#btnDrawMain').left>innerWidth/2 && scene.getTransformNodeByName('Main deck stack').position.x<0 && scene.getTransformNodeByName('Ember side deck stack').position.x<0,
       contained:hand.every(n=>{const s=getComputedStyle(n.querySelector('.hart'));return s.objectFit==='contain' && s.maskImage==='none';}),
       unframed:hand.every(n=>getComputedStyle(n.querySelector('.card-leaf')).outlineStyle==='none'),
-      eye:scene.activeCamera.position.asArray(),table:scene.getMeshByName('The four-lane table').position.asArray(),
+      eye:scene.activeCamera.position.asArray(),table:scene.getMeshByName('Walnut top — rounded corners, worn bevel and ogee edge').position.asArray(),
     };
   });
 }
@@ -28,7 +28,7 @@ function assertComposition(s,w,h) {
   expect(s.boardWidth,`${label}: four lanes`).toBeGreaterThan(180);expect(s.boardHeight,`${label}: seated perspective`).toBeGreaterThan(90);expect(s.boardFits,`${label}: usable horizontal field`).toBe(true);
   expect(s.titleFits,`${label}: complete opponent name`).toBe(true);expect(s.handFront,`${label}: reachable foreground fan`).toBe(true);expect(s.faceHeight,`${label}: physical card size`).toBeGreaterThan(120);
   expect(s.hand3D,`${label}: one real camera-parented hand with static hitboxes`).toBe(true);expect(s.textures).toBe(true);expect(s.rightPiles,`${label}: adjacent right-hand decks`).toBe(true);expect(s.contained).toBe(true);expect(s.unframed).toBe(true);
-  expect(s.eye).toEqual([0,3.2,5.5]);expect(s.table).toEqual([0,-.14,.2]);
+  expect(s.eye).toEqual([0,3.25,w/h<.9?3.1:4.9]);expect(s.table).toEqual([0,0,0]);
 }
 
 test('the stationary table fills all seventeen windows and the one 3D fan stays in the foreground',async({page})=>{
@@ -57,17 +57,20 @@ for(const[width,height]of[[320,568],[640,360]])test(`blood, bone summons, right 
   await page.locator('#playerLane0 .lane-unit').click();await expect(page.locator('#dialogTitle')).toHaveText('Могильщица');await page.keyboard.press('Escape');await ringBell(page);expect((await saved(page)).combat.turn).toBe(3);expect(await page.evaluate(()=>scrollY)).toBe(0);expect(errors).toEqual([]);
 });
 
-test('hover lifts and tilts a real mesh without moving its collider or showing ink through neighbouring cards',async({page})=>{
+test('hover lifts the real mesh above a complete, continuous native hit region without drifting its resting collider',async({page})=>{
   const errors=await ready(page,{reduced:false}),card=page.locator('#hand .hcard').nth(1),uid=Number(await card.getAttribute('data-uid')),before=await card.boundingBox();
-  await page.mouse.move(before.x+before.width*.45,before.y+before.height*.55);
-  await page.waitForFunction(uid=>window.__lacuradaScene.getMeshByName(`visualNode:${uid}`).position.y>.59,uid);
-  for(let i=0;i<5;i++){await page.mouse.move(before.x+before.width*.45,before.y+before.height*.55+i);expect(await card.evaluate(n=>n.matches(':hover'))).toBe(true);}
-  const after=await card.boundingBox();for(const key of['x','y','width','height'])expect(Math.abs(before[key]-after[key])).toBeLessThan(.8);
-  const pose=await page.evaluate(uid=>{const s=window.__lacuradaScene,m=s.getMeshByName(`visualNode:${uid}`),h=s.getMeshByName(`hitboxMesh:${uid}`);return{lift:m.position.y,forward:m.position.z,tilt:Math.abs(m.rotation.x)+Math.abs(m.rotation.y),hitY:h.position.y,faceCount:s.meshes.filter(m=>m.metadata?.handFace===uid).length};},uid);
-  expect(pose.lift).toBeGreaterThan(.59);expect(pose.forward).toBeLessThan(-.2);expect(pose.tilt).toBeGreaterThan(.02);expect(pose.hitY).toBeCloseTo(.435,5);expect(pose.faceCount).toBe(1);
-  expect(await card.locator('.card-heading').evaluate(n=>getComputedStyle(n).opacity)).toBe('0'); // ink is printed on the mesh, not floating over its neighbours
+  const collider=()=>page.evaluate(uid=>{const h=window.__lacuradaScene.getMeshByName(`hitboxMesh:${uid}`);return{position:h.position.asArray(),scale:h.scaling.asArray()};},uid),rest=await collider();
+  // Use the actually exposed part of the stock, not a point below the viewport.
+  const x=before.x+before.width*.45,y=Math.min(850,before.y+before.height*.3);
+  await page.mouse.move(x,y);
+  await page.waitForFunction(uid=>window.__lacuradaScene.getMeshByName(`visualNode:${uid}`).position.y>.98,uid);
+  for(let i=0;i<5;i++){await page.mouse.move(x,y+i);expect(await card.evaluate(n=>n.matches(':hover'))).toBe(true);}
+  expect(await collider()).toEqual(rest);expect((await card.boundingBox()).y).toBeLessThan(before.y-80);
+  const pose=await page.evaluate(uid=>{const s=window.__lacuradaScene,m=s.getMeshByName(`visualNode:${uid}`),h=s.getMeshByName(`hitboxMesh:${uid}`);return{lift:m.position.y,forward:m.position.z,hitY:h.position.y,faceCount:s.meshes.filter(m=>m.metadata?.handFace===uid).length};},uid);
+  expect(pose.lift).toBeGreaterThan(.98);expect(pose.forward).toBeLessThan(-.3);expect(pose.hitY).toBe(0);expect(pose.faceCount).toBe(1);
+  expect(await card.locator('.card-heading').evaluate(n=>getComputedStyle(n).opacity)).toBe('0');
   await card.click();await expect(card).toHaveAttribute('aria-pressed','true');await page.keyboard.press('Escape');await expect(card).toHaveAttribute('aria-pressed','false');await viewReady(page,'seated');
-  await expect(page.locator('#tooltip')).toBeHidden();await page.locator('#endTurn').focus();await card.focus();await expect(card).toBeFocused();await expect(page.locator('#tooltip')).toBeVisible();expect(await page.evaluate(()=>scrollY)).toBe(0);expect(errors).toEqual([]);
+  await expect(page.locator('#tooltip')).toBeHidden();await page.locator('#endTurn').focus();await card.focus();await expect(card).toBeFocused();await expect(page.locator('#tooltip')).toBeHidden();expect(await page.evaluate(()=>scrollY)).toBe(0);expect(errors).toEqual([]);
 });
 
 test('all 201 live 3D titles and archive names, sigils and stats fit their own stock',async({page})=>{

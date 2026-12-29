@@ -137,5 +137,5 @@ test('missing WebGL presents a readable retry screen instead of a dead canvas', 
     const original = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function(type, ...args) { return /webgl|experimental-webgl/i.test(type) ? null : original.call(this, type, ...args); };
   });
-  await page.goto('/'); await expect(page.locator('.boot-error')).toContainText('Тьма не отвечает.'); await expect(page.locator('.boot-error')).toContainText('WebGL'); await expect(page.locator('#retryBoot')).toBeVisible();
+  await page.goto('/'); await expect(page.locator('.boot-error')).toContainText('Не удалось зажечь свет.'); await expect(page.locator('.boot-error')).toContainText('WebGL'); await expect(page.locator('#retryBoot')).toBeVisible();
 });

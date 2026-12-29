@@ -1,7 +1,7 @@
 import { Engine } from "@babylonjs/core/Engines/engine";
 import { Scene } from "@babylonjs/core/scene";
 import { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
-import { Matrix, Vector3, Vector2 } from "@babylonjs/core/Maths/math.vector";
+import { Matrix, Vector3, Vector2, Quaternion } from "@babylonjs/core/Maths/math.vector";
 import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
@@ -12,7 +12,7 @@ import { ParticleSystem } from "@babylonjs/core/Particles/particleSystem";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Layer } from "@babylonjs/core/Layers/layer";
 import "@babylonjs/core/Culling/ray";
-import type { DrawPile, EnemyDef } from "../game/types";
+import type { BoardFrame, DrawPile, EnemyDef, GameEvent } from "../game/types";
 import { TweenManager, easeOutCubic, easeInOut } from "./tween";
 import { CHAMBER_URL, CARD_BACK_URL } from "./textures";
 import { RitualChamber, material } from "./RitualChamber";
@@ -22,6 +22,8 @@ import { BOARD_CORNERS, PILE_POSITIONS, PILE_ANGLES, PILE_TOP, PILE_SIZE, SCALE_
 import type { Quad } from "../ui/projective";
 import { readPreferences, type Preferences } from "../preferences";
 import { TableHand, type HandCardState } from "./TableHand";
+import { TableBoard } from "./TableBoard";
+import { TableCardMotion, type CardPose } from "./TableCardMotion";
 
 export interface TableCallbacks {
   onEnemyPicked: () => void;
@@ -40,6 +42,8 @@ export class TableScene {
   private projection = Matrix.Identity();
   private aim = new Vector3();
   private hand: TableHand;
+  private board: TableBoard;
+  private cardMotion: TableCardMotion;
   private view: TableView = "seated";
   private viewWeights: Record<TableView, number> = { seated: 1, field: 0, queue: 0, decks: 0, balance: 0 };
   private busy = false;
@@ -80,8 +84,8 @@ export class TableScene {
     else if (this.running && !this.disposed) this.engine.runRenderLoop(this.render);
   };
 
-  static create(canvas: HTMLCanvasElement, callbacks: TableCallbacks): TableScene { return new TableScene(canvas, callbacks); }
-  constructor(private canvas: HTMLCanvasElement, private cb: TableCallbacks) {
+  static create(canvas: HTMLCanvasElement, callbacks: TableCallbacks, atHome = true): TableScene { return new TableScene(canvas, callbacks, atHome); }
+  constructor(private canvas: HTMLCanvasElement, private cb: TableCallbacks, private atHome = true) {
     this.engine = new Engine(canvas, true, { antialias: true, stencil: true, powerPreference: "high-performance", preserveDrawingBuffer: false });
     this.engine.setHardwareScalingLevel(this.hardwareScale());
     this.scene = new Scene(this.engine);
@@ -94,12 +98,15 @@ export class TableScene {
     this.scene.imageProcessingConfiguration.contrast = 1.12;
     this.camera = new FreeCamera("Reader's seated eye — the table never moves", new Vector3(0,3.2,5.5), this.scene);
     this.camera.minZ=.08; this.camera.maxZ=60; this.camera.fov=.66;
-    this.background = new Layer("Vault beyond the candlelight", CHAMBER_URL, this.scene, true, new Color4(.13,.17,.15,1));
+    this.background = new Layer("Vault beyond the candlelight", CHAMBER_URL, this.scene, true, new Color4(0,0,0,1));
     this.background.texture!.wrapU=Texture.CLAMP_ADDRESSMODE; this.background.texture!.wrapV=Texture.CLAMP_ADDRESSMODE;
     this.chamber = new RitualChamber(this.scene, this.prefs.quality === "balanced");
-    this.furniture = new TableFurniture(this.scene);
+    this.furniture = new TableFurniture(this.scene, this.chamber);
+    this.scene.setRenderingAutoClearDepthStencil(1,false,false,false);
+    this.board = new TableBoard(this.scene,this.tweens);
     this.piles={main:this.buildPile("main"),side:this.buildPile("side")};
     this.hand = new TableHand(this.scene, this.camera);
+    this.cardMotion = new TableCardMotion(this.scene,this.tweens,this.hand,pile=>this.pilePose(pile),()=>this.cardLanded());
     this.print = new PrintPostProcess(this.camera, this.prefs);
     this.bindPointer();
     this.observer = new ResizeObserver(() => this.resize()); this.observer.observe(canvas);
@@ -122,9 +129,14 @@ export class TableScene {
     this.tweens.update(Math.min(frameTime,500));
     this.chamber.update(this.time,this.prefs.reducedMotion); this.furniture.update(dt/1000,this.prefs.reducedMotion); this.print.update(dt/1000);this.updateEnemy(dt/1000);
     this.updateCamera();this.hand.update(dt/1000,this.canvas.clientWidth,this.canvas.clientHeight,this.handLowering(),this.prefs.reducedMotion);this.shake*=Math.exp(-dt/65);
-    this.scene.render();this.projectTable();if(this.viewWeights[this.view]>.99999)this.canvas.dataset.viewReady=this.view;
+    this.board.updateVisibility();this.scene.render();this.projectTable();if(this.viewWeights[this.view]>.99999)this.canvas.dataset.viewReady=this.view;
   };
-  private handLowering(): number { return (this.viewWeights.field + this.viewWeights.queue) * .35 + (this.viewWeights.decks + this.viewWeights.balance) * .14; }
+  private handLowering(): number {
+    // In a short landscape window the replacement control sits near the lower
+    // edge of its lane. Keep both resting stock and raised stock below it.
+    const fieldLower = this.canvas.clientHeight < 470 ? .62 : .18;
+    return (this.viewWeights.field + this.viewWeights.queue) * fieldLower + (this.viewWeights.decks + this.viewWeights.balance) * .14;
+  }
   private updateCamera():void {
     const w=this.canvas.clientWidth,h=Math.max(1,this.canvas.clientHeight);
     const pose:CameraPose={position:[0,0,0],target:[0,0,0],fov:0};
@@ -145,7 +157,7 @@ export class TableScene {
   /** Both meshes and DOM stock use these very same four-corner projections. */
   private projectTable():void {
     if(!this.cb.onProjected)return;
-    this.cb.onProjected({board:BOARD_CORNERS.map(p=>this.project(new Vector3(...p))) as Quad,piles:{main:this.pileQuad("main"),side:this.pileQuad("side")},scale:this.plaqueQuad(SCALE_PLAQUE),bell:this.plaqueQuad(BELL_AREA),opponent:this.project(new Vector3(0,2.13,-5.7)),hand:this.hand.project(p=>this.project(p)),view:this.view});
+    this.cb.onProjected({board:BOARD_CORNERS.map(p=>this.project(new Vector3(...p))) as Quad,piles:{main:this.pileQuad("main"),side:this.pileQuad("side")},scale:this.plaqueQuad(SCALE_PLAQUE),bell:this.furniture.getBellCorners().map(p=>this.project(p)) as Quad,opponent:this.project(new Vector3(0,2.13,-5.7)),hand:this.hand.project(p=>this.project(p)),view:this.view,boardReady:this.board.ready});
   }
   private plaqueQuad(p:{x:number;y:number;z:number;width:number;depth:number}):Quad {
     return [[p.x+p.width/2,p.y,p.z-p.depth/2],[p.x-p.width/2,p.y,p.z-p.depth/2],[p.x-p.width/2,p.y,p.z+p.depth/2],[p.x+p.width/2,p.y,p.z+p.depth/2]].map(c=>this.project(new Vector3(...c))) as Quad;
@@ -172,6 +184,13 @@ export class TableScene {
     if(!busy && drawPending && !this.drawViewShown){this.drawViewShown=true;this.setView("decks");}
     else if(!busy && !drawPending && this.drawViewShown){this.drawViewShown=false;if(this.view==="decks" && !this.placement)this.setView("seated");}
   }
+  dealCard(uid:number,pile:DrawPile,index:number):Promise<void> {return this.prefs.reducedMotion?Promise.resolve():this.cardMotion.deal(uid,pile,index);}
+  playHeldCard(uid:number,lane:number):Promise<void> {return this.prefs.reducedMotion?Promise.resolve():this.cardMotion.play(uid,lane);}
+  animateBoardEvent(event:GameEvent):Promise<void> {return this.prefs.reducedMotion?Promise.resolve():this.board.animate(event);}
+  clearCardMotion():void {this.cardMotion.clear();this.board.clearMotion();}
+  private pilePose(pile:DrawPile):CardPose {const root=this.piles[pile];root.computeWorldMatrix(true);return{position:Vector3.TransformCoordinates(new Vector3(0,PILE_TOP+.006,0),root.getWorldMatrix()),rotation:Quaternion.FromEulerAngles(Math.PI/2,root.rotation.y,Math.PI),scale:Vector3.One().scale(PILE_SIZE.width)};}
+  setBoard(frame:BoardFrame,selected:number|null=null,sacrifices:readonly number[]=[],valid:readonly number[]=[]):void {this.board.update(frame,selected,sacrifices,valid);}
+  setBoardCardVisible(uid:number,visible:boolean):void {this.board.setVisible(uid,visible);}
   setHand(cards:readonly HandCardState[]):void {
     this.hand.sync(cards);this.hand.update(0,this.canvas.clientWidth,this.canvas.clientHeight,this.handLowering(),this.prefs.reducedMotion);
     this.scene.setTransformMatrix(this.camera.getViewMatrix(true),this.camera.getProjectionMatrix(true));this.projectTable();
@@ -190,7 +209,7 @@ export class TableScene {
     if(texture instanceof Texture){texture.uScale=Math.min(1,aspect/(16/9));texture.vScale=Math.min(1,(16/9)/aspect);this.backgroundOffset.set((1-texture.uScale)/2,(1-texture.vScale)/2);texture.uOffset=this.backgroundOffset.x;texture.vOffset=this.backgroundOffset.y;}
   }
   setDepth(place:string,depth:string,boss:boolean):void {
-    this.canvas.setAttribute("aria-label",`Деревянный стол. Глубина ${depth}, ${place}. ${boss?"За столом Король Желчи.":"Противник сидит по ту сторону свечей."} Выбор карты приближает поле. Взгляд вверх открывает очередь, вправо — две колоды.`);
+    this.canvas.setAttribute("aria-label",this.atHome?"В гостях у тёти. Деревянный стол, две свечи жизни, колоды справа и колокол на цепочке слева.":`Деревянный стол. Глубина ${depth}, ${place}. ${boss?"За столом Король Желчи.":"Противник сидит по ту сторону свечей."} Выбор карты приближает поле. Взгляд вверх открывает очередь, вправо — две колоды.`);
     this.pointer.set(0,0);this.placement=false;this.setView("seated",true);
   }
   private cachedTexture(url:string):Texture {
@@ -202,7 +221,7 @@ export class TableScene {
     const back=material(this.scene,`${pile}: printed card back`,pile==="main"?"#d3c49d":"#bf9e69",.22);back.diffuseTexture=this.cachedTexture(CARD_BACK_URL);back.backFaceCulling=false;
     for(let i=0;i<5;i++){
       const card=CreateBox(`${pile}: stacked leaf ${i+1}`,{width:PILE_SIZE.width,height:.009,depth:PILE_SIZE.depth},this.scene);card.parent=root;card.position.y=i*.011;card.rotation.y=(i-2)*.008;card.material=paper;card.isPickable=false;
-      if(i===4){const top=CreatePlane(`${pile}: top card back`,{width:PILE_SIZE.width-.02,height:PILE_SIZE.depth-.02},this.scene);top.parent=card;top.position.y=.005;top.rotation.x=Math.PI/2;top.material=back;top.isPickable=false;}
+      if(i===4){const top=CreatePlane(`${pile}: top card back`,{width:PILE_SIZE.width-.02,height:PILE_SIZE.depth-.02},this.scene);top.parent=card;top.position.y=.005;top.rotation.x=Math.PI/2;top.rotation.z=Math.PI;top.material=back;top.isPickable=false;}
     }
     return root;
   }
@@ -225,6 +244,11 @@ export class TableScene {
 
   async spawnEnemy(def:EnemyDef):Promise<void> {
     this.disposeEnemy();
+    if(this.atHome){
+      const root=new TransformNode("Aunt — seated in the illustrated sitting room",this.scene);this.enemyRoot=root;
+      const hit=CreatePlane("Aunt across the table",{width:1,height:1.4},this.scene);hit.parent=root;hit.position.set(0,1.7,-4.65);hit.rotation.y=Math.PI;hit.visibility=0;hit.metadata={enemy:true,aunt:true};
+      return;
+    }
     // Deliberately a seated shadow / eyes placeholder, NOT a standing enemy
     // illustration pretending to sit. Full original plates stay in the bestiary.
     const root=new TransformNode(`Seated presence — ${def.title}`,this.scene);root.position.set(0,-.05,-5.7);this.enemyRoot=root;
@@ -249,7 +273,7 @@ export class TableScene {
     return this.tweens.add(this.prefs.reducedMotion?1:duration,k=>{if(root!==this.enemyRoot)return;this.enemyProgress=k;if(k===1 && animation!=="death")this.enemyAnimation="idle";},{tag:"enemy:animation",ease:easeInOut});
   }
   private updateEnemy(_dt:number):void {
-    const root=this.enemyRoot,mat=this.enemyMat;if(!root || !mat)return;
+    if(this.atHome)return;const root=this.enemyRoot,mat=this.enemyMat;if(!root || !mat)return;
     const p=this.enemyProgress,motion=this.prefs.reducedMotion?0:1;
     let x=0,y=-.05+Math.sin(this.time*1.15)*.005*motion,z=-5.7,alpha=1;
     const flash=motion && this.enemyAnimation==="hit"?Math.sin(p*Math.PI):0;
@@ -311,6 +335,6 @@ export class TableScene {
     window.addEventListener("blur",()=>{this.pointer.set(0,0);this.edgeCandidate=null;window.clearTimeout(this.edgeTimer);},{signal});
   }
   dispose():void {
-    if(this.disposed)return;this.disposed=true;this.running=false;window.clearTimeout(this.edgeTimer);this.abort.abort();this.observer.disconnect();this.tweens.clear();this.engine.stopRenderLoop();this.print.dispose();this.hand.dispose();this.scene.dispose();this.engine.dispose();
+    if(this.disposed)return;this.disposed=true;this.running=false;window.clearTimeout(this.edgeTimer);this.abort.abort();this.observer.disconnect();this.tweens.clear();this.engine.stopRenderLoop();this.print.dispose();this.cardMotion.dispose();this.hand.dispose();this.board.dispose();this.scene.dispose();this.engine.dispose();
   }
 }

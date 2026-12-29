@@ -91,8 +91,8 @@
 .card-detail-dialog .dialog-topline { position: sticky; top: 0; z-index: 35; background: #10170ff5; }
 @media (max-width: 760px) and (min-height: 471px) { .inspector-tools button { height: 40px; min-width: 40px; font-size: 8px; } }
 
-/* The native buttons are STATIC projected colliders. Babylon owns every fan,
-   tilt and spring transform; CSS never moves a hit target on :hover. Original
+/* Native buttons contain the resting collider and complete raised face.
+   Babylon owns every fan, tilt and spring transform. Original
    art and live rules ink are drawn by the real face mesh, with this opaque
    DOM print as a load/context fallback. Registration anchors track the visual. */
 .hand { position: absolute; inset: 0; display: block; width: 100%; height: 100%; padding: 0; overflow: visible; pointer-events: none; scroll-snap-type: none; }
@@ -104,9 +104,9 @@
 .hand .card-leaf::before { background: linear-gradient(0deg, #070b08f5, #070b08dd 13%, #070b0880 27%, transparent 48%); }
 .hand .card-leaf::after { display: none; }
 .hand .hcard.raised .card-leaf::after { display: block; opacity: 1; background: linear-gradient(120deg, #e4d4a40d, transparent 45%); }
-.hand .card-copy { top: 18cqi; bottom: auto; gap: 3cqi; }
+.hand .card-copy { top: auto; bottom: 24cqi; gap: 3cqi; }
 .hand .cname { font-size: 11cqi; text-shadow: 0 1px 4px #000, 0 0 8px #000; }
-.hand .card-sigils { position: absolute; top: 105cqi; }
+.hand .card-sigils { position: static; }
 .hand .ctext { display: none; }
 .hand .hcard.unplayable .card-heading { opacity: .76; }
 .hand .hcard:focus-visible { outline: 1px dashed #b7c28f80; outline-offset: 3px; }
@@ -118,8 +118,23 @@
 .hand .hcard[data-texture-ready="true"] .card-leaf::before, .hand .hcard[data-texture-ready="true"] .card-leaf::after { display: none; }
 .context-lost .hand .hcard .card-heading, .context-lost .hand .hcard .card-copy, .context-lost .hand .hcard .card-bottom { opacity: 1; }
 
-.card-flight.from-hand .card-copy { top: 18cqi; bottom: auto; }.card-flight.from-hand .cname { font-size: 11cqi; }.card-flight.from-hand .card-sigils { position: absolute; top: 105cqi; margin: 0; }.card-flight.from-hand .ctext { display: none; }
+.card-flight.from-hand .card-copy { top: auto; bottom: 24cqi; }.card-flight.from-hand .cname { font-size: 11cqi; }.card-flight.from-hand .card-sigils { position: static; margin: 0; }.card-flight.from-hand .ctext { display: none; }
 
 .card-contact { position: absolute; height: 13px; background: #020502; border-radius: 50%; filter: blur(5px); pointer-events: none; }
 .card-ink-cut { position: absolute; width: 140px; height: 2px; background: #b66c53; box-shadow: 0 1px 7px #5b121dcc; transform-origin: center; pointer-events: none; }
 .card-inkdrop { position: absolute; border-radius: 50% 30% 60% 40%; background: #8c3038; box-shadow: 0 0 2px #46181b; pointer-events: none; }
+
+/* Cards, slots and held stock now share ONE WebGL depth buffer. These are
+   invisible native hit targets, not a second set of overprinted table cards. */
+.board-3d-ready #board .board-row-label, .board-3d-ready #board .empty-lane,
+.board-3d-ready #board .board-divider, .board-3d-ready #board .lane-unit .hcard,
+.board-3d-ready #board .sacrifice-tag, .board-3d-ready #board .lane-place > * { opacity: 0; }
+.board-3d-ready #board .lane-slot, .board-3d-ready #board .lane-place,
+.board-3d-ready #board .lane-slot::before, .board-3d-ready #board .lane-slot::after { background: none; border-color: transparent; box-shadow: none; }
+.context-lost #board .board-row-label, .context-lost #board .empty-lane,
+.context-lost #board .board-divider, .context-lost #board .lane-unit .hcard,
+.context-lost #board .sacrifice-tag, .context-lost #board .lane-place > * { opacity: 1; }
+.context-lost #board .lane-slot { border-color: #dcc89c65; }
+/* One native button spans the convex union of the stable resting footprint
+   and the full moving face. Babylon remains responsible for all visible stock. */
+.hand .hcard { overflow: visible; }

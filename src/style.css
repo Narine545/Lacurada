@@ -15,6 +15,7 @@
 
 @import "./ui/spread.css";
 @import "./ui/cards.css";
+@import "./ui/visit.css";
 
 :root {
   color-scheme: dark;

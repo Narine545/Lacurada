@@ -7,6 +7,8 @@ import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
+import { Constants } from "@babylonjs/core/Engines/constants";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { CARD_BACK_URL } from "./textures";
 import { HeldCardTexture } from "./HeldCardTexture";
@@ -22,7 +24,7 @@ interface Leaf {
 }
 
 /** Actual camera-parented pieces of stock, with rules typography on each face.
- * The DOM mirrors their static, keyboard-accessible colliders and load fallback.
+ * The DOM mirrors their keyboard-accessible colliders and load fallback.
  * Hierarchy: handRoot → slotNode → visualNode / static hitboxMesh. */
 export class TableHand {
   readonly root: TransformNode;
@@ -35,18 +37,25 @@ export class TableHand {
   private pointer = { x: 0, y: 0 };
   private lowering = 0;
   private lowerVelocity = 0;
+  private fill: DirectionalLight;
 
   constructor(private scene: Scene, private camera: FreeCamera) {
     this.root = new TransformNode("handRoot — held in front of the Reader", scene);
     this.root.parent = camera;
     this.root.position.set(0, -.55, 1.35);
-    this.root.rotation.x = -.22;
+    this.root.rotation.x = -.08;
+    this.fill = new DirectionalLight("Soft light on the held stock", new Vector3(.15, -.3, 1), scene);
+    this.fill.parent = camera; this.fill.diffuse = Color3.FromHexString("#ffe6c5"); this.fill.intensity = 1.45; this.fill.renderPriority = 10;
+    // One GPU compositor: the held stock always occludes the table. Within the
+    // fan paint whole pieces back-to-front, never intersecting their corners.
+    scene.setRenderingOrder(2, (a,b)=>(a.getMesh().alphaIndex-b.getMesh().alphaIndex));
     this.edge = new StandardMaterial("Dark, unframed card stock", scene);
     this.edge.diffuseColor = Color3.FromHexString("#15170f");
     this.edge.emissiveColor = Color3.FromHexString("#0b0e09"); this.edge.specularColor.set(0, 0, 0);
     this.back = new StandardMaterial("Held card — real printed reverse", scene);
     this.back.disableLighting = true; this.back.diffuseColor.set(0, 0, 0);
     this.back.emissiveTexture = this.texture(CARD_BACK_URL); this.back.backFaceCulling = true;
+    for(const mat of [this.edge,this.back]){mat.disableDepthWrite=true;mat.depthFunction=Constants.ALWAYS;}
   }
   private texture(url: string): Texture {
     let texture = this.textures.get(url);
@@ -55,23 +64,24 @@ export class TableHand {
   }
   sync(cards: readonly HandCardState[]): void {
     const keep = new Set(cards.map(c => c.uid));
-    for (const [uid, leaf] of this.leaves) if (!keep.has(uid)) { leaf.slot.dispose(); leaf.material.dispose(); leaf.print.dispose(); this.leaves.delete(uid); }
+    for (const [uid, leaf] of this.leaves) if (!keep.has(uid)) { this.fill.includedOnlyMeshes=this.fill.includedOnlyMeshes.filter(m=>m!==leaf.visual); leaf.slot.dispose(); leaf.material.dispose(); leaf.print.dispose(); this.leaves.delete(uid); }
     this.order = cards.map(c => c.uid);
     for (const state of cards) {
       const previous = this.leaves.get(state.uid);
       if (previous) {
-        const changed=previous.state.attack!==state.attack || previous.state.health!==state.health || previous.state.index!==state.index;
+        const changed=previous.state.defId!==state.defId || previous.state.attack!==state.attack || previous.state.health!==state.health || previous.state.index!==state.index;
         previous.state = state;
-        if(changed){previous.print.dispose();previous.ready=false;previous.print=new HeldCardTexture(this.scene,state,()=>{if(this.leaves.get(state.uid)===previous)previous.ready=true;});previous.material.emissiveTexture=previous.print.texture;}
+        if(changed)previous.print.update(state);
         continue;
       }
       const slot = new TransformNode(`slotNode:${state.uid}`, this.scene); slot.parent = this.root;
       const visual = CreatePlane(`visualNode:${state.uid}`, { width: 1, height: 1.5 }, this.scene); visual.parent = slot;
       visual.isPickable = false; visual.renderingGroupId = 2; visual.metadata = { handFace: state.uid, original: state.defId };
       const mat = new StandardMaterial(`Opaque original — ${state.defId}:${state.uid}`, this.scene);
-      mat.disableLighting = true; mat.diffuseColor.set(0, 0, 0); mat.emissiveColor.set(0, 0, 0); mat.specularColor.set(0, 0, 0);
-      const print = new HeldCardTexture(this.scene, state, () => { const leaf=this.leaves.get(state.uid);if(leaf)leaf.ready=true; }); mat.emissiveTexture = print.texture;
-      visual.material = mat;
+      mat.diffuseColor.set(1, 1, 1); mat.emissiveColor.set(.10, .09, .075); mat.specularColor.set(.08, .065, .045); mat.specularPower=80;
+      mat.maxSimultaneousLights=6;mat.disableDepthWrite=true;mat.depthFunction=Constants.ALWAYS;
+      const print = new HeldCardTexture(this.scene, state, () => { const leaf=this.leaves.get(state.uid);if(leaf)leaf.ready=true; }); mat.diffuseTexture = print.texture;
+      visual.material = mat;this.fill.includedOnlyMeshes.push(visual);
       const stock = CreateBox(`Thin stock:${state.uid}`, { width: .998, height: 1.498, depth: .007 }, this.scene);
       stock.parent = visual; stock.position.z = .004; stock.material = this.edge; stock.isPickable = false; stock.renderingGroupId = 2;
       const reverse = CreatePlane(`Held reverse:${state.uid}`, { width: 1, height: 1.5 }, this.scene);
@@ -84,6 +94,12 @@ export class TableHand {
     }
     if (this.hover !== null && !keep.has(this.hover)) this.hover = null;
   }
+  whenReady(uid:number):Promise<void> {return this.leaves.get(uid)?.print.loaded??Promise.resolve();}
+  flightCard(uid:number):{world:import("@babylonjs/core/Maths/math.vector").Matrix;front:StandardMaterial;back:StandardMaterial;edge:StandardMaterial}|null {
+    const leaf=this.leaves.get(uid);if(!leaf)return null;leaf.visual.computeWorldMatrix(true);
+    return{world:leaf.visual.getWorldMatrix().clone(),front:leaf.material,back:this.back,edge:this.edge};
+  }
+  lightFlight(mesh:Mesh):()=>void {this.fill.includedOnlyMeshes.push(mesh);return()=>{this.fill.includedOnlyMeshes=this.fill.includedOnlyMeshes.filter(m=>m!==mesh);};}
   setHover(uid: number | null, x = 0, y = 0): void {
     this.hover = uid; this.pointer.x = Math.max(-1, Math.min(1, x)); this.pointer.y = Math.max(-1, Math.min(1, y));
   }
@@ -93,29 +109,39 @@ export class TableHand {
     const suspended = document.body.classList.contains("inspecting") || document.body.classList.contains("modal-open");
     this.root.setEnabled(!suspended);
     const z = 1.35, halfY = z * Math.tan(this.camera.fov / 2), halfX = halfY * width / Math.max(1, height);
-    const cardPixels = Math.min(390, Math.max(height < 460 ? 150 : 205, height * .43), width * .69);
+    const cardPixels = Math.min(360, Math.max(height < 460 ? 145 : 200, height * .42), width * .68);
     const cardWidth = cardPixels / height * 2 * halfY / 1.5;
     const available = Math.max(1.7, halfX * 1.76 / cardWidth);
     [this.lowering, this.lowerVelocity] = reduced || instant ? [lower, 0] : springStep(this.lowering, this.lowerVelocity, lower, dt, 15);
-    this.root.position.set(-halfX * .08, -halfY * (.98 + this.lowering * .73), z);
+    this.root.position.set(-halfX * .08, -halfY * (.91 + this.lowering * .56), z);
     this.root.scaling.setAll(cardWidth);
     const hovered = this.order.findIndex(uid => uid === this.hover), selected = this.order.findIndex(uid => this.leaves.get(uid)!.state.selected);
+    const wanted = hovered >= 0 ? hovered : selected;
+    // Return the previous card through its clear front corridor before lifting
+    // another. Two opposite corners never scissor through one another.
+    const returning = this.order.some((uid,i) => i !== wanted && this.leaves.get(uid)!.values[5] > .24);
+    const focused = returning ? -1 : wanted;
     this.order.forEach((uid, index) => {
       const leaf = this.leaves.get(uid)!, base = restingHandSlot(index, this.order.length, available);
-      const raised = handSlot(index, this.order.length, leaf.state.disabled ? -1 : hovered, selected, available);
-      const following = index === hovered && !leaf.state.disabled;
+      const raised = handSlot(index, this.order.length, leaf.state.disabled && !leaf.state.selected ? -1 : focused, -1, available);
+      // Once a card is chosen, keep the stock below the placement centres.
+      // The face is still clickable to cancel, but cannot cover two lanes.
+      if(document.body.classList.contains("placing")){raised.lift*=.22;raised.forward*=.22;}
+      const following = index === focused && !leaf.state.disabled;
       const targets = [base.x, base.y, base.z, base.angle, raised.x - base.x, raised.lift, raised.forward,
-        following ? -.07 - this.pointer.y * .085 : 0, following ? this.pointer.x * .12 : 0];
+        following ? -.025 - this.pointer.y * .055 : 0, following ? this.pointer.x * .075 : 0];
       targets.forEach((target, i) => {
         [leaf.values[i], leaf.velocities[i]] = reduced || instant || leaf.fresh ? [target, 0] : springStep(leaf.values[i], leaf.velocities[i], target, dt, i < 4 ? 18 : 22);
       });
       const v = leaf.values;
-      const spacing=index+1<this.order.length?restingHandSlot(index+1,this.order.length,available).x-base.x:1;
-      leaf.hitbox.scaling.x=index+1<this.order.length?Math.min(.56,spacing*.82):.92;
-      leaf.hitbox.position.x=-(1-leaf.hitbox.scaling.x)/2;
-      leaf.hitbox.scaling.y=.42;leaf.hitbox.position.y=.75*(1-.42);
+      // The entire resting face is a stable collider; its exposed moving face
+      // is part of the same native button, not a detached overlay target.
+      leaf.hitbox.scaling.setAll(1); leaf.hitbox.position.setAll(0);
       leaf.slot.position.set(v[0], v[1], v[2]); leaf.slot.rotation.z = v[3];
-      leaf.visual.position.set(v[4], v[5], v[6]); leaf.visual.rotation.set(v[7], v[8], raised.straighten * (v[5] / .64));
+      const lift=Math.max(0,Math.min(1,v[5]/1.03));
+      leaf.visual.position.set(v[4], v[5], v[6]); leaf.visual.rotation.set(v[7]*lift*lift, v[8]*lift*lift, -v[3]*lift);
+      const rank=Math.round(Math.max(0,v[5])*1000)*(this.order.length+1)*4+index*4;
+      leaf.stock.alphaIndex=rank;leaf.reverse.alphaIndex=rank+1;leaf.visual.alphaIndex=rank+2;
       leaf.print.texture.level=1+Math.max(0,v[5])*.14;
       const visible = !leaf.hidden && leaf.ready;
       leaf.visual.isVisible = visible; leaf.stock.isVisible = visible; leaf.reverse.isVisible = visible;
@@ -129,13 +155,13 @@ export class TableHand {
       mesh.computeWorldMatrix(true);
       return [[-.5, .75, 0], [.5, .75, 0], [.5, -.75, 0], [-.5, -.75, 0]].map(p => project(Vector3.TransformCoordinates(new Vector3(...p), mesh.getWorldMatrix()))) as Quad;
     };
-    return this.order.map((uid, i) => {
+    return this.order.map(uid => {
       const leaf = this.leaves.get(uid)!, raised = leaf.state.selected || this.hover === uid;
-      return { uid, hit: quad(leaf.hitbox), face: quad(leaf.visual), textureReady: leaf.ready, raised, order: raised ? 100 + i : i };
+      return { uid, hit: quad(leaf.hitbox), face: quad(leaf.visual), textureReady: leaf.ready, raised, order: leaf.visual.alphaIndex };
     });
   }
   dispose(): void {
-    this.root.dispose(); for (const leaf of this.leaves.values()) {leaf.material.dispose();leaf.print.dispose();}
+    this.fill.dispose(); this.root.dispose(); for (const leaf of this.leaves.values()) {leaf.material.dispose();leaf.print.dispose();}
     this.edge.dispose(); this.back.dispose(); for (const texture of this.textures.values()) texture.dispose(); this.leaves.clear();
   }
 }

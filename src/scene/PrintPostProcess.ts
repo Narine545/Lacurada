@@ -51,7 +51,7 @@ void main(void) {
   float grain = hash(floor(px) + floor(time * 10.0) * vec2(13.7, 7.3)) - 0.5;
   color += grain * grainAmount * 0.045;
   vec2 vignetteUV = (uv - 0.5) * vec2(1.05, 0.9);
-  float vignette = 1.0 - smoothstep(0.24, 0.75, length(vignetteUV)) * 0.75;
+  float vignette = 1.0 - smoothstep(0.24, 0.75, length(vignetteUV)) * 0.43;
   color *= vignette;
   gl_FragColor = vec4(max(color, 0.0), 1.0);
 }`;

@@ -39,7 +39,7 @@ The existing local card-back illustration is shown on the reverse.
 ## Reflective coating experiment, never image alpha
 
 **Current presentation:** coating is disabled on the gameplay hand, board and
-flight pieces while its selective placement is reconsidered. The existing
+flight pieces, aunt gifts and the collection grid while its selective placement is reconsidered. The existing
 archive/inspector experiment and eligibility data remain available for review.
 No replacement full-character overlay has been added in this pass.
 
@@ -57,8 +57,8 @@ palettes and per-card seeds come from `cardAppearance.ts`. Nothing samples or
 modifies the original image's RGB or opacity.
 
 Four registration corners attach the coating to the actual projected stock,
-including inspector tilt. Gameplay hand, table and temporary deal/summon pieces
-are explicitly excluded. The native dialog and inspector zoom viewport clip it. Text
+including inspector tilt. Gameplay hand, table, temporary deal/summon pieces, gifts and collection-grid
+cards are explicitly excluded. The native dialog and inspector zoom viewport clip it. Text
 regions are kept quiet; the reverse and original-art mode receive no coating.
 Reduced motion stops the idle light drift and unchanged frames are not redrawn;
 intentional card rotation still changes the reflection. If the extra WebGL
@@ -97,9 +97,27 @@ a robe or face to the exterior. This also clears spaces between raised arms
 and heads. The landscape Hemlet plate retains its original aspect ratio. These
 are conservative cutouts, not a claim of perfect hand-authored mattes.
 
-The full original enemy plates appear in the bestiary and interludes. The
-playing table deliberately uses a **seated shadow/eyes placeholder**, not an
-upright cutout pretending to sit or a claim of rigged character models.
+The full original enemy plates remain in the archived bestiary and interludes.
+The archived director's seated shadow/eyes placeholder is also retained. The
+production table now shows the aunt, not those enemies.
+
+## The aunt's room and table
+
+`src/assets/visit/room.webp` is a locally generated **illustrated sitting-room
+matte** (1280×720): the aunt seated opposite, evening window, books and a shaded
+lamp. It is mapped onto the far room surface, with quiet outer wall extensions.
+It is not a rigged, lip-synced or animated character model. The picture includes
+a painted tabletop; the real foreground walnut geometry covers that region.
+No animated opposing hands or actions were added.
+
+`walnut.webp` (1024×1024) is generated wood colour, not a card-art alteration.
+`walnut-normal.webp` is a derived lossless surface-normal map. The close table's
+rounded edge/apron, legs, sculpted candle wax, fluted holders, interlocked chain,
+hollow bell and clapper are custom mesh profiles. Flame opacity belongs only to
+its separately painted envelope, never to a card illustration. These three
+small runtime room/table assets are separate from the original-art manifest.
+Generated working masters and visual diagnostics stay in ignored `.artifacts/`.
+
 
 ## Reproduction
 

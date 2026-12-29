@@ -1,77 +1,120 @@
 import type { Scene } from "@babylonjs/core/scene";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
-import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
-import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
-import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
-import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
-import type { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
-import { material, textureFromCanvas } from "./RitualChamber";
+import { PointLight } from "@babylonjs/core/Lights/pointLight";
+import { material, textureFromCanvas, type RitualChamber } from "./RitualChamber";
 import { canvas } from "./textures";
-import { mulberry32 } from "../game/types";
-import { SCALE_POSITION, SCALE_PLAQUE, BELL_AREA } from "./tableLayout";
+import { cord, ovalPath, turned } from "./craftedGeometry";
+import { CANDLE_POSITIONS, BELL_AREA } from "./tableLayout";
+import { advanceBell, pullBell, restingBell } from "./bellPhysics";
+import { springStep } from "./handLayout";
+import { candleFlame } from "./candleFlame";
 
-/** Quiet foreground objects with actual depth: a brass balance and a desk bell.
- * The controls above them remain native DOM buttons/meters. */
+interface LifeCandle { root: TransformNode; wax: TransformNode; flame: TransformNode; light: PointLight; height: number; life: number; velocity: number; target: number; phase: number }
+/** Profiled, hollow metalwork, sculpted wax and an articulated hanging bell.
+ * No decorative balance, graph plaque, desktop bell or duplicate life gauge. */
 export class TableFurniture {
-  private beam: TransformNode;
-  private pans: TransformNode[]=[];
+  private candles: LifeCandle[]=[];
+  private links: Mesh[]=[];
   private bell: TransformNode;
-  private scale=0;
-  private angle=0;
-  private ringing=0;
-  constructor(private scene: Scene) {
-    const brass=material(scene,"Tarnished warm brass","#71502c",.02);
-    const [metalCanvas, metalContext]=canvas(256), noise=mulberry32(2718), pixels=metalContext.createImageData(256,256);
+  private pullChain: TransformNode;
+  private pullLinks: Mesh[]=[];
+  private clapper: TransformNode;
+  private state=restingBell();
+  private time=0;
+  constructor(private scene:Scene,private room:RitualChamber) {
+    const brass=material(scene,"Aged brass — polished at the touched edges","#94764a",.025);
+    brass.specularColor=Color3.FromHexString("#c3ac80");brass.specularPower=90;brass.roughness=.30;brass.backFaceCulling=false;
+    const [image,ctx]=canvas(256),pixels=ctx.createImageData(256,256);
     for(let y=0;y<256;y++)for(let x=0;x<256;x++){
-      const k=.75+.15*Math.sin(x*.07)+.06*Math.sin(y*1.7)+(noise()-.5)*.13,i=(y*256+x)*4;
-      pixels.data[i]=100*k;pixels.data[i+1]=84*k;pixels.data[i+2]=58*k;pixels.data[i+3]=255;
+      const n=.84+.055*Math.sin(x*.17+y*.12)+.07*Math.sin(y*2.1)+.025*Math.sin(x*2.7+y*3.4),i=(y*256+x)*4;
+      pixels.data[i]=230*n;pixels.data[i+1]=213*n;pixels.data[i+2]=176*n;pixels.data[i+3]=255;
     }
-    metalContext.putImageData(pixels,0,0);brass.diffuseTexture=textureFromCanvas(scene,metalCanvas,"Brushed, oxidised brass");
-    brass.specularColor=Color3.FromHexString("#2f2515"); brass.specularPower=56; brass.roughness=.28;
-    const dark=material(scene,"Dark bell plinth","#241e17",.04), edge=material(scene,"Ivory scale plaque","#93886c",.015);
-    const metal=(name:string,x:number,y:number,z:number,diameter:number,height:number,mat:StandardMaterial=brass) => {
-      const mesh=CreateCylinder(name,{diameter,height,tessellation:16},scene);mesh.position.set(x,y,z);mesh.material=mat;mesh.isPickable=false;return mesh;
-    };
-    // World +X is the Reader's LEFT. Both decks are across on world -X.
-    const sx=SCALE_POSITION.x, sz=SCALE_POSITION.z, bx=BELL_AREA.x, bz=BELL_AREA.z;
-    metal("Balance foot",sx,.11,sz,.64,.16);
-    metal("Balance stem",sx,.85,sz,.065,1.4);
-    for(const y of [.34,.47,1.44]) metal("Turned brass collar",sx,y,sz,.14,.045);
-    const finial=CreateSphere("Balance finial",{diameter:.18,segments:12},scene);finial.position.set(sx,1.62,sz);finial.material=brass;finial.isPickable=false;
-    this.beam=new TransformNode("Balance beam — five lives either way",scene);this.beam.position.set(sx,1.49,sz);
-    const arm=CreateBox("Weighted balance arm",{width:1.55,height:.045,depth:.055},scene);arm.parent=this.beam;arm.material=brass;arm.isPickable=false;
-    for(const sign of [-1,1]){
-      const pan=new TransformNode("Suspended balance pan",scene);pan.parent=this.beam;pan.position.x=sign*.68;this.pans.push(pan);
-      for(const dx of [-.14,.14]){
-        const chain=metal("Fine balance chain",0,0,0,.012,.57);chain.parent=pan;chain.position.set(dx,-.29,0);
+    ctx.putImageData(pixels,0,0);brass.diffuseTexture=textureFromCanvas(scene,image,"Fine brushed patina, not flat yellow metal");
+    const dark=material(scene,"Oxidation inside the bell","#3b2b1b",.015);dark.specularColor.set(.07,.05,.025);
+    const wick=material(scene,"Braided charred cotton","#272019",.01);
+    const wax=material(scene,"Ivory beeswax","#e1c997",.04);wax.specularColor.set(.15,.12,.07);wax.specularPower=45;
+    const roseWax=material(scene,"Honey beeswax","#bf9963",.04);roseWax.specularColor.set(.12,.09,.05);roseWax.specularPower=40;
+    for(const[who,pos]of Object.entries(CANDLE_POSITIONS)){
+      const root=new TransformNode(`${who} life candle`,scene);root.position.set(pos[0],pos[1],pos[2]);
+      const holder=turned(`${who}: fluted candle holder, rolled saucer and turned stem`,scene,
+        [[0,0],[.25,.008],[.34,.022],[.36,.045],[.355,.065],[.31,.08],[.22,.095],[.13,.13],[.08,.18],[.075,.24],[.11,.27],[.14,.28],[.145,.31],[.12,.33],[0,.33]],64,
+        (r,y,a)=>r*(1+(y>.09 && y<.28?.035: .008)*Math.cos(a*16)));
+      holder.parent=root;holder.material=brass;holder.receiveShadows=true;room.shadow.addShadowCaster(holder);
+      const body=new TransformNode(`${who}: slowly consumed wax`,scene);body.parent=root;body.position.y=.31;
+      const h=who==="player"?.82:1.05,mat=who==="player"?wax:roseWax;
+      const candle=turned(`${who}: individually sculpted beeswax`,scene,
+        [[0,0],[.15,0],[.155,.025],[.149,h*.24],[.151,h*.56],[.148,h*.86],[.15,h-.045],[.135,h+.007],[.115,h+.022],[.085,h-.018],[.025,h-.027],[0,h-.027]],72,
+        (r,y,a)=>r*(1+.018*Math.sin(a*7+y*14)+.012*Math.sin(a*13-y*22)));
+      candle.parent=body;candle.material=mat;candle.receiveShadows=true;room.shadow.addShadowCaster(candle);
+      for(let i=0;i<9;i++){
+        const a=i*2.399,depth=.12+(Math.sin(i*4.13)+1)*h*.21;
+        const path=Array.from({length:14},(_,j)=>{const t=j/13,r=.15+.011*Math.sin(t*Math.PI),angle=a+Math.sin(t*4+i)*.035;return new Vector3(Math.cos(angle)*r,h-.006-t*depth,Math.sin(angle)*r);});
+        const drip=cord(`${who}: hardened wax tear ${i+1}`,scene,path,.012+(i%3)*.003,8);drip.parent=body;drip.material=mat;
       }
-      const dish=CreateCylinder("Shallow brass weighing dish",{diameterTop:.48,diameterBottom:.27,height:.065,tessellation:20},scene);
-      dish.parent=pan;dish.position.y=-.60;dish.material=brass;dish.isPickable=false;
-      for(let i=0;i<3;i++){
-        const tooth=CreateCylinder("Tooth on the balance",{diameterTop:.025,diameterBottom:.075,height:.13,tessellation:5},scene);
-        tooth.parent=pan;tooth.position.set((i-1)*.09,-.49,(i%2-.5)*.08);tooth.rotation.z=(i-1)*.4;tooth.material=edge;tooth.isPickable=false;
-      }
+      const pool=turned(`${who}: recessed liquid wax pool`,scene,[[0,h-.024],[.075,h-.024],[.085,h-.020],[.08,h-.016],[0,h-.016]],48);pool.parent=body;pool.material=mat;
+      const cotton=cord(`${who}: bent braided wick`,scene,[new Vector3(0,h-.02,0),new Vector3(.008,h+.025,0),new Vector3(-.002,h+.052,.008)],.010,8);cotton.parent=body;cotton.material=wick;
+      const flame=new TransformNode(`${who}: living flame`,scene);flame.parent=root;flame.position.y=.31+h+.025;
+      const lightEnvelope=candleFlame(scene,who);lightEnvelope.parent=flame;room.glow.addIncludedOnlyMesh(lightEnvelope);
+      const light=new PointLight(`${who}: real candle light`,new Vector3(pos[0],.31+h+.10,pos[2]),scene);light.diffuse=Color3.FromHexString("#ffc477");light.intensity=.36;light.range=4;
+      this.candles.push({root,wax:body,flame,light,height:h,life:1,velocity:0,target:1,phase:who==="player"?0:2.8});
     }
-    const plaque=CreateBox("The ten notches plaque",{width:1.58,height:.025,depth:.77},scene);plaque.position.set(SCALE_PLAQUE.x,.027,SCALE_PLAQUE.z);plaque.material=dark;plaque.isPickable=false;
-    const bellBase=CreateCylinder("Bell's dark wooden foot",{diameter:1.0,height:.11,tessellation:32},scene);bellBase.position.set(bx,.08,bz);bellBase.material=dark;bellBase.isPickable=false;
-    this.bell=new TransformNode("The Reader's brass bell",scene);this.bell.position.set(bx,.16,bz);
-    const skirt=CreateCylinder("Bell skirt",{diameterTop:.40,diameterBottom:.79,height:.30,tessellation:32},scene);skirt.parent=this.bell;skirt.position.y=.15;skirt.material=brass;skirt.isPickable=false;
-    const dome=CreateSphere("Bell dome",{diameter:.43,slice:.5,segments:24},scene);dome.parent=this.bell;dome.position.y=.29;dome.material=brass;dome.isPickable=false;
-    const lip=CreateTorus("Worn lip of the bell",{diameter:.77,thickness:.045,tessellation:32},scene);lip.parent=this.bell;lip.position.y=.015;lip.material=brass;lip.isPickable=false;
-    const knob=CreateSphere("Bell button",{diameter:.12,segments:12},scene);knob.parent=this.bell;knob.position.y=.57;knob.material=brass;knob.isPickable=false;
-    // A closed book is a book, not a second, decorative duplicate of the hand.
-    const pages=material(scene,"Closed book page edges","#655c43",.04),leather=material(scene,"Worn green book leather","#283126",.05);
-    for(const [y,w,d,h,mat] of [[.10,1.04,.69,.12,pages],[.03,1.10,.75,.035,leather],[.18,1.10,.75,.035,leather]] as const){
-      const book=CreateBox("Closed ledger",{width:w,height:h,depth:d},scene);book.position.set(4.8,y,-2.9);book.rotation.y=-.13;book.material=mat;book.isPickable=false;
+    // Every link has a real aperture and alternates through its neighbour.
+    for(let i=0;i<29;i++){
+      const link=cord(`Ceiling chain: interlocked oval ${i+1}`,scene,ovalPath(.033,.057,24),.008,8,true);link.material=brass;this.links.push(link);
     }
+    this.bell=new TransformNode("Hanging bell — pendulum mass",scene);
+    const body=turned("Hollow hand bell — continuous swept profile and rolled lip",scene,
+      [[0,0],[.045,-.015],[.066,-.04],[.064,-.10],[.095,-.12],[.135,-.18],[.151,-.27],[.175,-.38],[.228,-.49],[.294,-.555],[.324,-.57],[.331,-.59],[.322,-.614],[.298,-.62],
+       [.282,-.604],[.279,-.578],[.221,-.52],[.164,-.42],[.129,-.28],[.107,-.195],[.075,-.16],[.028,-.135],[0,-.135]],96);
+    body.parent=this.bell;body.material=brass;room.shadow.addShadowCaster(body);
+    const loop=cord("Bell crown eyelet",scene,ovalPath(.045,.067),.014,10,true);loop.parent=this.bell;loop.position.y=.045;loop.material=brass;
+    for(const y of[-.27,-.31,-.525]){
+      const band=turned("Fine chased moulding around the bell",scene,[[.153,y+.007],[.161,y],[.153,y-.009]],80,(r,_y,a)=>r+.002*Math.cos(a*64));
+      if(y<-.4)band.scaling.x=band.scaling.z=1.72;band.parent=this.bell;band.material=brass;
+    }
+    this.clapper=new TransformNode("Separately suspended clapper",scene);this.clapper.parent=this.bell;this.clapper.position.y=-.17;
+    const tongue=turned("Bell tongue with pear-shaped striking weight",scene,[[0,0],[.015,0],[.013,-.28],[.040,-.32],[.052,-.36],[.042,-.405],[0,-.42]],36);tongue.parent=this.clapper;tongue.material=dark;
+    // The small reachable chain belongs to the clapper. It visibly tensions
+    // down first, then releases; no invented arm reaches into the scene.
+    this.pullChain=new TransformNode("Reachable pull-chain below the bell",scene);this.pullChain.parent=this.bell;this.pullChain.position.y=-.59;
+    for(let i=0;i<8;i++){
+      const link=cord(`Pull-chain: closed oval ${i+1}`,scene,ovalPath(.017,.033,20),.0055,8,true);link.parent=this.pullChain;link.position.y=-i*.052;link.rotation.y=i%2*Math.PI/2;link.material=brass;this.pullLinks.push(link);
+    }
+    const handle=cord("Polished finger ring at the end of the pull-chain",scene,ovalPath(.046,.061,32),.010,10,true);handle.parent=this.pullChain;handle.position.y=-.47;handle.material=brass;
+    this.bell.metadata={hangingBell:true,physics:"damped-pendulum-with-clapper"};this.update(0,true);
   }
-  setScale(value:number): void { this.scale=Math.max(-5,Math.min(5,value)); }
-  ring(): void { this.ringing=1; }
-  update(dt:number,reduced:boolean): void {
-    this.angle+=(this.scale*.042-this.angle)*(reduced?1:1-Math.exp(-dt*7));
-    this.beam.rotation.z=this.angle;for(const pan of this.pans)pan.rotation.z=-this.angle;
-    this.ringing=Math.max(0,this.ringing-dt*2.7);
-    this.bell.rotation.z=reduced?0:Math.sin(this.ringing*33)*this.ringing*.06;
+  setScale(value:number):void {
+    const scale=Math.max(-5,Math.min(5,value));this.candles[0].target=(5+Math.min(0,scale))/5;this.candles[1].target=(5-Math.max(0,scale))/5;
+  }
+  ring():void {pullBell(this.state);}
+  getBellCorners():Vector3[]{
+    this.bell.computeWorldMatrix(true);return[[.43,.08,0],[-.43,.08,0],[-.43,-1.22,0],[.43,-1.22,0]].map(p=>Vector3.TransformCoordinates(new Vector3(...p),this.bell.getWorldMatrix()));
+  }
+  update(dt:number,reduced:boolean):void {
+    this.time+=dt;if(reduced)this.state=restingBell();else advanceBell(this.state,dt);
+    const angle=this.state.angle,stretch=this.state.stretch,length=2.55;
+    this.links.forEach((link,i)=>{
+      const t=(i+.5)/29,d=t*length,a=angle*(.84+.16*t);
+      link.position.set(BELL_AREA.x+Math.sin(a)*d,4.4-Math.cos(a)*d-stretch*t*t,BELL_AREA.z+Math.sin(angle*.6)*d*.10);
+      link.rotation.set(0,(i%2)*Math.PI/2,-a);
+    });
+    this.bell.position.set(BELL_AREA.x+Math.sin(angle)*length,4.4-Math.cos(angle)*length-stretch,BELL_AREA.z+Math.sin(angle*.6)*length*.10);
+    this.bell.rotation.set(0,0,-angle);this.clapper.rotation.z=this.state.clapper;
+    const pull=Math.max(0,stretch)*2.4;
+    this.pullChain.position.y=-.59-pull;this.pullChain.rotation.z=this.state.clapper*.32-angle*.2;
+    this.pullLinks.forEach((link,i)=>{link.position.x=Math.sin(i*.45)*Math.min(.025,Math.abs(this.state.velocity)*.025);});
+    this.candles.forEach(c=>{
+      [c.life,c.velocity]=reduced?[c.target,0]:springStep(c.life,c.velocity,c.target,dt,6);
+      const height=.2+c.life*.8,alive=c.life>.018;
+      c.wax.scaling.y=height;c.flame.position.y=.31+c.height*height+.025;c.flame.setEnabled(alive);
+      const flicker=reduced?1:1+Math.sin(this.time*9+c.phase)*.032+Math.sin(this.time*17+c.phase)*.017;
+      c.flame.scaling.set(.96/flicker,flicker,1);c.flame.rotation.z=reduced?0:Math.sin(this.time*4+c.phase)*.035;
+      c.light.position.y=c.flame.position.y+.08;c.light.intensity=alive?.36*flicker*(.45+c.life*.55):0;
+      c.root.metadata={lifeCandle:true,remaining:Math.round(c.target*5),max:5};
+    });
+    this.scene.metadata={...this.scene.metadata,bell:{angle:this.state.angle,clapper:this.state.clapper,stretch:this.state.stretch,pullExtension:pull}};
   }
 }

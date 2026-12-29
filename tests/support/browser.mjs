@@ -72,7 +72,9 @@ export async function foilAligned(page) {
 export async function ready(page, { reduced = true } = {}) {
   const errors = watchErrors(page);
   await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
-  await page.goto('/', { waitUntil: 'networkidle' });
+  // The archived campaign still has independent rules/progression regressions.
+  // New default-entry coverage lives in aunt-visit.spec.mjs.
+  await page.goto('/?legacy', { waitUntil: 'networkidle' });
   await expect(page.locator('body')).toHaveClass(/ready/, { timeout: 90_000 });
   await page.evaluate(() => document.fonts.ready);
   await idle(page);
@@ -80,11 +82,33 @@ export async function ready(page, { reduced = true } = {}) {
   await page.waitForFunction(()=>[...document.querySelectorAll("#hand .hcard")].every(n=>n.dataset.textureReady==="true"));
   return errors;
 }
+/** Click an actually exposed part of the physical face. In a compressed fan
+ * the centre of a native button can correctly be hidden by its neighbour. We
+ * never force a click, dispatch an event, or choose an invisible bottom strip. */
+export async function handPoint(page, uid) {
+  await page.waitForFunction(uid=>{
+    const node=document.querySelector(`#hand [data-uid="${uid}"]`);return node && !node.disabled && node.dataset.textureReady==='true';
+  },uid);
+  const target=await page.waitForFunction(uid=>{
+    const node=document.querySelector(`#hand [data-uid="${uid}"]`),q=[...node.querySelectorAll('.card-registration > i')].map(n=>{const r=n.getBoundingClientRect();return{x:r.x,y:r.y};});
+    for(const v of[.4,.2,.6,.8,.1])for(const u of[.5,.35,.2,.1,.75,.9]){
+      const x=(q[0].x*(1-u)+q[1].x*u)*(1-v)+(q[3].x*(1-u)+q[2].x*u)*v,y=(q[0].y*(1-u)+q[1].y*u)*(1-v)+(q[3].y*(1-u)+q[2].y*u)*v;
+      if(x<4 || x>innerWidth-4 || y<4 || y>innerHeight-28)continue;
+      if(document.elementFromPoint(x,y)?.closest('#hand [data-uid]')===node)return{x,y};
+    }
+    return false;
+  },uid,{timeout:10_000});
+  const point=await target.jsonValue();await target.dispose();return point;
+}
+export async function clickHand(page,uid,{touch=false}={}) {
+  const point=await handPoint(page,uid);
+  if(touch)await page.touchscreen.tap(point.x,point.y);else await page.mouse.click(point.x,point.y);
+}
 export async function summon(page, uid, lane, sacrifices = []) {
-  await page.locator(`#hand [data-uid="${uid}"]`).click();
+  await clickHand(page,uid);await viewReady(page,"field");
   for (const id of sacrifices) await page.locator(`#board [data-unit-uid="${id}"]`).click();
   await page.locator(`[data-place="${lane}"]`).click();
-  await idle(page);
+  await idle(page);await viewReady(page,"seated");
 }
 export async function restartSeed(page, seed) {
   await page.locator('#btnRestart').click();
