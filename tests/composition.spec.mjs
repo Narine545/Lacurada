@@ -35,7 +35,7 @@ test('the stationary table fills all seventeen windows and the one 3D fan stays 
   test.setTimeout(240_000);const errors=await ready(page);
   for(const[width,height]of[[2560,1440],[1920,1080],[1920,600],[1440,900],[1366,768],[1280,720],[1024,768],[1024,600],[980,490],[960,540],[820,1180],[768,1024],[768,480],[640,360],[390,844],[360,640],[320,568]]){
     await page.setViewportSize({width,height});await layoutReady(page);assertComposition(await composition(page),width,height);
-    if([980,390,320].includes(width))await page.screenshot({path:`.artifacts/seated-responsive-${width}x${height}.png`});
+    if([980,390,320].includes(width))await page.screenshot({timeout:90_000,path:`.artifacts/seated-responsive-${width}x${height}.png`});
   }
   expect(errors).toEqual([]);
 });
@@ -53,7 +53,7 @@ for(const[width,height]of[[320,568],[640,360]])test(`blood, bone summons, right 
   await summon(page,ember.uid,1);await summon(page,huntress.uid,1,[ember.uid]);await ringBell(page);await viewReady(page,'decks');
   await page.locator('#btnDrawSide').click();await idle(page);await viewReady(page,'seated');
   const next=(await saved(page)).combat.hand.find(c=>c.defId==='ember');await summon(page,next.uid,0);await summon(page,paladin.uid,1,[huntress.uid,next.uid]);await summon(page,digger.uid,0);
-  await expect(page.locator('#playerRow .lane-unit')).toHaveCount(2);await expect(page.locator('#boneCount')).toHaveText('1');await page.screenshot({path:`.artifacts/seated-playing-${width}x${height}.png`});
+  await expect(page.locator('#playerRow .lane-unit')).toHaveCount(2);await expect(page.locator('#boneCount')).toHaveText('1');await page.screenshot({timeout:90_000,path:`.artifacts/seated-playing-${width}x${height}.png`});
   await page.locator('#playerLane0 .lane-unit').click();await expect(page.locator('#dialogTitle')).toHaveText('Могильщица');await page.keyboard.press('Escape');await ringBell(page);expect((await saved(page)).combat.turn).toBe(3);expect(await page.evaluate(()=>scrollY)).toBe(0);expect(errors).toEqual([]);
 });
 
@@ -63,20 +63,20 @@ test('hover lifts the real mesh above a complete, continuous native hit region w
   // Use the actually exposed part of the stock, not a point below the viewport.
   const x=before.x+before.width*.45,y=Math.min(850,before.y+before.height*.3);
   await page.mouse.move(x,y);
-  await page.waitForFunction(uid=>window.__lacuradaScene.getMeshByName(`visualNode:${uid}`).position.y>.98,uid);
+  await page.waitForFunction(uid=>window.__lacuradaScene.getMeshByName(`visualNode:${uid}`).position.y>1.78,uid);
   for(let i=0;i<5;i++){await page.mouse.move(x,y+i);expect(await card.evaluate(n=>n.matches(':hover'))).toBe(true);}
   expect(await collider()).toEqual(rest);expect((await card.boundingBox()).y).toBeLessThan(before.y-80);
   const pose=await page.evaluate(uid=>{const s=window.__lacuradaScene,m=s.getMeshByName(`visualNode:${uid}`),h=s.getMeshByName(`hitboxMesh:${uid}`);return{lift:m.position.y,forward:m.position.z,hitY:h.position.y,faceCount:s.meshes.filter(m=>m.metadata?.handFace===uid).length};},uid);
-  expect(pose.lift).toBeGreaterThan(.98);expect(pose.forward).toBeLessThan(-.3);expect(pose.hitY).toBe(0);expect(pose.faceCount).toBe(1);
+  expect(pose.lift).toBeGreaterThan(1.78);expect(pose.forward).toBeLessThan(-.3);expect(pose.hitY).toBe(0);expect(pose.faceCount).toBe(1);
   expect(await card.locator('.card-heading').evaluate(n=>getComputedStyle(n).opacity)).toBe('0');
   await card.click();await expect(card).toHaveAttribute('aria-pressed','true');await page.keyboard.press('Escape');await expect(card).toHaveAttribute('aria-pressed','false');await viewReady(page,'seated');
-  await expect(page.locator('#tooltip')).toBeHidden();await page.locator('#endTurn').focus();await card.focus();await expect(card).toBeFocused();await expect(page.locator('#tooltip')).toBeHidden();expect(await page.evaluate(()=>scrollY)).toBe(0);expect(errors).toEqual([]);
+  await expect(page.locator('#tooltip')).toBeHidden();await page.locator('#endTurn').focus();await card.focus();await expect(card).toBeFocused();await expect(page.locator('#tooltip')).toBeVisible();await expect(page.locator('#tooltip .guide-label')).toContainText('БЕЗ ЖЕРТВ');expect(await page.evaluate(()=>scrollY)).toBe(0);expect(errors).toEqual([]);
 });
 
 test('all 201 live 3D titles and archive names, sigils and stats fit their own stock',async({page})=>{
   test.setTimeout(180_000);const errors=await ready(page);
   const titles=await page.evaluate(async()=>{
-    const[{CARDS},{heldTitle}]=await Promise.all([import('/src/game/cards.ts'),import('/src/scene/HeldCardTexture.ts')]),ctx=document.createElement('canvas').getContext('2d');
+    const[{CARDS},{heldTitle,cardPrintFonts}]=await Promise.all([import('/src/game/cards.ts'),import('/src/scene/HeldCardTexture.ts')]),ctx=document.createElement('canvas').getContext('2d');await cardPrintFonts();
     return Object.values(CARDS).filter(card=>{const t=heldTitle(ctx,card.name);return t.lines.length>2 || t.lines.some(line=>ctx.measureText(line).width>438);}).map(c=>c.id);
   });expect(titles).toEqual([]);
   await page.evaluate(async()=>{

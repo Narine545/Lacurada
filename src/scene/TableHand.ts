@@ -12,7 +12,7 @@ import { Constants } from "@babylonjs/core/Engines/constants";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { CARD_BACK_URL } from "./textures";
 import { HeldCardTexture } from "./HeldCardTexture";
-import { handSlot, restingHandSlot, springStep } from "./handLayout";
+import { HAND_LIFT, handPaintOrder, handSlot, handScreenY, readingHandPose, restingHandSlot, springStep } from "./handLayout";
 import type { Quad, Point } from "../ui/projective";
 
 export interface HandCardState { uid: number; defId: string; selected: boolean; disabled: boolean; attack: number; health: number; index: number }
@@ -72,6 +72,7 @@ export class TableHand {
         const changed=previous.state.defId!==state.defId || previous.state.attack!==state.attack || previous.state.health!==state.health || previous.state.index!==state.index;
         previous.state = state;
         if(changed)previous.print.update(state);
+        previous.print.setDetail(cards.length<=12 || state.uid===this.hover ? 2 : 1);
         continue;
       }
       const slot = new TransformNode(`slotNode:${state.uid}`, this.scene); slot.parent = this.root;
@@ -80,7 +81,7 @@ export class TableHand {
       const mat = new StandardMaterial(`Opaque original — ${state.defId}:${state.uid}`, this.scene);
       mat.diffuseColor.set(1, 1, 1); mat.emissiveColor.set(.10, .09, .075); mat.specularColor.set(.08, .065, .045); mat.specularPower=80;
       mat.maxSimultaneousLights=6;mat.disableDepthWrite=true;mat.depthFunction=Constants.ALWAYS;
-      const print = new HeldCardTexture(this.scene, state, () => { const leaf=this.leaves.get(state.uid);if(leaf)leaf.ready=true; }); mat.diffuseTexture = print.texture;
+      const print = new HeldCardTexture(this.scene, state, () => { const leaf=this.leaves.get(state.uid);if(leaf)leaf.ready=true; }, cards.length<=12 ? 2 : 1); mat.diffuseTexture = print.texture;
       visual.material = mat;this.fill.includedOnlyMeshes.push(visual);
       const stock = CreateBox(`Thin stock:${state.uid}`, { width: .998, height: 1.498, depth: .007 }, this.scene);
       stock.parent = visual; stock.position.z = .004; stock.material = this.edge; stock.isPickable = false; stock.renderingGroupId = 2;
@@ -89,7 +90,7 @@ export class TableHand {
       reverse.material = this.back; reverse.isPickable = false; reverse.renderingGroupId = 2;
       const hitbox = CreatePlane(`hitboxMesh:${state.uid}`, { width: 1, height: 1.5 }, this.scene);
       hitbox.parent = slot; hitbox.visibility = 0; hitbox.isPickable = true; hitbox.metadata = { handHit: state.uid };
-      const leaf: Leaf = { state, slot, visual, hitbox, stock, reverse, material: mat, print, ready: false, hidden: false, fresh: true, values: Array(9).fill(0), velocities: Array(9).fill(0) };
+      const leaf: Leaf = { state, slot, visual, hitbox, stock, reverse, material: mat, print, ready: false, hidden: false, fresh: true, values: Array(10).fill(0), velocities: Array(10).fill(0) };
       this.leaves.set(state.uid, leaf);
     }
     if (this.hover !== null && !keep.has(this.hover)) this.hover = null;
@@ -101,7 +102,9 @@ export class TableHand {
   }
   lightFlight(mesh:Mesh):()=>void {this.fill.includedOnlyMeshes.push(mesh);return()=>{this.fill.includedOnlyMeshes=this.fill.includedOnlyMeshes.filter(m=>m!==mesh);};}
   setHover(uid: number | null, x = 0, y = 0): void {
-    this.hover = uid; this.pointer.x = Math.max(-1, Math.min(1, x)); this.pointer.y = Math.max(-1, Math.min(1, y));
+    this.hover = uid;
+    if(this.order.length>12)for(const[id,leaf]of this.leaves)leaf.print.setDetail(id===uid?2:1);
+    this.pointer.x = Math.max(-1, Math.min(1, x)); this.pointer.y = Math.max(-1, Math.min(1, y));
   }
   setVisible(uid: number, visible: boolean): void { const leaf = this.leaves.get(uid); if (leaf) leaf.hidden = !visible; }
 
@@ -116,20 +119,37 @@ export class TableHand {
     this.root.position.set(-halfX * .08, -halfY * (.91 + this.lowering * .56), z);
     this.root.scaling.setAll(cardWidth);
     const hovered = this.order.findIndex(uid => uid === this.hover), selected = this.order.findIndex(uid => this.leaves.get(uid)!.state.selected);
-    const wanted = hovered >= 0 ? hovered : selected;
+    const wanted = hovered >= 0 && !this.leaves.get(this.order[hovered])!.state.disabled ? hovered : selected;
     // Return the previous card through its clear front corridor before lifting
     // another. Two opposite corners never scissor through one another.
     const returning = this.order.some((uid,i) => i !== wanted && this.leaves.get(uid)!.values[5] > .24);
-    const focused = returning ? -1 : wanted;
+    const focused = returning ? -1 : wanted, placing = document.body.classList.contains("placing");
+    const space = {height, halfY, cardWidth, rootY:this.root.position.y, depth:z, localZ:0, tilt:this.root.rotation.x};
+    const readingBottom = focused < 0 || placing ? height : Math.min(...this.order.map((_,i)=>{
+      const rest=restingHandSlot(i,this.order.length,available);
+      return handScreenY(rest.y+.75*Math.cos(rest.angle)+.5*Math.abs(Math.sin(rest.angle)),{...space,localZ:rest.z});
+    })) - 17;
     this.order.forEach((uid, index) => {
       const leaf = this.leaves.get(uid)!, base = restingHandSlot(index, this.order.length, available);
       const raised = handSlot(index, this.order.length, leaf.state.disabled && !leaf.state.selected ? -1 : focused, -1, available);
       // Once a card is chosen, keep the stock below the placement centres.
       // The face is still clickable to cancel, but cannot cover two lanes.
-      if(document.body.classList.contains("placing")){raised.lift*=.22;raised.forward*=.22;}
+      let readingScale=1;
+      if(placing){raised.lift*=.22;raised.forward*=.22;}
+      else if(index===focused){
+        const pose=readingHandPose({...space,localZ:base.z+raised.forward},width<700 && height>width?124:height<470?68:112,readingBottom,width);
+        raised.lift=pose.y-base.y;readingScale=pose.scale;
+      }
+      if(index===focused){
+        // At a narrow viewport or the edge of a long fan, read the WHOLE
+        // piece inside the window instead of enlarging it past a screen edge.
+        const faceZ=z+((base.y+raised.lift)*Math.sin(space.tilt)+(base.z+raised.forward)*Math.cos(space.tilt))*cardWidth;
+        const half=halfX*Math.max(.1,1-24/width)*faceZ/z/cardWidth,centre=halfX*.08/cardWidth,pad=.64*readingScale;
+        raised.x=Math.max(centre-half+pad,Math.min(centre+half-pad,raised.x));
+      }
       const following = index === focused && !leaf.state.disabled;
       const targets = [base.x, base.y, base.z, base.angle, raised.x - base.x, raised.lift, raised.forward,
-        following ? -.025 - this.pointer.y * .055 : 0, following ? this.pointer.x * .075 : 0];
+        following ? -.025 - this.pointer.y * .055 : 0, following ? this.pointer.x * .075 : 0, readingScale];
       targets.forEach((target, i) => {
         [leaf.values[i], leaf.velocities[i]] = reduced || instant || leaf.fresh ? [target, 0] : springStep(leaf.values[i], leaf.velocities[i], target, dt, i < 4 ? 18 : 22);
       });
@@ -138,11 +158,17 @@ export class TableHand {
       // is part of the same native button, not a detached overlay target.
       leaf.hitbox.scaling.setAll(1); leaf.hitbox.position.setAll(0);
       leaf.slot.position.set(v[0], v[1], v[2]); leaf.slot.rotation.z = v[3];
-      const lift=Math.max(0,Math.min(1,v[5]/1.03));
-      leaf.visual.position.set(v[4], v[5], v[6]); leaf.visual.rotation.set(v[7]*lift*lift, v[8]*lift*lift, -v[3]*lift);
-      const rank=Math.round(Math.max(0,v[5])*1000)*(this.order.length+1)*4+index*4;
+      const lift=Math.max(0,Math.min(1,v[5]/HAND_LIFT));
+      const c=Math.cos(v[3]),s=Math.sin(v[3]);
+      // Lift along the camera's up axis, not the rotated slot's diagonal.
+      leaf.visual.scaling.setAll(v[9]);
+      leaf.visual.position.set(v[4]*c+v[5]*s, -v[4]*s+v[5]*c, v[6]); leaf.visual.rotation.set(v[7]*lift*lift, v[8]*lift*lift, -v[3]*lift);
+      // The card slides OUT from beneath its right neighbour, then back
+      // UNDER it. Raising never promotes a mesh to a different paint layer.
+      // Its reading pose fully clears the fan, so no title is hidden there.
+      const rank=handPaintOrder(index);
       leaf.stock.alphaIndex=rank;leaf.reverse.alphaIndex=rank+1;leaf.visual.alphaIndex=rank+2;
-      leaf.print.texture.level=1+Math.max(0,v[5])*.14;
+      leaf.print.texture.level=1+lift*.14;
       const visible = !leaf.hidden && leaf.ready;
       leaf.visual.isVisible = visible; leaf.stock.isVisible = visible; leaf.reverse.isVisible = visible;
       leaf.hitbox.isPickable = !leaf.state.disabled && !suspended;

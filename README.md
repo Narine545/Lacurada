@@ -92,8 +92,27 @@ are documented in **[docs/RULES.md](docs/RULES.md)**.
 - **One opaque 3D hand:** camera-relative stock, genuine reverse and runtime
   rules ink on each face. Delta-time springs contract the fan as it grows; a
   strong lift, straightening and neighbour spacing make browsing legible. The
-  previous card lowers before the next rises. Choosing a lane lowers the hand
-  enough to leave placement centres usable.
+  previous card lowers before the next rises. A card keeps its stack rank for
+  the entire rise and return, sliding out from, and back beneath, its neighbour
+  rather than changing layers mid-animation. The whole reading pose clears the
+  fan, including long names and stats. A stationary cursor keeps its card:
+  layout-generated pointer crossings cannot start a hover/return loop in a
+  dense fan. Choosing a lane lowers the hand enough to leave placement centres
+  usable.
+- **Payment at a glance:** hovering, keyboard focus or touch selection shows a
+  rules margin with explicit **НУЖНЫ ЖЕРТВЫ / БЕЗ ЖЕРТВ**, blood/bone/free price,
+  current payment progress and sigil explanations. It avoids the actual held
+  faces and becomes a short price/progress ribbon above the hand in a tight
+  portrait window. On a short landscape field it briefly takes the masthead's
+  strip, leaving all sacrifice/lane targets and cancellation clear. Reading-pose
+  geometry reserves room for the portrait ribbon without hiding the name or
+  stats behind the fan. High-contrast dark keylines and warm
+  inlays keep the aunt's slots visible at the far end of the table.
+- **Conversation in motion:** broad, unboxed typography over the sitting room,
+  masked word reveals, a moon ornament and numbered, staggered replies. Answers
+  are immediately operable, not timer-locked. Click the speech or **ПОКАЗАТЬ
+  СРАЗУ** to finish the reveal; reduced motion presents the full text immediately.
+  Screen readers receive each complete sentence from the start.
 - **Full-face input:** one native button per card covers its complete resting
   footprint, raised face and the continuous bridge between them. Projected
   convex hit regions avoid browser clipping of overflowing button children.
@@ -161,7 +180,9 @@ src/scene/
   TableFurniture.ts / bellPhysics.ts    life candles and pulled hanging bell
   PrintPostProcess.ts / candleFlame.ts   print treatment and flame envelope
 src/ui/
-  Hud.ts / visit.css                  conversation, album, gifts and native input
+  Hud.ts / visit.css                  album, gifts and native input
+  ConversationMotion.ts / conversation.css  accessible kinetic dialogue/replies
+  cardGuide.ts / cardGuide.css        contextual payment and sacrifice help
   handHitRegion.ts / projective.ts    convex hand targets and shared homographies
   HandMotion.ts                      motion/cancellation + archived DOM fallback
   CardInspector.ts / FoilRenderer.ts  retained codex/inspector, foil experiment paused
@@ -179,6 +200,9 @@ tests/support/reader.ts               test-only legal lookahead, never runtime A
   3D deals/play/sacrifice, bell pull, a legal winning action, gift persistence,
   deck editing, touch and blocked storage. Its targeted late-match fixture is
   obtained by legal actions; it is **not** a claim of 193 browser-played wins.
+- `tests/readability-and-dialogue.spec.mjs` checks kinetic replies, skip/reduced
+  motion, screen-reader text, live payment help, the actual long shrine-servant
+  print, fixed stack order through the return and far-side slot contrast.
 - Other browser suites explicitly use the development-only archived director
   to retain campaign, codex, inspector, composition and legacy-motion regressions.
   Responsive checks range from 320×568 / 640×360 to 2560×1440, including a

@@ -48,13 +48,14 @@ async function beforeWinningAction(page){
 }
 
 test('the default entry is a conversation with the aunt, then a durable eight-card table, not the old campaign',async({page})=>{
+  test.setTimeout(180_000);
   const errors=await ready(page,{begin:false}),welcome=await saved(page);
   expect(welcome.stage).toBe('welcome');expect(welcome.owned).toHaveLength(8);expect(welcome.combat.hand).toEqual([]);
   await expect(page.locator('#btnBestiary')).toHaveText('ПОГОВОРИТЬ');await expect(page.locator('#collectionProgress')).toContainText('8');
   await page.locator('[data-aunt-topic="cards"]').click();await expect(page.locator('.visit-speech')).toContainText('повторов не будет');expect(await saved(page)).toEqual(welcome);
   await page.locator('#visitAlbum').click();await expect(page.locator('.collection-card[data-collected]')).toHaveCount(8);
   const first=page.locator('[data-deck-card]').first();await first.click();await expect(first).toBeChecked();await expect(page.locator('#collectionNote')).toContainText('не меньше 8');
-  await page.locator('#collectionBack').click();await expect(page.locator('#visitBegin')).toBeVisible();await page.screenshot({path:'.artifacts/visit-welcome-final.png'});
+  await page.locator('#collectionBack').click();await expect(page.locator('#visitBegin')).toBeVisible();await page.screenshot({timeout:90_000,path:'.artifacts/visit-welcome-final.png'});
   await page.locator('#visitBegin').click();await idle(page);await expect(page.locator('#hand .hcard')).toHaveCount(4);
   const dealt=await saved(page);expect(dealt.stage).toBe('playing');expect(dealt.combat.started).toBe(true);
   await reload(page);expect(await saved(page)).toEqual(dealt);await expect(page.locator('#btnMusic')).toHaveAttribute('aria-pressed','false');
@@ -63,13 +64,13 @@ test('the default entry is a conversation with the aunt, then a durable eight-ca
 
 test('the whole raised face selects and cancels, and held stock actually occludes vivid table ink',async({page})=>{
   const errors=await ready(page),initial=await saved(page),uid=initial.combat.hand[0].uid,card=page.locator(`#hand [data-uid="${uid}"]`);
-  await card.hover();await page.waitForFunction(uid=>window.__lacuradaScene.getMeshByName(`visualNode:${uid}`).position.y>.98,uid);
+  await card.hover();await page.waitForFunction(uid=>window.__lacuradaScene.getMeshByName(`visualNode:${uid}`).position.y>1.78,uid);
   const clickFace=async()=>{const p=await card.locator('.card-registration > i').evaluateAll(nodes=>{const q=nodes.map(n=>{const r=n.getBoundingClientRect();return{x:r.x,y:r.y};});return{x:q[0].x*.55+q[1].x*.25+q[3].x*.2,y:q[0].y*.55+q[1].y*.25+q[3].y*.2};});await page.mouse.click(p.x,p.y);};
   await clickFace();await viewReady(page,'field');await expect(card).toHaveAttribute('aria-pressed','true');expect(await saved(page)).toEqual(initial);
   await clickFace();await viewReady(page,'seated');await expect(card).toHaveAttribute('aria-pressed','false');
   await page.keyboard.press('1');await viewReady(page,'field');await page.keyboard.press('Backspace');await viewReady(page,'seated');expect(await saved(page)).toEqual(initial);
   await expect(page.locator('#btnCancelPlacement')).toBeHidden();await expect(page.locator('#tooltip')).toBeHidden();
-  await card.hover();await page.waitForFunction(uid=>window.__lacuradaScene.getMeshByName(`visualNode:${uid}`).position.y>.98,uid);
+  await card.hover();await page.waitForFunction(uid=>window.__lacuradaScene.getMeshByName(`visualNode:${uid}`).position.y>1.78,uid);
   const quad=await card.locator('.card-registration > i').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return{x:r.x,y:r.y};}));
   const center={x:quad.reduce((a,p)=>a+p.x,0)/4,y:quad.reduce((a,p)=>a+p.y,0)/4},inset=quad.map(p=>({x:center.x+(p.x-center.x)*.91,y:center.y+(p.y-center.y)*.91}));
   const before=await page.screenshot();
@@ -77,7 +78,7 @@ test('the whole raised face selects and cancels, and held stock actually occlude
   await page.waitForFunction(()=>{const m=window.__lacuradaScene.getMeshByName('Twelve marks in the actual wood');return m.material.diffuseTexture.isReady();});
   const after=await page.screenshot(),difference=coatingDifference(before,after,inset,1440);
   expect(difference.inside,'opaque original card hides the board, including slots').toBeLessThan(10);expect(difference.outside,'the diagnostic table ink really changed').toBeGreaterThan(10_000);
-  await page.screenshot({path:'.artifacts/visit-hand-occlusion-proof.png'});expect(await page.evaluate(()=>[scrollX,scrollY])).toEqual([0,0]);expect(errors).toEqual([]);
+  await page.screenshot({timeout:90_000,path:'.artifacts/visit-hand-occlusion-proof.png'});expect(await page.evaluate(()=>[scrollX,scrollY])).toEqual([0,0]);expect(errors).toEqual([]);
 });
 
 test('normal-motion browsing lowers each previous card before the next rises and keeps the raised face interactive',async({page})=>{
@@ -85,7 +86,7 @@ test('normal-motion browsing lowers each previous card before the next rises and
   await page.evaluate(()=>{const s=window.__lacuradaScene;window.__browseFrames=[];s.onAfterRenderObservable.add(()=>{window.__browseFrames.push(s.meshes.filter(m=>m.metadata?.handFace && m.position.y>.245).map(m=>m.metadata.handFace));});});
   for(const i of[0,3,1,2,0]){
     const uid=uids[i],p=await handPoint(page,uid);await page.mouse.move(p.x,p.y);
-    await page.waitForFunction(uid=>window.__lacuradaScene.getMeshByName(`visualNode:${uid}`).position.y>1.0,uid);
+    await page.waitForFunction(uid=>window.__lacuradaScene.getMeshByName(`visualNode:${uid}`).position.y>1.78,uid);
     const missed=await page.evaluate(uid=>{
       const node=document.querySelector(`#hand [data-uid="${uid}"]`),q=[...node.querySelectorAll('.card-registration > i')].map(n=>{const r=n.getBoundingClientRect();return{x:r.x,y:r.y};}),miss=[];
       for(const u of[.1,.5,.9])for(const v of[.1,.35,.65,.9]){
@@ -96,7 +97,7 @@ test('normal-motion browsing lowers each previous card before the next rises and
     expect(missed,'not only the lower edge: top, centre and sides belong to the raised card').toEqual([]);
   }
   expect(await page.evaluate(()=>window.__browseFrames.every(ids=>ids.length<=1))).toBe(true);expect(await saved(page)).toEqual(initial);
-  await page.screenshot({path:'.artifacts/visit-hover-final.png'});expect(errors).toEqual([]);
+  await page.screenshot({timeout:90_000,path:'.artifacts/visit-hover-final.png'});expect(errors).toEqual([]);
 });
 
 test('deals and paid placements are physical 3D stock, sacrifices stay behind the hand, and the hanging chain is pulled',async({page})=>{
@@ -119,14 +120,14 @@ test('deals and paid placements are physical 3D stock, sacrifices stay behind th
   expect(props).toEqual({candles:2,links:29,pull:true,oldScale:false});await expect(page.locator('#damageScale')).not.toBeInViewport();
   await viewReady(page,'decks');await page.locator('#btnDrawSide').click();await idle(page);await viewReady(page,'seated');
   const draw=await page.evaluate(()=>window.__lacuradaScene.metadata.cardMotion.at(-1));expect(draw.kind).toBe('deal');expect(draw.from[0]).toBeLessThan(-3.5);
-  await page.screenshot({path:'.artifacts/visit-playing-final.png'});expect(errors).toEqual([]);
+  await page.screenshot({timeout:90_000,path:'.artifacts/visit-playing-final.png'});expect(errors).toEqual([]);
 });
 
 test('a real winning action saves the exact nonduplicate gifts, reload claims once, and the gift enters the next deck',async({page})=>{
   test.setTimeout(180_000);const errors=await ready(page,{begin:false}),action=await beforeWinningAction(page);await reload(page);
   if(action.type==='bell')await ring(page);else if(action.type==='play')await play(page,action.uid,action.lane,action.sacrifices);else throw new Error('A draw cannot win this fixture');
   await expect(page.locator('.visit-gift')).toHaveCount(3);const victory=await saved(page),offer=[...victory.offered];expect(offer.every(id=>!victory.owned.includes(id))).toBe(true);
-  await page.screenshot({path:'.artifacts/visit-gift-final.png'});await reload(page);expect((await saved(page)).offered).toEqual(offer);
+  await page.screenshot({timeout:90_000,path:'.artifacts/visit-gift-final.png'});await reload(page);expect((await saved(page)).offered).toEqual(offer);
   await page.locator(`[data-gift="${offer[0]}"]`).click();await expect(page.locator('#visitNext')).toBeVisible();const claimed=await saved(page);
   expect(claimed.owned).toEqual([...victory.owned,offer[0]]);expect(claimed.deck.at(-1)).toBe(offer[0]);expect(claimed.offered).toEqual([]);
   await page.locator('#visitBuildDeck').click();const gift=page.locator(`[data-deck-card="${offer[0]}"]`);await expect(gift).toBeChecked();await gift.uncheck();
@@ -167,7 +168,7 @@ test.describe('a touch-only visit',()=>{
     for(const id of['#btnDrawMain','#btnDrawSide']){const b=await page.locator(id).boundingBox();expect(b.x).toBeGreaterThan(0);expect(b.x+b.width).toBeLessThan(391);expect(b.y+b.height).toBeLessThan(845);}
     await page.locator('#btnDrawSide').tap();await idle(page);await viewReady(page,'seated');
     await page.locator('#btnArchive').tap();await expect(page.locator('.collection-card[data-collected]')).toHaveCount(8);expect(await page.locator('[data-deck-card]').evaluateAll(nodes=>nodes.every(n=>n.disabled))).toBe(true);await page.locator('#collectionBack').tap();
-    expect(await page.evaluate(()=>[scrollX,scrollY,document.documentElement.scrollWidth])).toEqual([0,0,390]);await page.screenshot({path:'.artifacts/visit-touch-final.png'});expect(errors).toEqual([]);
+    expect(await page.evaluate(()=>[scrollX,scrollY,document.documentElement.scrollWidth])).toEqual([0,0,390]);await page.screenshot({timeout:90_000,path:'.artifacts/visit-touch-final.png'});expect(errors).toEqual([]);
   });
 });
 

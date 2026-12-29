@@ -138,7 +138,7 @@ export class CombatEngine implements CombatSnapshot {
    * pays a speculative sacrifice or stores blood between summons. */
   canPlay(uid: number, lane?: number, sacrifices: readonly number[] = []): { ok: boolean; reason?: string } {
     if (!this.started || this.phase !== "player") return { ok: false, reason: "Сейчас не ваш ход." };
-    if (this.drawPending) return { ok: false, reason: "Сначала возьмите одну карту из любой левой стопки." };
+    if (this.drawPending) return { ok: false, reason: "Сначала возьмите одну карту из любой стопки справа." };
     const card = this.hand.find(card => card.uid === uid);
     if (!card) return { ok: false, reason: "Карты нет в руке." };
     if (lane === undefined) {

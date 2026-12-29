@@ -91,7 +91,7 @@ export async function handPoint(page, uid) {
   },uid);
   const target=await page.waitForFunction(uid=>{
     const node=document.querySelector(`#hand [data-uid="${uid}"]`),q=[...node.querySelectorAll('.card-registration > i')].map(n=>{const r=n.getBoundingClientRect();return{x:r.x,y:r.y};});
-    for(const v of[.4,.2,.6,.8,.1])for(const u of[.5,.35,.2,.1,.75,.9]){
+    for(const v of[.4,.2,.6,.8,.1,.04])for(const u of[.5,.35,.2,.1,.04,.015,.75,.9,.96,.985]){
       const x=(q[0].x*(1-u)+q[1].x*u)*(1-v)+(q[3].x*(1-u)+q[2].x*u)*v,y=(q[0].y*(1-u)+q[1].y*u)*(1-v)+(q[3].y*(1-u)+q[2].y*u)*v;
       if(x<4 || x>innerWidth-4 || y<4 || y>innerHeight-28)continue;
       if(document.elementFromPoint(x,y)?.closest('#hand [data-uid]')===node)return{x,y};
@@ -99,6 +99,20 @@ export async function handPoint(page, uid) {
     return false;
   },uid,{timeout:10_000});
   const point=await target.jsonValue();await target.dispose();return point;
+}
+/** Await the actual face mesh / CSS registration agreement after a pose or
+ * viewport change, not a local-axis height or a fixed number of frames. */
+export async function handAligned(page,uid) {
+  await page.waitForFunction(uid=>{
+    const scene=window.__lacuradaScene,node=document.querySelector(`#hand [data-uid="${uid}"]`),mesh=scene?.getMeshByName(`visualNode:${uid}`);
+    if(!node||!mesh)return false;mesh.computeWorldMatrix(true);
+    const world=mesh.getWorldMatrix().m,m=scene.getTransformMatrix().m,r=document.querySelector('#renderCanvas').getBoundingClientRect(),marks=[...node.querySelectorAll('.card-registration > i')];
+    return [[-.5,.75],[.5,.75],[.5,-.75],[-.5,-.75]].every(([x,y],i)=>{
+      const X=x*world[0]+y*world[4]+world[12],Y=x*world[1]+y*world[5]+world[13],Z=x*world[2]+y*world[6]+world[14],w=X*m[3]+Y*m[7]+Z*m[11]+m[15],q=marks[i].getBoundingClientRect();
+      const px=r.left+((X*m[0]+Y*m[4]+Z*m[8]+m[12])/w*.5+.5)*r.width,py=r.top+(-(X*m[1]+Y*m[5]+Z*m[9]+m[13])/w*.5+.5)*r.height;
+      return Math.abs(q.x-px)<.8&&Math.abs(q.y-py)<.8;
+    });
+  },uid);
 }
 export async function clickHand(page,uid,{touch=false}={}) {
   const point=await handPoint(page,uid);

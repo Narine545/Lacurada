@@ -60,16 +60,20 @@ export class RitualChamber {
     }
     this.shadow.addShadowCaster(top);this.shadow.addShadowCaster(apron);
     const room=surface("Seated aunt and sitting room — illustrated matte, not a rigged model",scene,
-      [6,4.925,-4.75,-6,4.925,-4.75,-6,-1.825,-4.75,6,-1.825,-4.75],[0,1,2,0,2,3],[0,1,1,1,1,0,0,0]);
+      [4.8,3.8,-4.75,-4.8,3.8,-4.75,-4.8,-1.6,-4.75,4.8,-1.6,-4.75],[0,1,2,0,2,3],[0,1,1,1,1,0,0,0]);
     const roomMat=material(scene,"Evening in the aunt's sitting room","#ffffff");roomMat.disableLighting=true;
     roomMat.diffuseColor.set(0,0,0);roomMat.emissiveTexture=new Texture(new URL("../assets/visit/room.webp",import.meta.url).href,scene);
     room.material=roomMat;room.metadata={auntIllustration:true};
     // Continue the quiet outer wall pixels, not a second enlarged copy of the
     // entire room (which duplicated the lamp and aunt at wide aspect ratios).
     for(const side of[-1,1]){
-      const x0=side===1?14:-6,x1=side===1?6:-14,u=side===1?0:1;
-      const wall=surface("Quiet continuation of the sitting-room wall",scene,[x0,4.925,-4.75,x1,4.925,-4.75,x1,-1.825,-4.75,x0,-1.825,-4.75],[0,1,2,0,2,3],[u,1,u,1,u,0,u,0]);wall.material=roomMat;
+      const x0=side===1?14:-4.8,x1=side===1?4.8:-14,u=side===1?0:1;
+      const wall=surface("Quiet continuation of the sitting-room wall",scene,[x0,3.8,-4.75,x1,3.8,-4.75,x1,-1.6,-4.75,x0,-1.6,-4.75],[0,1,2,0,2,3],[u,1,u,1,u,0,u,0]);wall.material=roomMat;
     }
+    // Quiet ceiling continuation keeps portrait windows filled without
+    // enlarging the aunt or clipping the bent tip of her hat at the top.
+    const ceiling=surface("Quiet upper sitting-room wall",scene,
+      [14,14,-4.75,-14,14,-4.75,-14,3.8,-4.75,14,3.8,-4.75],[0,1,2,0,2,3],[0,1,1,1,1,1,0,1]);ceiling.material=roomMat;
   }
   update(_time:number,_reducedMotion:boolean):void { /* Only the two life candles breathe; the room is still. */ }
   setQuality(balanced:boolean):void {this.shadow.getShadowMap()?.resize(balanced?512:1024);}

@@ -23,8 +23,14 @@ are 1024×1536. The two exceptional plates remain uncropped in deliberate insets
 to fill a portrait.
 
 The held hand is now actual Babylon stock. `HeldCardTexture.ts` contains the
-same source image in a 512×768 **runtime render texture**, then prints current
-rules typography on the face so neighbouring meshes occlude it correctly.
+same source image in a supersampled **1024×1536 runtime render texture** for
+the normal hand, then prints current rules typography on the face so neighbouring
+meshes occlude it correctly. Canvas names are measured only after the local
+Cyrillic font has loaded; complete names wrap at spaces above a separate stats
+baseline. Smooth IBM Plex Mono replaces the former pixel-style stat print.
+Trilinear mipmaps and anisotropic filtering retain detail at oblique angles.
+Board pieces use 512×768; above twelve held cards the resting pieces also use
+512×768 and the hovered piece is promoted to 1024×1536, bounding texture memory.
 This does not overwrite, recompress, segment or export any source asset. A
 DOM print is retained as a loading/context fallback; the large inspector uses
 the original full-resolution image, not this runtime texture. No decorative
@@ -104,8 +110,9 @@ production table now shows the aunt, not those enemies.
 ## The aunt's room and table
 
 `src/assets/visit/room.webp` is a locally generated **illustrated sitting-room
-matte** (1280×720): the aunt seated opposite, evening window, books and a shaded
-lamp. It is mapped onto the far room surface, with quiet outer wall extensions.
+matte** (1280×720): an older witch aunt in a pointed, bent-tip hat seated
+opposite, evening window, books and a shaded lamp. It is mapped onto the far
+room surface, with quiet outer wall extensions.
 It is not a rigged, lip-synced or animated character model. The picture includes
 a painted tabletop; the real foreground walnut geometry covers that region.
 No animated opposing hands or actions were added.

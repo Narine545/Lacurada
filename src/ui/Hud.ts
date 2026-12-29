@@ -18,6 +18,8 @@ import { hasFoil, foilPrint } from "./cardAppearance";
 import type { HandCardState } from "../scene/TableHand";
 import { newRunSeed } from "../game/runStorage";
 import { COLLECTION_SIZE, MIN_DECK, type VisitSnapshot } from "../game/visitSession";
+import { cardGuide } from "./cardGuide";
+import { ConversationMotion, conversationBody, conversationResponse } from "./ConversationMotion";
 export { cardHTML } from "./CardMarkup";
 
 export interface HudCallbacks {
@@ -82,6 +84,11 @@ export class Hud {
   private bannerTimer: number | undefined;
   private auntTimer: number | undefined;
   private logCount = 0;
+  private conversation: ConversationMotion | null = null;
+  private hoveredHandUid: number | null = null;
+  private guideSignature = "";
+  private guideLayoutKey = "";
+  private handFaces: Quad[] = [];
   private archiveState = { query: "", family: "all", cost: "all", sigil: "all", sort: "name", limit: 24, scroll: 0 };
   private abort = new AbortController();
 
@@ -137,21 +144,30 @@ export class Hud {
     const hand = el("handWrap");
     const handTarget = (target:EventTarget|null) => target instanceof Element ? target.closest<HTMLElement>("[data-uid]") : null;
     const handUid = (node:HTMLElement) => Number(node.dataset.uid);
+    // Layout itself emits pointer boundary events as the physical fan moves.
+    // A stationary cursor must not hand focus to the neighbour passing under
+    // it, or extraction becomes a rise/return loop in a dense, narrow fan.
+    let pointer: {x:number;y:number} | null = null;
+    const moved = (event:PointerEvent) => {
+      const changed=!pointer || pointer.x!==event.clientX || pointer.y!==event.clientY;
+      pointer={x:event.clientX,y:event.clientY};return changed;
+    };
     hand.addEventListener("click", event => { const card = handTarget(event.target); if (card) this.cb.onCardClick(handUid(card)); }, { signal });
     hand.addEventListener("dblclick", event => { const node = (event.target as Element).closest<HTMLElement>("[data-card-id]"); if (node) this.showCard(cardDef(node.dataset.cardId!)); }, { signal });
     const hover = (event: PointerEvent) => {
       if (event.pointerType === "touch") return;
       const card = handTarget(event.target);
-      if (!card) return;
+      if (!card || !moved(event)) return;
       const r = card.getBoundingClientRect();
       this.cb.onHandHover(handUid(card), (event.clientX-r.left)/r.width*2-1, (event.clientY-r.top)/r.height*2-1);
+      this.hoveredHandUid=handUid(card);this.refreshCardGuide();
     };
     hand.addEventListener("pointerover", hover, { signal });
     hand.addEventListener("pointermove", hover, { signal, passive: true });
-    hand.addEventListener("pointerleave", event => { if(handTarget(event.relatedTarget))return; this.hideTooltip(); this.cb.onHandHover(null); }, { signal });
-    window.addEventListener("pointermove",event=>{if(event.pointerType!=="touch" && !handTarget(event.target))this.cb.onHandHover(null);},{signal,passive:true});
-    hand.addEventListener("focusin", event => { const card = (event.target as Element).closest<HTMLElement>("[data-card-id]"); if (card) { this.cb.onHandHover(Number(card.dataset.uid)); this.hideTooltip(); } }, { signal });
-    hand.addEventListener("focusout", () => { this.hideTooltip(); this.cb.onHandHover(null); }, { signal });
+    hand.addEventListener("pointerleave", event => { if(event.pointerType==="touch" || handTarget(event.relatedTarget) || !moved(event))return; this.hoveredHandUid=null;this.refreshCardGuide();this.cb.onHandHover(null); }, { signal });
+    window.addEventListener("pointermove",event=>{if(event.pointerType!=="touch" && !handTarget(event.target) && moved(event)){this.cb.onHandHover(null);if(this.hoveredHandUid!==null){this.hoveredHandUid=null;this.refreshCardGuide();}}},{signal,passive:true});
+    hand.addEventListener("focusin", event => { const card = (event.target as Element).closest<HTMLElement>("[data-card-id]"); if (card) { this.cb.onHandHover(Number(card.dataset.uid));this.hoveredHandUid=Number(card.dataset.uid);this.refreshCardGuide(); } }, { signal });
+    hand.addEventListener("focusout", () => { this.hoveredHandUid=null;this.refreshCardGuide();this.cb.onHandHover(null); }, { signal });
     this.root.addEventListener("contextmenu", event => { const card = (event.target as Element).closest<HTMLElement>("[data-card-id]"); if (!card) return; event.preventDefault(); this.showCard(cardDef(card.dataset.cardId!)); }, { signal });
     el("board").addEventListener("click", event => {
       const target = event.target as Element, place = target.closest<HTMLElement>("[data-place]"), unit = target.closest<HTMLElement>("[data-unit-uid]");
@@ -171,7 +187,7 @@ export class Hud {
     click("btnRitual", ritual); click("btnBrand", ritual);
     window.addEventListener("keydown", event => { if (!this.dialog.open && event.key === "Escape" && document.body.classList.contains("inspecting")) this.toggleInspect(); }, { signal });
     this.dialog.addEventListener("cancel", event => { if (!this.canCloseDialog) event.preventDefault(); }, { signal });
-    this.dialog.addEventListener("close", () => { if (this.dialog.open) return; document.body.classList.remove("modal-open"); this.onDialogClose?.(); this.onDialogClose = null; this.cb.onOverlayClosed?.(); }, { signal });
+    this.dialog.addEventListener("close", () => { if (this.dialog.open) return; document.body.classList.remove("modal-open","conversing");this.conversation?.dispose();this.conversation=null; this.onDialogClose?.(); this.onDialogClose = null; this.cb.onOverlayClosed?.(); }, { signal });
     this.dialog.addEventListener("click", event => {
       if ((event.target as Element).closest("[data-close-dialog]")) this.hideOverlays();
       if (event.target === this.dialog && this.canCloseDialog) { const r = this.dialog.getBoundingClientRect(); if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) this.hideOverlays(); }
@@ -210,6 +226,7 @@ export class Hud {
       node.classList.toggle("raised",card.raised);
     }
     for(const button of this.root.querySelectorAll<HTMLElement>("[data-view]"))button.setAttribute("aria-pressed",String(button.dataset.view===projection.view));
+    this.handFaces=projection.hand.map(card=>card.face);this.positionCardGuide();
   }
   sync(engine: CombatEngine, info: HudInfo): void {
     this.currentEngine = engine; this.info = info; this.currentEnemy = engine.enemyDef;
@@ -227,7 +244,7 @@ export class Hud {
       button.classList.toggle("awaiting-draw", engine.drawPending && !info.busy && count > 0 && !ended);
     }
     for (const id of ["btnHelp", "btnDeck", "btnBestiary", "btnArchive", "btnSettings", "enemyTarget", "btnRestart", "btnGraveyard", "btnRunInfo"]) (el(id) as HTMLButtonElement).disabled = info.busy;
-    this.renderBoard(engine.boardFrame()); this.syncHand(engine, info);
+    this.renderBoard(engine.boardFrame()); this.syncHand(engine, info);this.refreshCardGuide();
   }
   private syncPhysicalHand(): void {
     this.cb.onHandChanged([...el("hand").children].map((node,index)=>{
@@ -329,23 +346,71 @@ export class Hud {
     const f = document.createElement("span"); f.className = `floater ${kind}`; f.textContent = text; f.style.left = `${x}px`; f.style.top = `${y}px`; el("floaters").appendChild(f); window.setTimeout(() => f.remove(), 1200);
   }
   hurtFlash(): void { document.body.classList.remove("hurt"); void document.body.offsetWidth; document.body.classList.add("hurt"); }
-  showTooltip(def: CardDef, node: HTMLElement): void {
-    if (window.matchMedia("(hover: none)").matches || this.hasOverlay || this.info?.busy) return;
-    const tip = el("tooltip"), r = node.getBoundingClientRect();
-    tip.innerHTML = `<span>${RARITY_RU[def.rarity]} · ${costLabel(def)}</span><strong>${def.name}</strong><p>${def.sigils.map(id => `<b>${SIGILS[id].name}.</b> ${SIGILS[id].text}`).join("<br>") || "Атакует существо напротив. Если линия пуста — бьёт по весам."}</p><em>${def.flavor}</em><small>ДВОЙНОЙ КЛИК / ПРАВАЯ КНОПКА — КАРТА ЦЕЛИКОМ</small>`;
-    tip.style.left = `${Math.max(10, Math.min(innerWidth - 270, r.right + 14))}px`; tip.style.top = `${Math.max(80, Math.min(innerHeight - 260, r.top))}px`; tip.classList.remove("hidden");
+  private refreshCardGuide(): void {
+    const engine=this.currentEngine,info=this.info,uid=this.hoveredHandUid??info?.selectedUid;
+    if(!engine || !info || uid==null || info.busy || engine.phase!=="player" || this.hasOverlay || document.body.classList.contains("inspecting")){this.concealCardGuide();return;}
+    const card=engine.hand.find(c=>c.uid===uid);if(!card){this.concealCardGuide();return;}
+    const signature=JSON.stringify([uid,info.selectedUid,info.sacrifices,engine.bones,engine.drawPending]);
+    if(signature===this.guideSignature && !el("tooltip").classList.contains("hidden"))return;
+    this.guideSignature=signature;const def=cardDef(card.defId),guide=cardGuide(def,{bones:engine.bones,blood:engine.bloodValue(info.sacrifices),selected:info.selectedUid===uid,drawPending:engine.drawPending});
+    const tip=el("tooltip");tip.className="card-guide";tip.dataset.kind=guide.kind;tip.dataset.cardUid=String(uid);tip.dataset.compact="false";tip.dataset.ribbon="false";
+    tip.innerHTML=`<span class="guide-label">${guide.label}</span><strong>${def.name}</strong><div class="guide-price">${icon(guide.kind==="blood"?"blood":guide.kind==="bones"?"bone":"ember")}<b>${guide.cost}</b></div><p class="guide-explanation">${guide.explanation}</p><p class="guide-progress"><span class="guide-full">${guide.progress}</span><span class="guide-short">${guide.summary}</span></p>${def.sigils.length?`<div class="guide-sigils">${def.sigils.map(id=>`<p><b>${SIGILS[id].name}.</b> ${SIGILS[id].text}</p>`).join("")}</div>`:""}<small>ПРАВАЯ КНОПКА / ДВОЙНОЙ ЩЕЛЧОК — ПОДРОБНЕЕ</small>`;
+    document.body.classList.add("has-card-guide");
+    this.root.querySelectorAll("#hand [aria-describedby]").forEach(n=>n.removeAttribute("aria-describedby"));
+    this.root.querySelector(`[data-uid="${uid}"]`)?.setAttribute("aria-describedby","tooltip");this.positionCardGuide();
   }
-  hideTooltip(): void { el("tooltip").classList.add("hidden"); }
+  private positionCardGuide(): void {
+    const tip=el("tooltip");if(tip.classList.contains("hidden") || !tip.classList.contains("card-guide"))return;
+    const key=`${innerWidth}:${innerHeight}:${document.body.dataset.tableView}:${el("renderCanvas").dataset.viewReady}`;
+    if(key!==this.guideLayoutKey){this.guideLayoutKey=key;tip.dataset.compact="false";tip.dataset.ribbon="false";}
+    const margin=innerWidth<=700?12:28,w=Math.min(innerWidth-2*margin,innerWidth<=700?286:270);
+    const ribbon=()=>{
+      tip.dataset.ribbon="true";tip.dataset.compact="true";document.body.classList.add("guide-ribbon");
+      tip.style.width=`${innerWidth-2*margin}px`;tip.style.left=`${margin}px`;tip.style.top=innerHeight<470 && this.info?.placing?"3px":"42px";
+    };
+    // A short landscape field has no side margin: use the masthead's strip,
+    // not a floating panel across the player's sacrifice/placement targets.
+    if(tip.dataset.ribbon==="true" || innerHeight<470 && this.info?.placing){ribbon();return;}
+    document.body.classList.remove("guide-ribbon");tip.style.width=`${w}px`;
+    const boxes=this.handFaces.map(q=>({left:Math.min(...q.map(p=>p.x)),right:Math.max(...q.map(p=>p.x)),top:Math.min(...q.map(p=>p.y)),bottom:Math.max(...q.map(p=>p.y)),weight:100}));
+    this.root.querySelectorAll<HTMLElement>("#board .lane-unit, #board [data-place]").forEach(n=>{
+      if(n.hasAttribute("data-place") && !this.info?.placing)return;
+      const r=n.getBoundingClientRect(),own=this.info?.placing && (n.hasAttribute("data-place") || n.dataset.side==="player");
+      boxes.push({left:r.left,right:r.right,top:r.top,bottom:r.bottom,weight:own?100:1});
+    });
+    const choose=()=>{
+      const h=tip.offsetHeight,ys=[innerHeight<470?108:innerWidth<=700?145:174,innerWidth<=700?100:112],xs=[innerWidth-margin-w,margin,(innerWidth-w)/2];
+      let best={x:xs[0],y:ys[0],score:Infinity,hand:Infinity,overflow:Infinity};
+      for(const y of ys)for(const x of xs){
+        let score=0,hand=0;
+        for(const r of boxes){
+          const area=Math.max(0,Math.min(x+w+10,r.right)-Math.max(x-10,r.left))*Math.max(0,Math.min(y+h+10,r.bottom)-Math.max(y-10,r.top));
+          score+=area*r.weight;if(r.weight===100)hand+=area;
+        }
+        const overflow=Math.max(0,y+h-innerHeight+30);score+=overflow*100000;
+        if(score<best.score)best={x,y,score,hand,overflow};
+      }return best;
+    };
+    let best=choose();if(best.score>0 && tip.dataset.compact!=="true"){tip.dataset.compact="true";best=choose();}
+    // On a narrow portrait screen there is no side margin beside a full card.
+    // Reserve the quiet strip above the print instead of covering its artwork.
+    if(innerWidth<=700 && innerHeight>innerWidth && (best.hand>0 || best.overflow>0)){ribbon();return;}
+    tip.style.left=`${best.x}px`;tip.style.top=`${best.y}px`;
+  }
+  private concealCardGuide(): void { el("tooltip").classList.add("hidden");document.body.classList.remove("has-card-guide","guide-ribbon");this.guideSignature="";this.root.querySelectorAll("#hand [aria-describedby]").forEach(n=>n.removeAttribute("aria-describedby")); }
+  hideTooltip(): void { this.hoveredHandUid=null;this.concealCardGuide(); }
 
   private openDialog(title: string, body: string, options: { closable?: boolean; className?: string; eyebrow?: string } = {}): void {
-    this.hideTooltip(); const wasOpen = this.dialog.open;
+    this.hideTooltip();this.conversation?.dispose();this.conversation=null; const wasOpen = this.dialog.open;
     this.onDialogClose?.(); this.onDialogClose = null;
     this.canCloseDialog = options.closable !== false; this.dialog.className = `codex-dialog ${options.className ?? ""}`;
     this.dialog.innerHTML = `<div class="dialog-topline"><span>LACURADA <i>✦</i> ${options.eyebrow ?? "ЛИСТЫ ЧИТАТЕЛЯ"}</span>${this.canCloseDialog ? `<button class="icon-button" data-close-dialog aria-label="Закрыть">${icon("cross")}</button>` : ""}</div><h2 id="dialogTitle">${title}</h2>${body}<div class="dialog-footer">LACURADA <span>НЕ ОСТАВЛЯЙТЕ СТРАНИЦЫ ОТКРЫТЫМИ</span> VOL. I</div>`;
     document.body.classList.add("modal-open"); if (!wasOpen) this.dialog.showModal(); else this.dialog.querySelector<HTMLElement>("button, input, select")?.focus();
     this.dialog.scrollTop = 0;
+    const conversation=this.dialog.classList.contains("conversation-dialog");document.body.classList.toggle("conversing",conversation);
+    if(conversation){this.dialog.querySelector("h2")?.setAttribute("data-motion-text","");this.conversation=new ConversationMotion(this.dialog);}
   }
-  hideOverlays(): void { this.onDialogClose?.(); this.onDialogClose = null; if (this.dialog.open) this.dialog.close(); el("overlays").replaceChildren(); }
+  hideOverlays(): void { this.conversation?.dispose();this.conversation=null;document.body.classList.remove("conversing");this.onDialogClose?.(); this.onDialogClose = null; if (this.dialog.open) this.dialog.close(); el("overlays").replaceChildren(); }
   showCard(def: CardDef, unit?: BoardUnit, back?: () => void): void {
     const finish = hasFoil(def) ? `ГЛИТТЕР · ${foilPrint(def.id).name}` : "МАТОВЫЙ ОТПЕЧАТОК";
     this.openDialog(def.name, `<div class="card-inspector" id="cardInspector"><div class="inspector-preview"><div class="card-turntable" tabindex="0" role="group" aria-roledescription="Поворотная карта" aria-label="${def.name}. Перетаскивайте, чтобы повернуть карту. Стрелки — поворот, плюс и минус — масштаб, Home — сброс."><div class="card-object"><div class="card-obverse">${cardHTML(def, { big: true, bonus: unit, unit, eager: true })}</div><div class="card-reverse"><span>Lacurada</span></div><div class="card-stock-edge"></div></div></div><div class="inspector-tools" aria-label="Положение карты"><button data-card-view="front">ЛИЦО</button><button data-card-view="back">ОБОРОТ</button><button data-card-view="out" aria-label="Уменьшить">−</button><output class="card-zoom-value">100%</output><button data-card-view="in" aria-label="Увеличить">+</button><button data-card-view="reset" aria-label="Сбросить поворот и масштаб">↺</button><button data-card-view="art" aria-label="Показать исходную иллюстрацию без подписей и фольги" aria-pressed="false">ГРАВЮРА</button></div><p class="inspector-instruction">Потяните карту, чтобы повернуть её к свету.<br>Стрелки · поворот / + − · масштаб</p></div><div class="inspector-notes"><p class="micro-label inspector-finish">${finish}</p><p class="detail-cost">${costLabel(def)} · ${def.attack + (unit?.attackBonus ?? 0)} АТАКИ / ${unit?.health ?? def.health + (unit?.healthBonus ?? 0)} ЗДОРОВЬЯ</p><dl class="sigil-definitions">${def.sigils.map(id => `<div><dt><span>${SIGILS[id].mark}</span>${SIGILS[id].name}<small>${SIGILS[id].english}</small></dt><dd>${SIGILS[id].text}</dd></div>`).join("") || "<p>Без печатей. Бьёт прямо напротив; пустая линия пропускает прямой урон.</p>"}</dl>${!def.sacrificable ? "<p>Нельзя принести в жертву.</p>" : ""}<blockquote>${def.flavor}</blockquote><details class="power-note"><summary>ОЦЕНКА СИЛЫ · ${cardPower(def, unit)}</summary><p>${powerExplanation(def, unit)}</p><p>Базовая линия: ${def.reference}.</p></details></div></div>${back ? '<button class="text-button" id="backToArchive">← К КАРТОТЕКЕ</button>' : ""}`, { className: "card-detail-dialog", eyebrow: "КАРТА В РУКАХ" });
@@ -420,7 +485,12 @@ export class Hud {
       :topic==="candles"?"Эта светлая свеча — твоя, медовая — моя. Прямой удар приближает одно из пламён к тому, чтобы погаснуть. Пять чистых ударов — и партия закончена. Но на чай это никак не влияет."
       :visit.round===1?"Проходи, я как раз заварила чай. Помнишь эти странные карты? Садись, сыграем. Если обыграешь меня — выберешь одну себе. Так, глядишь, и весь альбом соберёшь."
       :"Ну что, ещё одну? Я пока перетасую. И не торопись: карты никуда не убегут, чай тоже подождёт.";
-    this.openDialog(welcome?"Хорошо, что ты зашёл":"Разговор за столом",`<p class="visit-speaker">ТЁТЯ</p><blockquote class="visit-speech">«${speech}»</blockquote><p class="visit-progress">Твой альбом: <b>${visit.owned.length} / ${COLLECTION_SIZE}</b><span>Побед: ${visit.wins}</span></p><div class="visit-responses"><button class="primary-button" id="visitBegin">${welcome?"Сесть за стол":"Вернуться к партии"} ${icon("arrow")}</button><button class="text-button" data-aunt-topic="cards">Откуда у тебя столько карт?</button><button class="text-button" data-aunt-topic="candles">А зачем две свечи?</button><button class="text-button" id="visitAlbum">Покажи мой альбом</button></div>`,{closable:!welcome,className:"visit-dialog conversation-dialog",eyebrow:"В ГОСТЯХ"});
+    const choices=conversationResponse("visitBegin",welcome?"Сесть за стол":"Вернуться к партии",1,true)
+      +conversationResponse("","Откуда у тебя столько карт?",2,false,'data-aunt-topic="cards"')
+      +conversationResponse("","А зачем две свечи?",3,false,'data-aunt-topic="candles"')
+      +conversationResponse("visitAlbum","Покажи мой альбом",4);
+    const meta=`<span>ТВОЙ АЛЬБОМ <b>${visit.owned.length} <i>/ ${COLLECTION_SIZE}</i></b></span><span>ПОБЕД <b>${visit.wins}</b></span>`;
+    this.openDialog(welcome?"Хорошо, что ты зашёл":"Побудь ещё немного",conversationBody(speech,choices,meta,topic==="cards"?"О СТАРЫХ КАРТАХ":topic==="candles"?"ПОКА ГОРЯТ СВЕЧИ":"РАЗГОВОР У ОГНЯ"),{closable:!welcome,className:"visit-dialog conversation-dialog",eyebrow:"В ГОСТЯХ У ТЁТИ"});
     el("visitBegin").addEventListener("click",()=>{this.hideOverlays();begin();},{once:true});
     el("visitAlbum").addEventListener("click",album);
     this.dialog.querySelectorAll<HTMLElement>("[data-aunt-topic]").forEach(b=>b.addEventListener("click",()=>this.showAuntConversation(visit,begin,album,welcome,b.dataset.auntTopic)));
@@ -431,7 +501,10 @@ export class Hud {
   }
   showVisitBetween(visit:VisitSnapshot,next:()=>void,album:()=>void):void {
     const complete=visit.stage==="complete",lost=visit.combat.phase==="lost";
-    this.openDialog(complete?"Все двести одна.":lost?"Ничего, ещё отыграешься.":"Поставлю ещё чай.",`<p class="visit-speaker">ТЁТЯ</p><blockquote class="visit-speech">«${complete?"Вот и последняя. Ну что, теперь у тебя своя история в каждой карте. А играть мы всё равно будем — не ради одних же подарков.":lost?"Сегодня моя взяла. Ничего из твоего альбома я не забираю. Посмотри колоду, поменяй что-нибудь, если захочешь. Я никуда не спешу.":"Новую карту положила в твою колоду. Между партиями можешь пересобрать колоду — выбирай те, с которыми тебе хочется играть."}»</blockquote><p class="visit-progress"><b>${visit.owned.length} / ${COLLECTION_SIZE} карт</b><span>${visit.wins} побед · ${visit.losses} поражений</span></p><div class="visit-responses"><button class="primary-button" id="visitNext">Ещё партию ${icon("arrow")}</button><button class="secondary-button" id="visitBuildDeck">Альбом и моя колода</button></div>`,{closable:false,className:"visit-dialog conversation-dialog",eyebrow:complete?"КОЛЛЕКЦИЯ СОБРАНА":"ПЕРЕРЫВ МЕЖДУ ПАРТИЯМИ"});
+    const speech=complete?"Вот и последняя. Ну что, теперь у тебя своя история в каждой карте. А играть мы всё равно будем — не ради одних же подарков.":lost?"Сегодня моя взяла. Ничего из твоего альбома я не забираю. Посмотри колоду, поменяй что-нибудь, если захочешь. Я никуда не спешу.":"Новую карту положила в твою колоду. Между партиями можешь пересобрать колоду — выбирай те, с которыми тебе хочется играть.";
+    const choices=conversationResponse("visitNext","Ещё партию",1,true)+conversationResponse("visitBuildDeck","Альбом и моя колода",2);
+    const meta=`<span>ТВОЙ АЛЬБОМ <b>${visit.owned.length} <i>/ ${COLLECTION_SIZE}</i></b></span><span>ПОБЕД <b>${visit.wins}</b></span>`;
+    this.openDialog(complete?"Все двести одна.":lost?"Ещё отыграешься.":"Поставлю ещё чай.",conversationBody(speech,choices,meta,complete?"КОЛЛЕКЦИЯ СОБРАНА":"ПЕРЕРЫВ МЕЖДУ ПАРТИЯМИ"),{closable:false,className:"visit-dialog conversation-dialog",eyebrow:"В ГОСТЯХ У ТЁТИ"});
     el("visitNext").addEventListener("click",()=>{this.hideOverlays();next();},{once:true});el("visitBuildDeck").addEventListener("click",album);
   }
   showCollection(visit:VisitSnapshot,change:(ids:string[])=>boolean,back?:()=>void):void {
@@ -500,6 +573,6 @@ export class Hud {
     el("randomizeSeed").addEventListener("click", () => { input.value = String(newRunSeed(Number(input.value))); input.setCustomValidity(""); }); input.addEventListener("input", () => input.setCustomValidity(""));
     el("confirmRestart").addEventListener("click", () => { const text = input.value.trim(), n = Number(text); if (!/^\d{1,10}$/.test(text) || !Number.isSafeInteger(n) || n < 0 || n > 0xffffffff) { input.setCustomValidity("Введите целый seed от 0 до 4294967295."); input.reportValidity(); return; } this.hideOverlays(); restart(n); });
   }
-  dispose(): void { this.presentation++; this.onDialogClose?.(); this.foil.dispose(); this.motion.dispose(); this.abort.abort(); window.clearTimeout(this.bannerTimer); window.clearTimeout(this.auntTimer); this.dialog.remove(); document.body.classList.remove("placing", "modal-open", "inspecting"); }
+  dispose(): void { this.conversation?.dispose();this.conversation=null;this.hideTooltip();document.body.classList.remove("conversing");this.presentation++; this.onDialogClose?.(); this.foil.dispose(); this.motion.dispose(); this.abort.abort(); window.clearTimeout(this.bannerTimer); window.clearTimeout(this.auntTimer); this.dialog.remove(); document.body.classList.remove("placing", "modal-open", "inspecting"); }
 }
 const DEPTH_LABELS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"];
