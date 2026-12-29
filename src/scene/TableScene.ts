@@ -18,9 +18,10 @@ import { CHAMBER_URL, CARD_BACK_URL } from "./textures";
 import { RitualChamber, material } from "./RitualChamber";
 import { PrintPostProcess } from "./PrintPostProcess";
 import { TableFurniture } from "./TableFurniture";
-import { BOARD_CORNERS, PILE_POSITIONS, PILE_ANGLES, PILE_SIZE, SCALE_PLAQUE, BELL_AREA, tableCameraFrame, type TableProjection } from "./tableLayout";
+import { BOARD_CORNERS, PILE_POSITIONS, PILE_ANGLES, PILE_TOP, PILE_SIZE, SCALE_PLAQUE, BELL_AREA, tableCameraPose, type CameraPose, type TableView, type TableProjection } from "./tableLayout";
 import type { Quad } from "../ui/projective";
 import { readPreferences, type Preferences } from "../preferences";
+import { TableHand, type HandCardState } from "./TableHand";
 
 export interface TableCallbacks {
   onEnemyPicked: () => void;
@@ -37,7 +38,16 @@ export class TableScene {
   readonly tweens = new TweenManager();
   private camera: FreeCamera;
   private projection = Matrix.Identity();
-  private aim = new Vector3(0,.714,0);
+  private aim = new Vector3();
+  private hand: TableHand;
+  private view: TableView = "seated";
+  private viewWeights: Record<TableView, number> = { seated: 1, field: 0, queue: 0, decks: 0, balance: 0 };
+  private busy = false;
+  private drawPending = false;
+  private drawViewShown = false;
+  private edgeCandidate: TableView | null = null;
+  private edgeTimer: number | undefined;
+  private returnView: TableView = "seated";
   private chamber: RitualChamber;
   private furniture: TableFurniture;
   private print: PrintPostProcess;
@@ -60,10 +70,7 @@ export class TableScene {
   private placementMix = 0;
   private cameraTransition: Promise<void> = Promise.resolve();
   private time = 0;
-  private yaw = 0;
-  private pitch = 0;
-  private targetYaw = 0;
-  private targetPitch = 0;
+
   private pointer = new Vector2();
   private shake = 0;
   private disposed = false;
@@ -85,13 +92,14 @@ export class TableScene {
     this.scene.imageProcessingConfiguration.toneMappingType = 1;
     this.scene.imageProcessingConfiguration.exposure = 1.18;
     this.scene.imageProcessingConfiguration.contrast = 1.12;
-    this.camera = new FreeCamera("Reader's seated / overhead view", new Vector3(0,8,10), this.scene);
+    this.camera = new FreeCamera("Reader's seated eye — the table never moves", new Vector3(0,3.2,5.5), this.scene);
     this.camera.minZ=.08; this.camera.maxZ=60; this.camera.fov=.66;
     this.background = new Layer("Vault beyond the candlelight", CHAMBER_URL, this.scene, true, new Color4(.13,.17,.15,1));
     this.background.texture!.wrapU=Texture.CLAMP_ADDRESSMODE; this.background.texture!.wrapV=Texture.CLAMP_ADDRESSMODE;
     this.chamber = new RitualChamber(this.scene, this.prefs.quality === "balanced");
     this.furniture = new TableFurniture(this.scene);
     this.piles={main:this.buildPile("main"),side:this.buildPile("side")};
+    this.hand = new TableHand(this.scene, this.camera);
     this.print = new PrintPostProcess(this.camera, this.prefs);
     this.bindPointer();
     this.observer = new ResizeObserver(() => this.resize()); this.observer.observe(canvas);
@@ -99,7 +107,7 @@ export class TableScene {
     document.addEventListener("visibilitychange",this.visibilityHandler,{signal});
     window.addEventListener("lacurada:preferences",((event:CustomEvent<Preferences>)=>{
       const changed=this.prefs.quality!==event.detail.quality; this.prefs=event.detail; this.print.configure(this.prefs);
-      if(this.prefs.reducedMotion){this.tweens.cancelTag("camera:lean");this.placementMix=this.placement?1:0;}
+      if(this.prefs.reducedMotion)this.setView(this.view,true);
       if(changed){this.engine.setHardwareScalingLevel(this.hardwareScale());this.chamber.setQuality(this.prefs.quality==="balanced");}
       this.resize();
     }) as EventListener,{signal});
@@ -113,44 +121,68 @@ export class TableScene {
     const frameTime=this.engine.getDeltaTime(),dt=Math.min(frameTime,100);this.time+=dt/1000;
     this.tweens.update(Math.min(frameTime,500));
     this.chamber.update(this.time,this.prefs.reducedMotion); this.furniture.update(dt/1000,this.prefs.reducedMotion); this.print.update(dt/1000);this.updateEnemy(dt/1000);
-    const smooth=1-Math.exp(-dt/160),parallax=this.prefs.reducedMotion?0:.018;
-    this.yaw+=(this.targetYaw+this.pointer.x*parallax-this.yaw)*smooth;this.pitch+=(this.targetPitch+this.pointer.y*parallax*.5-this.pitch)*smooth;
-    this.updateCamera();this.shake*=Math.exp(-dt/100);
-    const texture=this.background.texture;if(texture instanceof Texture){texture.uOffset=this.backgroundOffset.x-this.yaw*.012;texture.vOffset=this.backgroundOffset.y+this.pitch*.01;}
-    this.scene.render();this.projectTable();
+    this.updateCamera();this.hand.update(dt/1000,this.canvas.clientWidth,this.canvas.clientHeight,this.handLowering(),this.prefs.reducedMotion);this.shake*=Math.exp(-dt/65);
+    this.scene.render();this.projectTable();if(this.viewWeights[this.view]>.99999)this.canvas.dataset.viewReady=this.view;
   };
+  private handLowering(): number { return (this.viewWeights.field + this.viewWeights.queue) * .35 + (this.viewWeights.decks + this.viewWeights.balance) * .14; }
   private updateCamera():void {
-    const w=this.canvas.clientWidth,h=Math.max(1,this.canvas.clientHeight),frame=tableCameraFrame(w,h,innerHeight,this.placementMix);
-    const elevation=frame.elevation+this.pitch*.35, horizontal=frame.distance*Math.cos(elevation),shake=this.prefs.reducedMotion?0:this.shake;
-    this.camera.position.set(Math.sin(this.yaw)*horizontal+Math.sin(this.time*70)*shake,.714+frame.distance*Math.sin(elevation)+Math.cos(this.time*83)*shake*.6,Math.cos(this.yaw)*horizontal);
-    this.camera.setTarget(this.aim);this.camera.fov=frame.fov;
-    Matrix.PerspectiveFovLHToRef(frame.fov,w/h,.08,60,this.projection);
-    const m=this.projection.m;this.projection.setRowFromFloats(2,m[8],frame.offsetY,m[10],m[11]);
-    this.camera.freezeProjectionMatrix(this.projection);
+    const w=this.canvas.clientWidth,h=Math.max(1,this.canvas.clientHeight);
+    const pose:CameraPose={position:[0,0,0],target:[0,0,0],fov:0};
+    for(const view of ["seated","field","queue","decks","balance"] as const){
+      const p=tableCameraPose(w,h,view),k=this.viewWeights[view];
+      for(let i=0;i<3;i++){pose.position[i]+=p.position[i]*k;pose.target[i]+=p.target[i]*k;}pose.fov+=p.fov*k;
+    }
+    const shake=this.prefs.reducedMotion?0:this.shake;
+    // Eye rotation only: a few millimetres of gaze, never an orbiting table.
+    const parallax=this.prefs.reducedMotion || this.busy?0:.012;
+    this.camera.position.set(pose.position[0]+Math.sin(this.time*93)*shake,pose.position[1]+Math.cos(this.time*113)*shake*.6,pose.position[2]);
+    this.aim.copyFromFloats(pose.target[0]-this.pointer.x*parallax,pose.target[1]-this.pointer.y*parallax*.5,pose.target[2]);
+    this.camera.setTarget(this.aim);this.camera.fov=pose.fov;
+    Matrix.PerspectiveFovLHToRef(pose.fov,w/h,.08,60,this.projection);this.camera.freezeProjectionMatrix(this.projection);
+    this.placementMix=this.viewWeights.field+this.viewWeights.queue;
     this.canvas.dataset.cameraBlend=this.placementMix.toFixed(3);
   }
   /** Both meshes and DOM stock use these very same four-corner projections. */
   private projectTable():void {
     if(!this.cb.onProjected)return;
-    this.cb.onProjected({board:BOARD_CORNERS.map(p=>this.project(new Vector3(...p))) as Quad,piles:{main:this.pileQuad("main"),side:this.pileQuad("side")},scale:this.plaqueQuad(SCALE_PLAQUE),bell:this.plaqueQuad(BELL_AREA),opponent:this.project(new Vector3(0,1.48,-4.7))});
+    this.cb.onProjected({board:BOARD_CORNERS.map(p=>this.project(new Vector3(...p))) as Quad,piles:{main:this.pileQuad("main"),side:this.pileQuad("side")},scale:this.plaqueQuad(SCALE_PLAQUE),bell:this.plaqueQuad(BELL_AREA),opponent:this.project(new Vector3(0,2.13,-5.7)),hand:this.hand.project(p=>this.project(p)),view:this.view});
   }
   private plaqueQuad(p:{x:number;y:number;z:number;width:number;depth:number}):Quad {
     return [[p.x+p.width/2,p.y,p.z-p.depth/2],[p.x-p.width/2,p.y,p.z-p.depth/2],[p.x-p.width/2,p.y,p.z+p.depth/2],[p.x+p.width/2,p.y,p.z+p.depth/2]].map(c=>this.project(new Vector3(...c))) as Quad;
   }
   private pileQuad(pile:DrawPile):Quad {
     const root=this.piles[pile];root.computeWorldMatrix(true);
-    return [[PILE_SIZE.width/2,.103,-PILE_SIZE.depth/2],[-PILE_SIZE.width/2,.103,-PILE_SIZE.depth/2],[-PILE_SIZE.width/2,.103,PILE_SIZE.depth/2],[PILE_SIZE.width/2,.103,PILE_SIZE.depth/2]].map(p=>this.project(Vector3.TransformCoordinates(new Vector3(...p),root.getWorldMatrix()))) as Quad;
+    return [[PILE_SIZE.width/2,PILE_TOP,-PILE_SIZE.depth/2],[-PILE_SIZE.width/2,PILE_TOP,-PILE_SIZE.depth/2],[-PILE_SIZE.width/2,PILE_TOP,PILE_SIZE.depth/2],[PILE_SIZE.width/2,PILE_TOP,PILE_SIZE.depth/2]].map(p=>this.project(Vector3.TransformCoordinates(new Vector3(...p),root.getWorldMatrix()))) as Quad;
+  }
+  setView(view:TableView,instant=false):void {
+    if(view===this.view && !instant)return;
+    window.clearTimeout(this.edgeTimer);this.edgeCandidate=null;
+    this.view=view;this.canvas.dataset.view=view;this.canvas.dataset.viewReady="";document.body.dataset.tableView=view;
+    const from={...this.viewWeights};
+    const apply=(k:number)=>{for(const id of ["seated","field","queue","decks","balance"] as const)this.viewWeights[id]=from[id]+((id===view?1:0)-from[id])*k;};
+    if(instant || this.prefs.reducedMotion){this.tweens.cancelTag("camera:lean");apply(1);this.cameraTransition=Promise.resolve();this.resize();return;}
+    this.cameraTransition=this.tweens.add(view==="seated"?420:380,apply,{tag:"camera:lean",ease:easeOutCubic});
   }
   setPlacementMode(active:boolean):void {
-    if(active===this.placement)return;this.placement=active;this.canvas.dataset.view=active?"overhead":"seated";
-    const from=this.placementMix,to=active?1:0;
-    if(this.prefs.reducedMotion){this.tweens.cancelTag("camera:lean");this.placementMix=to;this.cameraTransition=Promise.resolve();this.resize();return;}
-    this.cameraTransition=this.tweens.add(active?440:540,k=>{this.placementMix=from+(to-from)*k;},{tag:"camera:lean",ease:easeInOut});
+    if(active===this.placement)return;this.placement=active;
+    this.setView(active?"field":this.drawPending?"decks":"seated");
   }
+  setInteraction(busy:boolean,drawPending:boolean):void {
+    this.busy=busy;this.drawPending=drawPending;if(busy){window.clearTimeout(this.edgeTimer);this.edgeCandidate=null;}
+    if(!busy && drawPending && !this.drawViewShown){this.drawViewShown=true;this.setView("decks");}
+    else if(!busy && !drawPending && this.drawViewShown){this.drawViewShown=false;if(this.view==="decks" && !this.placement)this.setView("seated");}
+  }
+  setHand(cards:readonly HandCardState[]):void {
+    this.hand.sync(cards);this.hand.update(0,this.canvas.clientWidth,this.canvas.clientHeight,this.handLowering(),this.prefs.reducedMotion);
+    this.scene.setTransformMatrix(this.camera.getViewMatrix(true),this.camera.getProjectionMatrix(true));this.projectTable();
+  }
+  setHandHover(uid:number|null,x=0,y=0):void {this.hand.setHover(uid,x,y);}
+  setHandCardVisible(uid:number,visible:boolean):void {this.hand.setVisible(uid,visible);}
+  cardLanded():void {if(!this.prefs.reducedMotion){this.shake=.024;this.print.impact(.18);this.canvas.dataset.landings=String(Number(this.canvas.dataset.landings??0)+1);}}
   whenViewSettled():Promise<void> { return this.cameraTransition; }
   run():void { this.running=true;this.engine.runRenderLoop(this.render); }
   resize():void {
-    if(this.disposed)return;this.engine.resize();this.updateCamera();
+    if(this.disposed)return;this.engine.resize();this.updateCamera();this.hand.update(0,this.canvas.clientWidth,this.canvas.clientHeight,this.handLowering(),this.prefs.reducedMotion,true);
     // ResizeObserver can run between slow software-GL frames. Force BOTH view
     // and projection now so a resized hit target never uses yesterday's view.
     this.scene.setTransformMatrix(this.camera.getViewMatrix(true),this.camera.getProjectionMatrix(true));this.projectTable();
@@ -158,19 +190,19 @@ export class TableScene {
     if(texture instanceof Texture){texture.uScale=Math.min(1,aspect/(16/9));texture.vScale=Math.min(1,(16/9)/aspect);this.backgroundOffset.set((1-texture.uScale)/2,(1-texture.vScale)/2);texture.uOffset=this.backgroundOffset.x;texture.vOffset=this.backgroundOffset.y;}
   }
   setDepth(place:string,depth:string,boss:boolean):void {
-    this.canvas.setAttribute("aria-label",`Деревянный стол. Глубина ${depth}, ${place}. ${boss?"За столом Король Желчи.":"Противник сидит по ту сторону свечей."} Выбор карты наклоняет взгляд над тремя рядами.`);
-    this.targetYaw=0;this.targetPitch=0;this.setPlacementMode(false);
+    this.canvas.setAttribute("aria-label",`Деревянный стол. Глубина ${depth}, ${place}. ${boss?"За столом Король Желчи.":"Противник сидит по ту сторону свечей."} Выбор карты приближает поле. Взгляд вверх открывает очередь, вправо — две колоды.`);
+    this.pointer.set(0,0);this.placement=false;this.setView("seated",true);
   }
   private cachedTexture(url:string):Texture {
     let texture=this.textureCache.get(url);if(!texture){texture=new Texture(url,this.scene);texture.anisotropicFilteringLevel=8;this.textureCache.set(url,texture);}return texture;
   }
   private buildPile(pile:DrawPile):TransformNode {
     const root=new TransformNode(pile==="main"?"Main deck stack":"Ember side deck stack",this.scene);root.position.copyFromFloats(PILE_POSITIONS[pile][0],PILE_POSITIONS[pile][1],PILE_POSITIONS[pile][2]);root.rotation.y=PILE_ANGLES[pile];
-    const paper=material(this.scene,`${pile}: layered paper edges`,pile==="main"?"#928b6e":"#a3926d",.12);
+    const paper=material(this.scene,`${pile}: layered paper edges`,pile==="main"?"#554f3b":"#63543c",.12);
     const back=material(this.scene,`${pile}: printed card back`,pile==="main"?"#d3c49d":"#bf9e69",.22);back.diffuseTexture=this.cachedTexture(CARD_BACK_URL);back.backFaceCulling=false;
     for(let i=0;i<5;i++){
-      const card=CreateBox(`${pile}: stacked leaf ${i+1}`,{width:PILE_SIZE.width,height:.018,depth:PILE_SIZE.depth},this.scene);card.parent=root;card.position.y=i*.02;card.rotation.y=(i-2)*.008;card.material=paper;card.isPickable=false;
-      if(i===4){const top=CreatePlane(`${pile}: top card back`,{width:PILE_SIZE.width-.02,height:PILE_SIZE.depth-.02},this.scene);top.parent=card;top.position.y=.011;top.rotation.x=Math.PI/2;top.material=back;top.isPickable=false;}
+      const card=CreateBox(`${pile}: stacked leaf ${i+1}`,{width:PILE_SIZE.width,height:.009,depth:PILE_SIZE.depth},this.scene);card.parent=root;card.position.y=i*.011;card.rotation.y=(i-2)*.008;card.material=paper;card.isPickable=false;
+      if(i===4){const top=CreatePlane(`${pile}: top card back`,{width:PILE_SIZE.width-.02,height:PILE_SIZE.depth-.02},this.scene);top.parent=card;top.position.y=.005;top.rotation.x=Math.PI/2;top.material=back;top.isPickable=false;}
     }
     return root;
   }
@@ -195,7 +227,7 @@ export class TableScene {
     this.disposeEnemy();
     // Deliberately a seated shadow / eyes placeholder, NOT a standing enemy
     // illustration pretending to sit. Full original plates stay in the bestiary.
-    const root=new TransformNode(`Seated presence — ${def.title}`,this.scene);root.position.set(0,-.70,-4.7);this.enemyRoot=root;
+    const root=new TransformNode(`Seated presence — ${def.title}`,this.scene);root.position.set(0,-.05,-5.7);this.enemyRoot=root;
     const shadow=material(this.scene,"Opponent silhouette — placeholder","#0b100d",.02),chair=material(this.scene,"Opponent's chair","#171d15",.03);
     shadow.disableLighting=true;shadow.emissiveColor.set(.006,.009,.006);chair.disableLighting=true;chair.emissiveColor.set(.009,.012,.008);
     const eyes=material(this.scene,"Eyes beyond the candles",def.boss?"#d7aa65":"#b8cf9b",.8);eyes.disableLighting=true;
@@ -219,13 +251,13 @@ export class TableScene {
   private updateEnemy(_dt:number):void {
     const root=this.enemyRoot,mat=this.enemyMat;if(!root || !mat)return;
     const p=this.enemyProgress,motion=this.prefs.reducedMotion?0:1;
-    let x=0,y=-.70+Math.sin(this.time*1.15)*.009*motion,z=-4.7,alpha=1-this.placementMix*.78;
+    let x=0,y=-.05+Math.sin(this.time*1.15)*.005*motion,z=-5.7,alpha=1;
     const flash=motion && this.enemyAnimation==="hit"?Math.sin(p*Math.PI):0;
     if(this.enemyAnimation==="spawn"){alpha*=p;y-=(1-p)*.10*motion;}
     if(this.enemyAnimation==="attack")z+=Math.sin(p*Math.PI)*.35*motion;
     if(this.enemyAnimation==="hit")x=Math.sin(p*18)*(1-p)*.035*motion;
     if(this.enemyAnimation==="death"){alpha*=1-p;y-=p*.18*motion;}
-    root.position.set(x,y,z);root.rotation.y=this.yaw*.3;
+    root.position.set(x,y,z);root.rotation.y=0;
     for(const m of this.enemyMaterials)m.alpha=alpha;
     mat.emissiveColor.set(.46+flash*.5,.58+flash*.15,.34);
     if(this.eyeLids){const cycle=this.time%7.1,blink=this.prefs.reducedMotion?1:cycle<.13?.08+Math.abs(cycle-.065)/.065*.92:1;this.eyeLids.scaling.y=blink;this.eyeLids.position.x=this.enemyHovered?this.pointer.x*.045:0;}
@@ -245,8 +277,8 @@ export class TableScene {
     particles.color1=new Color4(color.r,color.g,color.b,.9);particles.color2=new Color4(color.r*.6,color.g*.6,color.b*.6,.6);particles.colorDead=new Color4(0,0,0,0);
     particles.minSize=.018;particles.maxSize=.065;particles.minLifeTime=.22;particles.maxLifeTime=.65;particles.direction1=new Vector3(-1,-.4,-.5);particles.direction2=new Vector3(1,1,.5);particles.minEmitPower=power*.5;particles.maxEmitPower=power;particles.gravity=new Vector3(0,-.3,0);particles.manualEmitCount=count;particles.targetStopDuration=.2;particles.disposeOnStop=true;particles.start();
   }
-  projectEnemy():{x:number;y:number} { return this.project(new Vector3(0,1.48,-4.7)); }
-  projectPlayer():{x:number;y:number} { return this.project(new Vector3(0,.72,2.2)); }
+  projectEnemy():{x:number;y:number} { return this.project(new Vector3(0,2.13,-5.7)); }
+  projectPlayer():{x:number;y:number} { return this.project(new Vector3(0,.034,1.2)); }
   private project(world:Vector3):{x:number;y:number} {
     const p=Vector3.TransformCoordinates(world,this.scene.getTransformMatrix()),r=this.canvas.getBoundingClientRect();return {x:r.left+(p.x*.5+.5)*r.width,y:r.top+(-p.y*.5+.5)*r.height};
   }
@@ -254,19 +286,31 @@ export class TableScene {
     this.tweens.cancelTag("enemy:animation");this.enemyRoot?.dispose(false,false);for(const mat of this.enemyMaterials)mat.dispose();this.enemyMaterials=[];this.enemyRoot=null;this.eyeLids=null;this.enemyMat=null;this.enemyHovered=false;
   }
   private bindPointer():void {
-    const signal=this.abort.signal;let down=new Vector2(),origin=new Vector2(),pointerId:number|null=null,dragging=false;
+    const signal=this.abort.signal;
     const pick=(x:number,y:number)=>this.scene.pick(x,y,mesh=>mesh.isEnabled() && !!mesh.metadata?.enemy);
-    this.canvas.addEventListener("pointerdown",e=>{if(e.button!==0 || pointerId!==null)return;down.set(e.clientX,e.clientY);origin.set(this.targetYaw,this.targetPitch);pointerId=e.pointerId;dragging=false;this.canvas.setPointerCapture(pointerId);},{signal});
-    this.canvas.addEventListener("pointermove",e=>{
-      const r=this.canvas.getBoundingClientRect();this.pointer.set((e.clientX-r.left)/r.width*2-1,(e.clientY-r.top)/r.height*2-1);
-      if(pointerId===e.pointerId){const dx=e.clientX-down.x,dy=e.clientY-down.y;if(Math.hypot(dx,dy)>5)dragging=true;if(dragging){this.targetYaw=Math.max(-.18,Math.min(.18,origin.x+dx*.0014));this.targetPitch=Math.max(-.08,Math.min(.1,origin.y+dy*.0007));}return;}
-      this.cb.onEnemyHover(!!pick(e.clientX-r.left,e.clientY-r.top)?.pickedMesh?.metadata?.enemy);
-    },{signal});
-    this.canvas.addEventListener("pointerup",e=>{if(pointerId!==e.pointerId)return;if(!dragging){const r=this.canvas.getBoundingClientRect();if(pick(e.clientX-r.left,e.clientY-r.top)?.pickedMesh?.metadata?.enemy)this.cb.onEnemyPicked();}if(this.canvas.hasPointerCapture(e.pointerId))this.canvas.releasePointerCapture(e.pointerId);pointerId=null;},{signal});
-    this.canvas.addEventListener("pointercancel",()=>{pointerId=null;dragging=false;},{signal});
-    this.canvas.addEventListener("pointerleave",()=>{this.pointer.set(0,0);this.cb.onEnemyHover(false);},{signal});
+    // Pointer look zones have hysteresis and a short dwell. Hovering a card,
+    // moving across the centre, or opening a dialog never drags the scenery.
+    window.addEventListener("pointermove",e=>{
+      if(e.pointerType==="touch" || document.body.classList.contains("modal-open"))return;
+      const r=this.canvas.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+      this.pointer.set(Math.max(-1,Math.min(1,x*2-1)),Math.max(-1,Math.min(1,y*2-1)));
+      if(this.busy || y<.08 || y>.88 || (e.target as Element).closest(".masthead,.hand-panel,.colophon,.table-look,input,select,dialog")){window.clearTimeout(this.edgeTimer);this.edgeCandidate=null;return;}
+      let next:TableView|null=null;
+      if(this.view==="decks"){if(x<.36)next=this.placement?"field":this.returnView;}
+      else if(this.view==="balance"){if(x>.64)next=this.placement?"field":this.returnView;}
+      else if(x>.91 && y>.35){this.returnView=this.view;next="decks";}
+      else if(x<.09 && y>.35){this.returnView=this.view;next="balance";}
+      else if((this.view==="field" || this.view==="queue") && y<.24)next="queue";
+      else if(this.view==="queue" && y>.69)next="field";
+      if(next===null || next===this.view){this.edgeCandidate=null;window.clearTimeout(this.edgeTimer);return;}
+      if(next!==this.edgeCandidate){this.edgeCandidate=next;window.clearTimeout(this.edgeTimer);this.edgeTimer=window.setTimeout(()=>{if(this.edgeCandidate===next && !this.busy && !document.body.classList.contains("modal-open"))this.setView(next!);this.edgeCandidate=null;},140);}
+    },{signal,passive:true});
+    this.canvas.addEventListener("pointermove",e=>{const r=this.canvas.getBoundingClientRect();this.cb.onEnemyHover(!!pick(e.clientX-r.left,e.clientY-r.top)?.pickedMesh?.metadata?.enemy);},{signal,passive:true});
+    this.canvas.addEventListener("click",e=>{const r=this.canvas.getBoundingClientRect();if(pick(e.clientX-r.left,e.clientY-r.top)?.pickedMesh?.metadata?.enemy)this.cb.onEnemyPicked();},{signal});
+    this.canvas.addEventListener("pointerleave",()=>this.cb.onEnemyHover(false),{signal});
+    window.addEventListener("blur",()=>{this.pointer.set(0,0);this.edgeCandidate=null;window.clearTimeout(this.edgeTimer);},{signal});
   }
   dispose():void {
-    if(this.disposed)return;this.disposed=true;this.running=false;this.abort.abort();this.observer.disconnect();this.tweens.clear();this.engine.stopRenderLoop();this.print.dispose();this.scene.dispose();this.engine.dispose();
+    if(this.disposed)return;this.disposed=true;this.running=false;window.clearTimeout(this.edgeTimer);this.abort.abort();this.observer.disconnect();this.tweens.clear();this.engine.stopRenderLoop();this.print.dispose();this.hand.dispose();this.scene.dispose();this.engine.dispose();
   }
 }

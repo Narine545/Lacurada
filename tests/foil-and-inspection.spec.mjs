@@ -43,7 +43,7 @@ test('one actual GPU microfacet coating follows the tilted stock, not the dialog
   await page.screenshot({path:'.artifacts/table-glitter-inspection.png'});expect(errors).toEqual([]);
 });
 
-test('card selection leans over all three rows, cancellation is free and the paid flight ends on the projected lane',async({page})=>{
+test('card selection frames the two fighting rows, cancellation is free and the paid flight ends on the projected lane',async({page})=>{
   await recordFlights(page);const errors=await ready(page,{reduced:false}),opening=await saved(page),ember=opening.combat.hand[3];
   const before=await page.locator('#board').boundingBox();await page.locator(`#hand [data-uid="${ember.uid}"]`).click();await expect(page.locator('#renderCanvas')).toHaveAttribute('data-camera-blend','1.000');
   const over=await page.locator('#board').boundingBox();expect(over.height).toBeGreaterThan(before.height+90);expect(await saved(page)).toEqual(opening);

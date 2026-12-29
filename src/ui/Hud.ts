@@ -9,16 +9,21 @@ import { icon, seal } from "./icons";
 import { readPreferences, savePreferences } from "../preferences";
 import { HandMotion, type ScreenPoint } from "./HandMotion";
 import { cardHTML, powerExplanation, RARITY_RU } from "./CardMarkup";
-import { BOARD_SIZE, type TableProjection } from "../scene/tableLayout";
+import { BOARD_SIZE, type TableView, type TableProjection } from "../scene/tableLayout";
 import { projectiveMatrix, transformPoint, type Quad } from "./projective";
 import { FoilRenderer } from "./FoilRenderer";
 import { CardInspector } from "./CardInspector";
 import { hasFoil, foilPrint } from "./cardAppearance";
+import type { HandCardState } from "../scene/TableHand";
 import { newRunSeed } from "../game/runStorage";
 export { cardHTML } from "./CardMarkup";
 
 export interface HudCallbacks {
   onCardClick(uid: number): void;
+  onHandChanged(cards: readonly HandCardState[]): void;
+  onHandHover(uid: number | null, x?: number, y?: number): void;
+  onHandCardVisible(uid: number, visible: boolean): void;
+  onTableView(view: TableView): void;
   onCancelSelection(): void;
   onSacrifice(uid: number): void;
   onPlace(lane: number): void;
@@ -47,7 +52,7 @@ const roman = ["I", "II", "III", "IV"];
 export class Hud {
   private root: HTMLElement;
   private dialog: HTMLDialogElement;
-  private motion = new HandMotion();
+  private motion: HandMotion;
   private foil = new FoilRenderer();
   private handSignature = "";
   private pileQuads: Record<DrawPile, Quad> | null = null;
@@ -69,6 +74,7 @@ export class Hud {
   private abort = new AbortController();
 
   constructor(private cb: HudCallbacks) {
+    this.motion = new HandMotion((card, visible) => { if (card.dataset.uid) this.cb.onHandCardVisible(Number(card.dataset.uid), visible); });
     this.root = el("hud");
     this.root.innerHTML = `
       <header class="masthead">
@@ -97,6 +103,7 @@ export class Hud {
           <button class="draw-pile" id="btnDrawMain" data-draw="main" aria-label="Взять карту из основной колоды"><span class="pile-stack" style="--back:url('${CARD_BACK_URL}')"><i></i><i></i><i></i><b id="drawCount">05</b></span><span class="pile-copy">КОЛОДА<small>ЗНАКОМОЕ НЕИЗВЕСТНОЕ</small></span></button>
           <button class="draw-pile side-pile" id="btnDrawSide" data-draw="side" aria-label="Взять бесплатный уголёк"><span class="pile-stack" style="--back:url('${CARD_BACK_URL}')"><i></i><i></i><i></i><span class="pile-ember">${icon("ember")}</span><b id="sideCount">09</b></span><span class="pile-copy">УГОЛЬКИ<small>0 / 1 · БЕСПЛАТНАЯ ЖЕРТВА</small></span></button>
         </div>
+        <nav class="table-look" aria-label="Куда посмотреть"><button id="lookBalance" data-view="balance" aria-label="Посмотреть на весы и колокол слева">← ВЕСЫ</button><button id="lookSeated" data-view="seated" aria-label="Посмотреть на противника">ПРОТИВНИК</button><button id="lookField" data-view="field" aria-label="Приблизить игровое поле">ПОЛЕ ↓</button><button id="lookQueue" data-view="queue" aria-label="Посмотреть верхний ряд противника">ОЧЕРЕДЬ ↑</button><button id="lookDecks" data-view="decks" aria-label="Посмотреть на две колоды справа">КОЛОДЫ →</button></nav>
         <button id="btnCancelPlacement" class="placement-cancel" hidden>← ОТЛОЖИТЬ КАРТУ <kbd>Esc</kbd></button>
         <div class="table-controls"><div class="scale-panel"><div class="scale-caption"><span>ПОРАЖЕНИЕ</span>${icon("scales")}<span>ПОБЕДА</span></div><div id="damageScale" class="damage-scale" role="meter" aria-label="Весы урона" aria-valuemin="-5" aria-valuemax="5" aria-valuenow="0"><span class="scale-track">${Array.from({ length: 11 }, (_, i) => `<i class="scale-tick ${i === 5 ? "neutral" : ""}"></i>`).join("")}</span><span id="scaleNeedle" class="scale-needle"></span></div><div class="scale-values"><span>−5</span><strong id="scaleValue">0</strong><span>+5</span></div></div><div class="bell-panel"><button id="endTurn" class="end-turn">${icon("bell")}<span>УДАРИТЬ В КОЛОКОЛ<small>АТАКА СЛЕВА НАПРАВО</small></span><kbd>E</kbd></button></div></div>
         <div id="hint" class="table-hint" role="status" aria-live="polite">Выставьте уголёк. Любая жизнь начинается с жертвы.</div>
@@ -104,6 +111,10 @@ export class Hud {
       <section class="hand-panel" aria-label="Ваша рука — перед вами"><section id="handWrap" aria-label="Карты в руке"><div class="hand-topline"><span>ВАША РУКА</span><b id="handCount">04</b><span class="hand-scroll-note">↔</span></div><div id="hand" class="hand"></div></section></section>
       <footer class="colophon"><div class="rail-tools"><button id="btnGraveyard" class="text-button">${icon("bone")} ПРАХ <b id="graveCount">00</b></button><button id="btnRestart" class="text-button" aria-label="Новый спуск">${icon("restart")} НОВЫЙ СПУСК</button></div><button id="btnRunInfo" class="run-imprint" title="Seed и память спуска">SEED <b id="runSeed">—</b><i class="save-dot"></i><span id="saveState">ПАМЯТЬ КАМНЯ</span></button><details class="chronicle" id="logPanel"><summary>ХРОНИКА <b id="eventCount">00</b> +</summary><div id="log" role="log" aria-label="Хроника боя" aria-live="off"></div></details><span class="key-legend"><kbd>1—9</kbd> КАРТА <span>·</span><kbd>A S D F</kbd> ЛИНИЯ <span>·</span><kbd>H</kbd> ПРАВИЛА</span><span class="volume-imprint">ТОМ I <i>✦</i> <span id="pageNumber">001</span> / 008</span></footer>
       <div id="banner" class="battle-banner" aria-live="polite"><span id="bannerMain"></span><em id="bannerSub"></em></div>`;
+    // Camera/cancel controls must sit above the held cards, not inside the
+    // board's lower stacking context (especially important for touch screens).
+    this.root.appendChild(this.root.querySelector(".table-look")!);
+    this.root.appendChild(el("btnCancelPlacement"));
     this.dialog = document.createElement("dialog"); this.dialog.id = "codexDialog"; this.dialog.setAttribute("aria-labelledby", "dialogTitle"); document.body.appendChild(this.dialog);
     this.bind(); this.setMusicMuted(true);
   }
@@ -114,10 +125,18 @@ export class Hud {
     const hand = el("hand");
     hand.addEventListener("click", event => { const card = (event.target as Element).closest<HTMLElement>("[data-uid]"); if (card) this.cb.onCardClick(Number(card.dataset.uid)); }, { signal });
     hand.addEventListener("dblclick", event => { const node = (event.target as Element).closest<HTMLElement>("[data-card-id]"); if (node) this.showCard(cardDef(node.dataset.cardId!)); }, { signal });
-    hand.addEventListener("pointerover", event => { const card = (event.target as Element).closest<HTMLElement>("[data-card-id]"); if (card && !card.contains(event.relatedTarget as Node | null)) this.showTooltip(cardDef(card.dataset.cardId!), card); }, { signal });
-    hand.addEventListener("pointerleave", () => this.hideTooltip(), { signal });
-    hand.addEventListener("focusin", event => { const card = (event.target as Element).closest<HTMLElement>("[data-card-id]"); if (card) this.showTooltip(cardDef(card.dataset.cardId!), card); }, { signal });
-    hand.addEventListener("focusout", () => this.hideTooltip(), { signal });
+    const hover = (event: PointerEvent) => {
+      if (event.pointerType === "touch") return;
+      const card = (event.target as Element).closest<HTMLElement>("[data-uid]");
+      if (!card) return;
+      const r = card.getBoundingClientRect();
+      this.cb.onHandHover(Number(card.dataset.uid), (event.clientX-r.left)/r.width*2-1, (event.clientY-r.top)/r.height*2-1);
+    };
+    hand.addEventListener("pointerover", hover, { signal });
+    hand.addEventListener("pointermove", hover, { signal, passive: true });
+    hand.addEventListener("pointerleave", () => { this.hideTooltip(); this.cb.onHandHover(null); }, { signal });
+    hand.addEventListener("focusin", event => { const card = (event.target as Element).closest<HTMLElement>("[data-card-id]"); if (card) { this.cb.onHandHover(Number(card.dataset.uid)); this.showTooltip(cardDef(card.dataset.cardId!), card); } }, { signal });
+    hand.addEventListener("focusout", () => { this.hideTooltip(); this.cb.onHandHover(null); }, { signal });
     this.root.addEventListener("contextmenu", event => { const card = (event.target as Element).closest<HTMLElement>("[data-card-id]"); if (!card) return; event.preventDefault(); this.showCard(cardDef(card.dataset.cardId!)); }, { signal });
     el("board").addEventListener("click", event => {
       const target = event.target as Element, place = target.closest<HTMLElement>("[data-place]"), unit = target.closest<HTMLElement>("[data-unit-uid]");
@@ -128,6 +147,7 @@ export class Hud {
       const instance = [...this.frame.playerBoard, ...this.frame.enemyBoard, ...this.frame.queue].find(u => u?.uid === uid);
       if (instance) this.showCard(cardDef(instance.defId), instance);
     }, { signal });
+    for (const view of ["seated", "field", "queue", "decks", "balance"] as const) click(`look${view[0].toUpperCase()}${view.slice(1)}`, () => { this.hideTooltip(); this.cb.onTableView(view); });
     click("btnCancelPlacement", this.cb.onCancelSelection); click("endTurn", this.cb.onEndTurn); click("btnDrawMain", () => this.cb.onDraw("main")); click("btnDrawSide", () => this.cb.onDraw("side"));
     click("btnMusic", this.cb.onMusicToggle); click("btnHelp", this.cb.onHelp); click("btnDeck", this.cb.onDeck); click("btnGraveyard", this.cb.onGraveyard); click("btnRestart", this.cb.onRestart);
     click("btnBestiary", () => this.showBestiary()); click("enemyTarget", () => this.showBestiary()); click("btnArchive", () => this.showCardArchive());
@@ -162,6 +182,18 @@ export class Hud {
     put(el("btnDrawSide"), 140, 210, projection.piles.side);
     put(this.root.querySelector<HTMLElement>(".scale-panel")!, 220, 110, projection.scale);
     put(this.root.querySelector<HTMLElement>(".bell-panel")!, 200, 210, projection.bell);
+    const handRect=el("hand").getBoundingClientRect();
+    for(const card of projection.hand){
+      const node=el("hand").querySelector<HTMLElement>(`[data-uid="${card.uid}"]`);if(!node)continue;
+      const local=(q:Quad)=>q.map(p=>({x:p.x-handRect.left,y:p.y-handRect.top})) as Quad;
+      const base=projectiveMatrix(160,240,local(card.hit)),face=projectiveMatrix(160,240,local(card.face));
+      node.style.transform=`matrix3d(${base.join(",")})`;node.style.zIndex=String(card.order);
+      node.dataset.textureReady=String(card.textureReady);node.classList.add("hand-projected");
+      const leaf=node.querySelector<HTMLElement>(".card-leaf")!;
+      leaf.style.transform=new DOMMatrix(base).inverse().multiply(new DOMMatrix(face)).toString();
+      node.classList.toggle("raised",card.raised);
+    }
+    for(const button of this.root.querySelectorAll<HTMLElement>("[data-view]"))button.setAttribute("aria-pressed",String(button.dataset.view===projection.view));
   }
   sync(engine: CombatEngine, info: HudInfo): void {
     this.currentEngine = engine; this.info = info; this.currentEnemy = engine.enemyDef;
@@ -181,26 +213,32 @@ export class Hud {
     for (const id of ["btnHelp", "btnDeck", "btnBestiary", "btnArchive", "btnSettings", "enemyTarget", "btnRestart", "btnGraveyard", "btnRunInfo"]) (el(id) as HTMLButtonElement).disabled = info.busy;
     this.renderBoard(engine.boardFrame()); this.syncHand(engine, info);
   }
+  private syncPhysicalHand(): void {
+    this.cb.onHandChanged([...el("hand").children].map((node,index)=>{
+      const n=node as HTMLButtonElement;
+      return {uid:Number(n.dataset.uid),defId:n.dataset.cardId!,selected:n.classList.contains("selected"),disabled:n.disabled,attack:Number(n.querySelector(".attack-stat b")?.textContent),health:Number(n.querySelector(".health-stat b")?.textContent),index};
+    }));
+  }
   private syncHand(engine: CombatEngine, info: HudInfo): void {
     const hand = el("hand"), signature = engine.hand.map(c => `${c.uid}:${c.defId}:${c.attackBonus}:${c.healthBonus}`).join("|");
+    const added: { node: HTMLElement; origin: DrawPile }[] = [];
     if (!this.handFrozen && signature !== this.handSignature) {
-      const before = new Map([...hand.children].map(node => [node as HTMLElement, node.getBoundingClientRect()]));
       const keep = new Set(engine.hand.map(c => String(c.uid))); for (const node of [...hand.children] as HTMLElement[]) if (!keep.has(node.dataset.uid!)) node.remove();
-      const added: { node: HTMLElement; origin: DrawPile }[] = [];
       engine.hand.forEach((card, index) => {
         let node = hand.querySelector<HTMLButtonElement>(`[data-uid="${card.uid}"]`);
         if (!node) { const t = document.createElement("template"); t.innerHTML = cardHTML(cardDef(card.defId), { uid: card.uid, index, bonus: card }); node = t.content.firstElementChild as HTMLButtonElement; added.push({ node, origin: card.origin === "side" ? "side" : "main" }); }
-        node.querySelector("kbd")!.textContent = index < 9 ? String(index + 1) : ""; node.style.setProperty("--card-angle", `${(index - (engine.hand.length - 1) / 2) * Math.min(3.1, 17 / engine.hand.length)}deg`); hand.appendChild(node);
+        node.querySelector("kbd")!.textContent = index < 9 ? String(index + 1) : ""; hand.appendChild(node);
       });
       this.handSignature = signature;
-      if (!info.instantHand) { this.motion.reflow(before); added.forEach(({ node, origin }, index) => this.motion.deal(node, this.projectPile(origin), index)); }
     }
     for (const card of engine.hand) {
       const node = hand.querySelector<HTMLButtonElement>(`[data-uid="${card.uid}"]`); if (!node) continue;
       const affordable = engine.canPlay(card.uid).ok;
-      node.classList.toggle("unplayable", !affordable); node.classList.toggle("selected", info.selectedUid === card.uid);
+      node.classList.toggle("unplayable", !affordable); node.classList.toggle("selected", info.selectedUid === card.uid || info.busy && info.placing && node.classList.contains("selected"));
       node.dataset.affordable = String(affordable); node.setAttribute("aria-pressed", String(info.selectedUid === card.uid)); node.setAttribute("aria-disabled", String(info.busy || engine.phase !== "player")); node.disabled = info.busy || engine.phase !== "player";
     }
+    this.syncPhysicalHand();
+    if (!info.instantHand) added.forEach(({ node, origin }, index) => this.motion.deal(node, this.projectPile(origin), index));
     hand.setAttribute("aria-busy", String(info.busy));
   }
   renderBoard(frame: BoardFrame): void {
@@ -232,13 +270,13 @@ export class Hud {
   }
   freezeHand(value: boolean): void { this.handFrozen = value; }
   whenHandSettled(): Promise<void> { return this.motion.settled(); }
-  clearHandInstant(): void { this.presentation++; this.motion.clear(); el("hand").replaceChildren(); this.handSignature = ""; this.handFrozen = false; }
+  clearHandInstant(): void { this.presentation++; this.motion.clear(); el("hand").replaceChildren(); this.handSignature = ""; this.handFrozen = false; this.syncPhysicalHand(); }
   async animateEvent(event: GameEvent): Promise<void> {
     const generation = this.presentation;
     const { type, side, lane = 0, targetLane = lane, uid } = event;
     if (type === "summon" && side === "player") {
       const card = el("hand").querySelector<HTMLElement>(`[data-uid="${uid}"]`);
-      if (card) { await this.motion.play(card, this.projectLane("player", lane)); if (generation !== this.presentation) return; card.remove(); this.handSignature = ""; }
+      if (card) { await this.motion.play(card, this.projectLane("player", lane)); if (generation !== this.presentation) return; card.remove(); this.handSignature = ""; this.syncPhysicalHand(); }
     } else if (type === "sacrifice" || type === "death") {
       const card = el("board").querySelector<HTMLElement>(`[data-unit-uid="${uid}"] .hcard`);
       if (card) {
@@ -296,7 +334,7 @@ export class Hud {
   }
 
   showHelp(): void {
-    this.openDialog("Цена одной жизни", `<p class="dialog-intro">Четыре линии. Две стопки. Ничего лишнего — кроме тех, кто сел напротив.</p><div class="help-grid"><section><span class="help-index">01</span><h3>Возьми одну</h3><p>В начале боя — <b>3 карты колоды и 1 уголёк</b>. В следующие ходы сначала выберите ровно одну карту: из колоды или из стопки угольков. Рука <b>не сбрасывается</b>, погибшие карты не перемешиваются обратно.</p></section><section><span class="help-index">02</span><h3>Заплати кровью</h3><p>Уголёк бесплатен: выберите его, затем пустую линию. Для карты с каплей отметьте своих существ в жертву и нажмите <b>ПРИЗВАТЬ</b> в свободной или освобождаемой линии. Кровь действует только на этот призыв; <b>Esc</b> отменяет план без потерь.</p></section><section><span class="help-index">03</span><h3>Сохрани кости</h3><p>Каждое <b>ваше</b> погибшее существо даёт 1 кость, включая жертвы. Кости накапливаются до конца боя. Чужая смерть не даёт костей без Падальщика. Цены с костью оплачиваются без жертв.</p></section><section><span class="help-index">04</span><h3>Позвони</h3><p>Колокол завершает расстановку. Ваши существа атакуют <b>слева направо</b>. Затем свободные линии противника принимают карты из верхней очереди, и его существа атакуют. Следующая волна всегда видна заранее.</p></section><section><span class="help-index">05</span><h3>Склони весы</h3><p>Пустая линия пропускает урон в весы. Нужно <b>+5 чистого урона</b> для победы; −5 означает конец. Избыток при убийстве достаёт только карту в очереди той же линии, не весы. Лишний урон при победе становится <b>зубами</b>.</p></section><section><span class="help-index">06</span><h3>Читай печати</h3><p>Полёт, жертвы, могильщики и другие печати следуют справочнику Inscryption. Двойной клик по карте или клик по существу открывает полные правила. После победы — карта, костёр или обмен шкур у торговца. Впереди <b>восемь глубин</b>.</p></section></div><div class="help-controls"><kbd>1—9</kbd> карта <kbd>A S D F</kbd> линия / жертва <kbd>E / У</kbd> колокол <kbd>M / Ь</kbd> звук <kbd>Esc</kbd> отмена<br><span>Когда обе стопки пусты, каждый новый ход приводит усиливающийся Голод. Seed повторяет решения, а не гарантирует победу.</span></div><button class="primary-button" data-close-dialog>Я ЗАПОМНЮ ${icon("arrow")}</button>`, { className: "help-dialog", eyebrow: "ПРАВИЛА ЧЕТЫРЁХ ЛИНИЙ" });
+    this.openDialog("Цена одной жизни", `<p class="dialog-intro">Четыре линии. Две стопки. Ничего лишнего — кроме тех, кто сел напротив.</p><div class="help-grid"><section><span class="help-index">01</span><h3>Возьми одну</h3><p>В начале боя — <b>3 карты колоды и 1 уголёк</b>. В следующие ходы сначала выберите ровно одну карту: из колоды или из стопки угольков. Рука <b>не сбрасывается</b>, погибшие карты не перемешиваются обратно.</p></section><section><span class="help-index">02</span><h3>Заплати кровью</h3><p>Уголёк бесплатен: выберите его, затем пустую линию. Для карты с каплей отметьте своих существ в жертву и нажмите <b>ПРИЗВАТЬ</b> в свободной или освобождаемой линии. Кровь действует только на этот призыв; <b>Esc</b> отменяет план без потерь.</p></section><section><span class="help-index">03</span><h3>Сохрани кости</h3><p>Каждое <b>ваше</b> погибшее существо даёт 1 кость, включая жертвы. Кости накапливаются до конца боя. Чужая смерть не даёт костей без Падальщика. Цены с костью оплачиваются без жертв.</p></section><section><span class="help-index">04</span><h3>Позвони</h3><p>Колокол завершает расстановку. Ваши существа атакуют <b>слева направо</b>. Затем свободные линии противника принимают карты из верхней очереди, и его существа атакуют. Следующую волну можно заранее рассмотреть: подведите курсор к верхнему краю поля или нажмите «ОЧЕРЕДЬ».</p></section><section><span class="help-index">05</span><h3>Склони весы</h3><p>Пустая линия пропускает урон в весы. Нужно <b>+5 чистого урона</b> для победы; −5 означает конец. Избыток при убийстве достаёт только карту в очереди той же линии, не весы. Лишний урон при победе становится <b>зубами</b>.</p></section><section><span class="help-index">06</span><h3>Читай печати</h3><p>Полёт, жертвы, могильщики и другие печати следуют справочнику Inscryption. Двойной клик по карте или клик по существу открывает полные правила. После победы — карта, костёр или обмен шкур у торговца. Впереди <b>восемь глубин</b>.</p></section></div><div class="help-controls"><kbd>1—9</kbd> карта <kbd>A S D F</kbd> линия / жертва <kbd>E / У</kbd> колокол <kbd>M / Ь</kbd> звук <kbd>Esc</kbd> отмена<br><span>Когда обе стопки пусты, каждый новый ход приводит усиливающийся Голод. Взгляд к краю экрана открывает колоды справа и весы слева. На телефоне используйте кнопки взгляда. Seed повторяет решения, а не гарантирует победу.</span></div><button class="primary-button" data-close-dialog>Я ЗАПОМНЮ ${icon("arrow")}</button>`, { className: "help-dialog", eyebrow: "ПРАВИЛА ЧЕТЫРЁХ ЛИНИЙ" });
   }
   showDeck(entries: readonly DeckEntry[], title = "Колода Читателя"): void {
     const counts = new Map<string, { entry: DeckEntry; count: number }>();

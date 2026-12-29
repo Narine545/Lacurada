@@ -20,6 +20,7 @@ import { ParticleSystem } from "@babylonjs/core/Particles/particleSystem";
 import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
 import "@babylonjs/core/Layers/effectLayerSceneComponent";
 import { mulberry32 } from "../game/types";
+import { TABLE } from "./tableLayout";
 import { sigilCanvas, softDotCanvas, stoneCanvas, woodTableCanvas, normalCanvas } from "./textures";
 
 export function textureFromCanvas(scene: Scene, source: HTMLCanvasElement, name: string): DynamicTexture {
@@ -64,11 +65,11 @@ export class RitualChamber {
     const ambient = new HemisphericLight("Vault fill", new Vector3(0, 1, -0.4), scene);
     ambient.diffuse = Color3.FromHexString("#b4ad91");
     ambient.groundColor = Color3.FromHexString("#1e2821");
-    ambient.intensity = 0.95;
+    ambient.intensity = 0.66;
 
-    const moon = new SpotLight("Moon through the vault", new Vector3(-1, 8, 3.5), new Vector3(0.1, -1, -0.22), 1.35, 1.3, scene);
+    const moon = new SpotLight("Moon through the vault", new Vector3(-1.8, 7, 2.8), new Vector3(0.1, -1, -0.22), 1.85, 1.3, scene);
     moon.diffuse = Color3.FromHexString("#d2c8ac");
-    moon.intensity = 6.5;
+    moon.intensity = 5.5;
     moon.falloffType = Light.FALLOFF_PHYSICAL;
     moon.intensityMode = Light.INTENSITYMODE_LUMINOUSINTENSITY;
     moon.shadowMinZ = 0.5; moon.shadowMaxZ = 18;
@@ -105,26 +106,26 @@ export class RitualChamber {
     // A long, physical table between the Reader and the seated apparition.
     // DOM cards are projected onto its plane, not laid over an unrelated image.
     const topCanvas = woodTableCanvas();
-    const topMat = material(scene, "Smoked oak and old ink", "#b4a285", 0.12);
+    const topMat = material(scene, "Smoked oak and old ink", "#a48b66", 0.07);
     topMat.diffuseTexture = textureFromCanvas(scene, topCanvas, "Split-grain oak");
     topMat.bumpTexture = textureFromCanvas(scene, normalCanvas(topCanvas, 1.2), "Oak grain normals");
     topMat.bumpTexture.level = 0.32;
-    const top = CreateBox("The four-lane table", { width: 9.6, height: 0.28, depth: 8.5 }, scene);
-    top.parent = this.altar; top.position.set(0, 0.54, -.10);
+    const top = CreateBox("The four-lane table", { width: TABLE.width, height: 0.28, depth: TABLE.depth }, scene);
+    top.parent = this.altar; top.position.set(0, -.14, TABLE.centerZ);
     top.material = topMat; top.receiveShadows = true; top.isPickable = false;
     this.shadow.addShadowCaster(top);
-    for (const x of [-4.65, 4.65]) {
-      const rail = CreateBox("Worn table rim", { width: 0.12, height: 0.12, depth: 8.5 }, scene);
-      rail.position.set(x, .69, -.10); rail.material = iron; rail.isPickable = false;
+    for (const x of [-TABLE.width / 2 + .1, TABLE.width / 2 - .1]) {
+      const rail = CreateBox("Worn table rim", { width: 0.12, height: 0.06, depth: TABLE.depth }, scene);
+      rail.position.set(x, .02, TABLE.centerZ); rail.material = iron; rail.isPickable = false;
       this.shadow.addShadowCaster(rail);
-      for (const z of [-3.55, 3.4]) {
+      for (const z of [-6.4, 6.1]) {
         const leg = CreateBox("Carved table leg", { width: .32, height: 1.1, depth: .32 }, scene);
-        leg.position.set(x * .92, -.12, z); leg.material = this.stone; leg.isPickable = false;
+        leg.position.set(x * .92, -.84, z); leg.material = this.stone; leg.isPickable = false;
       }
     }
-    for (const z of [-4.30, 4.1]) {
-      const rail = CreateBox("Table end binding", { width: 9.35, height: .09, depth: .10 }, scene);
-      rail.position.set(0, .70, z); rail.material = iron; rail.isPickable = false;
+    for (const z of [TABLE.centerZ - TABLE.depth / 2, TABLE.centerZ + TABLE.depth / 2]) {
+      const rail = CreateBox("Table end binding", { width: TABLE.width, height: .05, depth: .10 }, scene);
+      rail.position.set(0, .015, z); rail.material = iron; rail.isPickable = false;
     }
     this.runeMat = material(scene, "Lichen-filled copperplate", "#b7e64a", 0.45);
     const runesTexture = textureFromCanvas(scene, sigilCanvas(), "Engraved summoning circle");
@@ -138,7 +139,7 @@ export class RitualChamber {
     this.runeMat.diffuseColor.set(0, 0, 0);
     this.runes = CreatePlane("Altar inscription", { size: 2.5 }, scene);
     this.runes.rotation.x = Math.PI / 2;
-    this.runes.position.set(0, .69, .12);
+    this.runes.position.set(0, .006, -1.1);
     this.runes.material = this.runeMat;
     this.runes.isPickable = false;
     this.glow.addIncludedOnlyMesh(this.runes);
@@ -156,8 +157,8 @@ export class RitualChamber {
     flameMat.backFaceCulling = false;
     const candlePositions: [number, number, number][] = [];
     for (const side of [-1, 1]) {
-      for (let i = 0; i < 5; i++) candlePositions.push([side * (4.15 + rng() * 0.25), 0.69, -2.85 - rng() * .8]);
-      const light = new PointLight("Candle pool", new Vector3(side * 4.1, 1.35, -3.0), scene);
+      for (let i = 0; i < 5; i++) candlePositions.push([side * (5.1 + rng() * .55), .015, -4.55 - rng() * .75]);
+      const light = new PointLight("Candle pool", new Vector3(side * 4.8, 1.0, -3.7), scene);
       light.diffuse = Color3.FromHexString("#f9ad58"); light.intensity = 1.2; light.range = 7;
       light.falloffType = Light.FALLOFF_PHYSICAL;
       light.intensityMode = Light.INTENSITYMODE_LUMINOUSINTENSITY;
@@ -213,7 +214,7 @@ export class RitualChamber {
   private makeParticles(balanced: boolean): void {
     const dust = new ParticleSystem("Drifting ritual embers", balanced ? 70 : 150, this.scene);
     dust.particleTexture = this.dot;
-    dust.emitter = new Vector3(0, 0.55, -0.5);
+    dust.emitter = new Vector3(0, .12, -1.1);
     dust.minEmitBox = new Vector3(-3, 0, -2); dust.maxEmitBox = new Vector3(3, 1.5, 1);
     dust.color1 = new Color4(0.71, 0.81, 0.38, 0.5);
     dust.color2 = new Color4(0.3, 0.58, 0.52, 0.3);
@@ -226,7 +227,7 @@ export class RitualChamber {
 
     const smoke = new ParticleSystem("Low ground incense", balanced ? 14 : 28, this.scene);
     smoke.particleTexture = this.dot;
-    smoke.emitter = new Vector3(0, 0.03, -0.4);
+    smoke.emitter = new Vector3(0, -.7, -1.1);
     smoke.minEmitBox = new Vector3(-3, 0, -1); smoke.maxEmitBox = new Vector3(3, 0.2, 1);
     smoke.color1 = new Color4(0.17, 0.34, 0.29, 0.085);
     smoke.color2 = new Color4(0.11, 0.23, 0.22, 0.06);

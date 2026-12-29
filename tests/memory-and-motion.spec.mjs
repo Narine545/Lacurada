@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { SAVE_KEY, saved, ready, idle, summon, recordFlights } from './support/browser.mjs';
 
-test('four leaves visibly deal from the two real left stacks after loading, without a duplicate hand', async ({ page }) => {
+test('four leaves visibly deal from the two real right-hand stacks after loading, into one physical hand', async ({ page }) => {
   await recordFlights(page); const errors = await ready(page, {reduced:false});
   const deals = await page.evaluate(() => window.__flights.filter(f => f.kind === 'deal'));
   expect(deals).toHaveLength(4); expect(deals.map(f => f.options.delay)).toEqual([0, 115, 230, 345]);

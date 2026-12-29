@@ -26,7 +26,7 @@ export class HandMotion {
   private hidden = new Set<HTMLElement>();
   private abort = new AbortController();
 
-  constructor() {
+  constructor(private onVisibility: (card: HTMLElement, visible: boolean) => void = () => {}) {
     this.layer.id="cardFlights";this.layer.setAttribute("aria-hidden","true");this.layer.inert=true;document.body.appendChild(this.layer);
     const signal=this.abort.signal;
     window.addEventListener("resize",()=>this.clear(),{signal});
@@ -40,11 +40,11 @@ export class HandMotion {
     const promise=animation.finished.catch(()=>{}).then(()=>{this.animations.delete(animation);this.pending.delete(promise);animation.cancel();});
     this.pending.add(promise);return promise;
   }
-  private conceal(card:HTMLElement):void {card.style.visibility="hidden";this.hidden.add(card);}
-  private reveal(card:HTMLElement):void {if(this.hidden.delete(card))card.style.removeProperty("visibility");}
+  private conceal(card:HTMLElement):void {card.style.visibility="hidden";this.hidden.add(card);this.onVisibility(card,false);}
+  private reveal(card:HTMLElement):void {if(this.hidden.delete(card)){card.style.removeProperty("visibility");this.onVisibility(card,true);}}
   private ghost(card:HTMLElement,kind:string):{node:HTMLElement;width:number;height:number;quad:Quad} {
     const quad=corners(card),width=card.clientWidth,height=card.clientHeight,node=document.createElement("div");
-    node.className=`${card.className} card-flight flight-${kind}`;node.style.cssText=card.style.cssText;
+    node.className=`${card.className} card-flight flight-${kind}${card.closest(".hand")?" from-hand":""}`;node.style.cssText=card.style.cssText;
     Object.assign(node.style,{left:"0",top:"0",width:`${width}px`,height:`${height}px`,transformOrigin:"0 0",transform:pose(width,height,quad)});
     node.dataset.motion=kind;node.dataset.cardId=card.dataset.cardId;
     node.innerHTML=`<span class="flight-stock">${card.innerHTML}<span class="card-flight-back"></span></span>`;
@@ -69,31 +69,32 @@ export class HandMotion {
     ],duration,delay,"cubic-bezier(.32,.12,.18,1)");
     void Promise.all([flight,flip]).then(()=>{this.reveal(card);node.remove();});
   }
-  reflow(before:Map<HTMLElement,DOMRect>):void {
-    if(this.reduced)return;
-    for(const[card,old]of before){
-      if(!card.isConnected || this.hidden.has(card))continue;
-      const r=card.getBoundingClientRect(),dx=old.left-r.left,dy=old.top-r.top;
-      if(Math.abs(dx)+Math.abs(dy)>1)void this.animate(card,[{transform:`translate(${dx}px,${dy}px)`},{transform:"translate(0,0)"}],270);
-    }
-  }
   async play(card:HTMLElement,destination:ScreenPoint):Promise<void> {
     if(this.reduced)return;
     const {node,width,height,quad}=this.ghost(card,"summon"),from=midpoint(quad);
     const target=destination.quad ?? rectangle(destination.x,destination.y,destination.width??width*.65,destination.height??height*.65);
     const to=midpoint(target),mid=rectangle(from.x*.37+to.x*.63,from.y*.43+to.y*.57-64,width*.94,height*.94,-.04);
     node.dataset.sourceQuad=JSON.stringify(quad);node.dataset.targetQuad=JSON.stringify(target);this.conceal(card);
-    await this.animate(node,[{transform:pose(width,height,quad),opacity:1},{transform:pose(width,height,mid),opacity:1,offset:.53},{transform:pose(width,height,target),opacity:1}],430);
+    const rebound=target.map(p=>({x:p.x,y:p.y-3.5})) as Quad;
+    await this.animate(node,[
+      {transform:pose(width,height,quad),opacity:1},
+      {transform:pose(width,height,mid),opacity:1,offset:.45},
+      {transform:pose(width,height,target),opacity:1,offset:.80},
+      {transform:pose(width,height,rebound),opacity:1,offset:.91},
+      {transform:pose(width,height,target),opacity:1},
+    ],510,0,"cubic-bezier(.25,.58,.35,1)");
+    this.contact(to,Math.max(22,Math.hypot(target[1].x-target[0].x,target[1].y-target[0].y)));
     this.reveal(card);node.remove();
   }
   async sacrifice(card:HTMLElement):Promise<void> {
     if(this.reduced)return;
-    const {node,quad}=this.ghost(card,"sacrifice");node.classList.add("burning");this.conceal(card);this.cinders(midpoint(quad));
+    const {node,quad}=this.ghost(card,"sacrifice");node.classList.add("burning");this.conceal(card);this.cinders(midpoint(quad));this.ink(midpoint(quad));
     await this.animate(node,[
-      {opacity:1,filter:"brightness(1.2)",clipPath:"inset(0 0 0 0)"},
-      {opacity:.85,filter:"sepia(.8) brightness(.6)",clipPath:"inset(0 0 50% 0)",offset:.5},
+      {opacity:1,filter:"brightness(1)",clipPath:"inset(0 0 0 0)"},
+      {opacity:1,filter:"sepia(.6) saturate(2) brightness(1.35)",clipPath:"inset(0 0 0 0)",offset:.16},
+      {opacity:.75,filter:"sepia(.8) brightness(.6)",clipPath:"inset(0 0 46% 0)",offset:.50},
       {opacity:0,filter:"brightness(.2)",clipPath:"inset(0 0 100% 0)"},
-    ],330,0,"linear");
+    ],350,0,"cubic-bezier(.15,.8,.3,1)");
     this.reveal(card);node.remove();
   }
   /** Many Lives gives blood without burning or hiding a surviving creature. */
@@ -116,6 +117,18 @@ export class HandMotion {
     const {node,width,height,quad}=this.ghost(card,"move"),target=destination.quad??rectangle(destination.x,destination.y,destination.width??width,destination.height??height);
     this.conceal(card);await this.animate(node,[{transform:pose(width,height,quad),opacity:1},{transform:pose(width,height,target),opacity:1}],240);this.reveal(card);node.remove();
   }
+  private contact(point:Point,width:number):void {
+    const shadow=document.createElement("i");shadow.className="card-contact";shadow.style.cssText=`left:${point.x}px;top:${point.y}px;width:${width*.8}px`;this.layer.appendChild(shadow);
+    void this.animate(shadow,[{opacity:.5,transform:"translate(-50%,-50%) scale(.7)"},{opacity:0,transform:"translate(-50%,-50%) scale(1.15)"}],170).then(()=>shadow.remove());
+  }
+  private ink(point:Point):void {
+    const slash=document.createElement("i");slash.className="card-ink-cut";slash.style.left=`${point.x}px`;slash.style.top=`${point.y}px`;this.layer.appendChild(slash);
+    void this.animate(slash,[{opacity:0,transform:"translate(-50%,-50%) rotate(-24deg) scaleX(.05)"},{opacity:.9,transform:"translate(-50%,-50%) rotate(-24deg) scaleX(1)",offset:.25},{opacity:0,transform:"translate(-50%,-50%) rotate(-24deg) scaleX(1.1)"}],220).then(()=>slash.remove());
+    for(let i=0;i<11;i++){
+      const drop=document.createElement("i");drop.className="card-inkdrop";drop.style.cssText=`left:${point.x}px;top:${point.y}px;width:${3+i%3}px;height:${4+i%4}px`;this.layer.appendChild(drop);
+      void this.animate(drop,[{opacity:0,transform:"translate(0,0) scale(.4)"},{opacity:.9,offset:.13},{opacity:0,transform:`translate(${Math.sin(i*2.4)*(24+i*3)}px,${Math.cos(i*2.4)*(22+i*2)+25}px) scale(.7)`}],330+i%3*40).then(()=>drop.remove());
+    }
+  }
   private cinders(point:Point):void {
     if(this.reduced)return;
     for(let i=0;i<14;i++){
@@ -126,7 +139,7 @@ export class HandMotion {
   async settled():Promise<void> {await Promise.all([...this.pending]);}
   clear():void {
     for(const animation of this.animations)animation.cancel();this.animations.clear();
-    for(const card of this.hidden)card.style.removeProperty("visibility");this.hidden.clear();this.layer.replaceChildren();
+    for(const card of this.hidden){card.style.removeProperty("visibility");this.onVisibility(card,true);}this.hidden.clear();this.layer.replaceChildren();
   }
   dispose():void {this.clear();this.abort.abort();this.layer.remove();}
 }

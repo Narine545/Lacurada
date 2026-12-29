@@ -112,7 +112,10 @@ test('the scale can genuinely lose, persists its ending and replays an exact cle
 });
 
 test('all eight depths can be completed through the actual lane, draw, bell and campfire buttons', async ({ page }) => {
-  test.setTimeout(480_000);
+  // Eight real encounters now include intentional deck/bell camera glances.
+  // Software WebGL can exhaust the old eight-minute budget at depth VIII;
+  // retain the normal per-action timeouts so a stuck control still fails fast.
+  test.setTimeout(720_000);
   const errors = await ready(page); await restartSeed(page, 4242);
   for (let depth = 0; depth < 8; depth++) {
     expect((await saved(page)).depthIndex).toBe(depth);

@@ -9,6 +9,7 @@ import type { StandardMaterial } from "@babylonjs/core/Materials/standardMateria
 import { material, textureFromCanvas } from "./RitualChamber";
 import { canvas } from "./textures";
 import { mulberry32 } from "../game/types";
+import { SCALE_POSITION, SCALE_PLAQUE, BELL_AREA } from "./tableLayout";
 
 /** Quiet foreground objects with actual depth: a brass balance and a desk bell.
  * The controls above them remain native DOM buttons/meters. */
@@ -32,12 +33,13 @@ export class TableFurniture {
     const metal=(name:string,x:number,y:number,z:number,diameter:number,height:number,mat:StandardMaterial=brass) => {
       const mesh=CreateCylinder(name,{diameter,height,tessellation:16},scene);mesh.position.set(x,y,z);mesh.material=mat;mesh.isPickable=false;return mesh;
     };
-    // The far end of the table remains dark; the balance stands to the Reader's right.
-    metal("Balance foot",-3.65,.79,-1.22,.64,.16);
-    metal("Balance stem",-3.65,1.53,-1.22,.065,1.4);
-    for(const y of [1.02,1.15,2.12]) metal("Turned brass collar",-3.65,y,-1.22,.14,.045);
-    const finial=CreateSphere("Balance finial",{diameter:.18,segments:12},scene);finial.position.set(-3.65,2.3,-1.22);finial.material=brass;finial.isPickable=false;
-    this.beam=new TransformNode("Balance beam — five lives either way",scene);this.beam.position.set(-3.65,2.17,-1.22);
+    // World +X is the Reader's LEFT. Both decks are across on world -X.
+    const sx=SCALE_POSITION.x, sz=SCALE_POSITION.z, bx=BELL_AREA.x, bz=BELL_AREA.z;
+    metal("Balance foot",sx,.11,sz,.64,.16);
+    metal("Balance stem",sx,.85,sz,.065,1.4);
+    for(const y of [.34,.47,1.44]) metal("Turned brass collar",sx,y,sz,.14,.045);
+    const finial=CreateSphere("Balance finial",{diameter:.18,segments:12},scene);finial.position.set(sx,1.62,sz);finial.material=brass;finial.isPickable=false;
+    this.beam=new TransformNode("Balance beam — five lives either way",scene);this.beam.position.set(sx,1.49,sz);
     const arm=CreateBox("Weighted balance arm",{width:1.55,height:.045,depth:.055},scene);arm.parent=this.beam;arm.material=brass;arm.isPickable=false;
     for(const sign of [-1,1]){
       const pan=new TransformNode("Suspended balance pan",scene);pan.parent=this.beam;pan.position.x=sign*.68;this.pans.push(pan);
@@ -51,17 +53,17 @@ export class TableFurniture {
         tooth.parent=pan;tooth.position.set((i-1)*.09,-.49,(i%2-.5)*.08);tooth.rotation.z=(i-1)*.4;tooth.material=edge;tooth.isPickable=false;
       }
     }
-    const plaque=CreateBox("The ten notches plaque",{width:1.58,height:.025,depth:.77},scene);plaque.position.set(-3.65,.715,.52);plaque.material=dark;plaque.isPickable=false;
-    const bellBase=CreateCylinder("Bell's dark wooden foot",{diameter:1.0,height:.11,tessellation:32},scene);bellBase.position.set(-3.65,.76,2.1);bellBase.material=dark;bellBase.isPickable=false;
-    this.bell=new TransformNode("The Reader's brass bell",scene);this.bell.position.set(-3.65,.84,2.1);
+    const plaque=CreateBox("The ten notches plaque",{width:1.58,height:.025,depth:.77},scene);plaque.position.set(SCALE_PLAQUE.x,.027,SCALE_PLAQUE.z);plaque.material=dark;plaque.isPickable=false;
+    const bellBase=CreateCylinder("Bell's dark wooden foot",{diameter:1.0,height:.11,tessellation:32},scene);bellBase.position.set(bx,.08,bz);bellBase.material=dark;bellBase.isPickable=false;
+    this.bell=new TransformNode("The Reader's brass bell",scene);this.bell.position.set(bx,.16,bz);
     const skirt=CreateCylinder("Bell skirt",{diameterTop:.40,diameterBottom:.79,height:.30,tessellation:32},scene);skirt.parent=this.bell;skirt.position.y=.15;skirt.material=brass;skirt.isPickable=false;
     const dome=CreateSphere("Bell dome",{diameter:.43,slice:.5,segments:24},scene);dome.parent=this.bell;dome.position.y=.29;dome.material=brass;dome.isPickable=false;
     const lip=CreateTorus("Worn lip of the bell",{diameter:.77,thickness:.045,tessellation:32},scene);lip.parent=this.bell;lip.position.y=.015;lip.material=brass;lip.isPickable=false;
     const knob=CreateSphere("Bell button",{diameter:.12,segments:12},scene);knob.parent=this.bell;knob.position.y=.57;knob.material=brass;knob.isPickable=false;
     // A closed book is a book, not a second, decorative duplicate of the hand.
     const pages=material(scene,"Closed book page edges","#655c43",.04),leather=material(scene,"Worn green book leather","#283126",.05);
-    for(const [y,w,d,h,mat] of [[.78,1.04,.69,.12,pages],[.71,1.10,.75,.035,leather],[.86,1.10,.75,.035,leather]] as const){
-      const book=CreateBox("Closed ledger",{width:w,height:h,depth:d},scene);book.position.set(3.68,y,-2.75);book.rotation.y=-.13;book.material=mat;book.isPickable=false;
+    for(const [y,w,d,h,mat] of [[.10,1.04,.69,.12,pages],[.03,1.10,.75,.035,leather],[.18,1.10,.75,.035,leather]] as const){
+      const book=CreateBox("Closed ledger",{width:w,height:h,depth:d},scene);book.position.set(4.8,y,-2.9);book.rotation.y=-.13;book.material=mat;book.isPickable=false;
     }
   }
   setScale(value:number): void { this.scale=Math.max(-5,Math.min(5,value)); }

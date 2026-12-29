@@ -8,15 +8,17 @@ clock, DOM or audio dependency.
 This is an **Inscryption Act I-style adaptation for LACURADA**, not the complete
 commercial game. Its 200 imported illustrations are mapped by explicit authored
 tuples to **31 reusable stat-line baselines**. They are not 200 independently
-balanced designs. Reflective finishes follow an explicit visual allowlist
+balanced designs. The archive/inspector finish experiment follows an explicit visual allowlist
 (135 of the 147 heroic illustrations), not a stat bonus or rarity rule. This presentation policy is not
 verified upstream edition metadata; see [ARTWORK.md](ARTWORK.md).
+Gameplay cards are currently matte while the coating is reconsidered. This
+changes no rules, RNG or save format.
 The separately retained **Киноварный обет** brings the playable catalogue to 201.
 Уголёк and Голод are two additional tokens which reuse existing project art.
 
 ## Opening, hand and drawing
 
-- Four player lanes, four opposing lanes, and four visible opposing queue slots.
+- Four player lanes, four opposing lanes, and four inspectable opposing queue slots (look up from the close field).
   Lanes are numbered left-to-right **as seen by the player** on both sides.
 - Each combat shuffles the actual run deck, draws **three main-deck cards**, and
   deals one free **0/1 Уголёк**, the functional side-deck Squirrel counterpart.

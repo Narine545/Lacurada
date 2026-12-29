@@ -35,6 +35,8 @@ export class LacuradaGame {
 
   constructor(private table: TableScene, private audio: DungeonSynth) {
     this.hud = new Hud({
+      onHandChanged: cards => this.table.setHand(cards), onHandHover: (uid,x,y) => this.table.setHandHover(uid,x,y),
+      onHandCardVisible: (uid,visible) => this.table.setHandCardVisible(uid,visible), onTableView: view => { if(!this.busy)this.table.setView(view); },
       onCancelSelection: () => this.cancelSelection(), onCardClick: uid => this.onCardClicked(uid), onSacrifice: uid => this.onSacrifice(uid), onPlace: lane => this.onPlace(lane),
       onDraw: pile => void this.drawFlow(pile), onEndTurn: () => void this.endTurnFlow(), onMusicToggle: () => this.toggleMusic(),
       onHelp: () => this.hud.showHelp(), onDeck: () => this.hud.showDeck(this.runDeck),
@@ -119,6 +121,7 @@ export class LacuradaGame {
   private sync(instantHand = false): void {
     if (!this.engine || this.disposed) return;
     if (!this.busy || this.stage !== "combat") this.placing = this.stage === "combat" && this.selectedUid !== null;
+    this.table.setInteraction(this.busy || this.stage !== "combat", this.engine.drawPending);
     this.table.setPlacementMode(this.placing); this.table.setPiles(this.engine.drawPile.length, this.engine.sideRemaining); this.table.setScale(this.engine.scale);
     this.hud.sync(this.engine, { placing: this.placing, depth: DEPTHS[this.depthIndex], selectedUid: this.selectedUid, sacrifices: this.sacrifices,
       busy: this.busy || this.stage !== "combat", deckTotal: this.runDeck.length, teeth: this.teeth, instantHand });
@@ -129,7 +132,7 @@ export class LacuradaGame {
     if (!this.engine || this.disposed) return;
     if (this.busy) { this.hud.setHint("Камень считает жизни…"); return; }
     if (this.stage !== "combat") { this.hud.setHint(""); return; }
-    if (this.engine.drawPending) { this.hud.setHint("Возьмите карту из стопок на столе слева: колода или бесплатный уголёк. Q / R"); return; }
+    if (this.engine.drawPending) { this.hud.setHint("Возьмите карту из стопок на столе справа: колода или бесплатный уголёк. Q / R"); return; }
     const selected = this.engine.hand.find(c => c.uid === this.selectedUid);
     if (selected) {
       const def = cardDef(selected.defId);
@@ -142,7 +145,7 @@ export class LacuradaGame {
   private reject(message: string): void { this.audio.error(); this.hud.setHint(message); this.hud.log(message, "bad"); }
   onCardClicked(uid: number): void {
     if (!this.canAct() || !this.engine) return;
-    if (this.engine.drawPending) { this.reject("Сначала возьмите одну карту из стопок на столе слева."); return; }
+    if (this.engine.drawPending) { this.reject("Сначала возьмите одну карту из стопок на столе справа."); return; }
     if (!this.engine.hand.some(c => c.uid === uid)) return;
     this.selectedUid = this.selectedUid === uid ? null : uid; this.sacrifices = []; this.audio.select(); this.hud.hideTooltip(); this.sync(); this.refreshHint();
   }
@@ -196,6 +199,7 @@ export class LacuradaGame {
       else if (event.type === "draw" || event.type === "return") this.audio.draw();
       else if (event.type === "bones") this.audio.reward();
       await this.hud.animateEvent(event); if (session !== this.session) return;
+      if (event.type === "summon") this.table.cardLanded();
       this.hud.log(event.message, event.type === "scale" && event.side === "enemy" ? "bad" : event.type === "won" ? "good" : "");
       if (event.type === "scale") {
         const point = this.hud.projectLane(event.side === "player" ? "enemy" : "player", event.lane ?? 0);
@@ -254,7 +258,7 @@ export class LacuradaGame {
   }
   cancelSelection(): void {
     if (!this.canAct()) return;
-    this.selectedUid = null; this.sacrifices = []; this.hud.hideTooltip(); this.sync(); this.refreshHint();
+    this.selectedUid = null; this.sacrifices = []; this.hud.hideTooltip(); this.sync(); this.table.setView(this.engine?.drawPending ? "decks" : "seated"); this.refreshHint();
   }
   toggleMusic(): void { this.audio.start(); const muted = !this.audio.muted; this.audio.setMuted(muted); this.hud.setMusicMuted(muted); }
   onEnemyClicked(): void { if (!this.busy && !this.hud.hasOverlay) this.hud.showBestiary(); }

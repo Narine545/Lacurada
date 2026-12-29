@@ -68,7 +68,8 @@ void main() {
 }`;
 const TINTS = [[.73,.89,.95],[1,.66,.31],[.76,.56,1],[.65,.8,.97],[.48,.94,.72],[1,.86,.46]];
 
-/** One shared WebGL context for the entire hand/board/archive. No 24-context
+/** One shared WebGL context for the archive/inspector experiment. Gameplay
+ * hand, board and flights are deliberately matte pending finish redesign. No 24-context
  * thumbnail trap, no per-frame texture readback, no destructive image masks. */
 export class FoilRenderer {
   private canvas=document.createElement("canvas");
@@ -125,7 +126,7 @@ export class FoilRenderer {
     const root=document.querySelector<HTMLDialogElement>("dialog[open]") ?? document.body;
     if (this.canvas.parentElement!==root) { root.appendChild(this.canvas); this.lastSignature=""; }
     const rootClip=root===document.body ? {left:0,top:0,right:innerWidth,bottom:innerHeight} : root.getBoundingClientRect();
-    const surfaces=[...root.querySelectorAll<HTMLElement>(".foil-surface")].filter(n=>!n.closest(".card-flight-back, .art-only"));
+    const surfaces=[...root.querySelectorAll<HTMLElement>(".foil-surface")].filter(n=>!n.closest(".card-flight-back, .art-only, .hand, .lane-board, .card-flight"));
     const draws: {quad:Quad;view:number[];light:number[];text:number;seed:number;variant:number;clip:{left:number;top:number;right:number;bottom:number}}[]=[];
     for (const surface of surfaces) {
       const rect=surface.getBoundingClientRect();

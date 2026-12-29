@@ -16,11 +16,19 @@ Superseded small WebP copies of the same 24 illustrations were removed.
 
 ## Proportion and original-art inspection
 
-The stock has a 2:3 aspect ratio. All images use `object-fit: contain`, including
+The stock has a 2:3 aspect ratio. DOM images use `object-fit: contain`, including
 the complete queue cards and archive/reward thumbnails. The 198 portrait JPGs
 are 1024×1536. The two exceptional plates remain uncropped in deliberate insets:
 `hero_sultana` is 1536×1024, and `spit_resin` is 1145×1374. They are not stretched
 to fill a portrait.
+
+The held hand is now actual Babylon stock. `HeldCardTexture.ts` contains the
+same source image in a 512×768 **runtime render texture**, then prints current
+rules typography on the face so neighbouring meshes occlude it correctly.
+This does not overwrite, recompress, segment or export any source asset. A
+DOM print is retained as a loading/context fallback; the large inspector uses
+the original full-resolution image, not this runtime texture. No decorative
+outline or one-sided coloured frame is added to the stock.
 
 The card inspector is large, reversible and operable by mouse/touch drag or
 keyboard. It has front/back, zoom and reset controls. **ГРАВЮРА** hides live
@@ -28,7 +36,12 @@ labels, print shading and the coating, showing the complete opaque original.
 Black robes, hair, armour and source backgrounds are image pixels, not holes.
 The existing local card-back illustration is shown on the reverse.
 
-## Reflective coating, never image alpha
+## Reflective coating experiment, never image alpha
+
+**Current presentation:** coating is disabled on the gameplay hand, board and
+flight pieces while its selective placement is reconsidered. The existing
+archive/inspector experiment and eligibility data remain available for review.
+No replacement full-character overlay has been added in this pass.
 
 The earlier 147 generated hero masks have been **removed**, along with the
 importer path and manifest fields that produced them. Identifying near-black
@@ -44,8 +57,8 @@ palettes and per-card seeds come from `cardAppearance.ts`. Nothing samples or
 modifies the original image's RGB or opacity.
 
 Four registration corners attach the coating to the actual projected stock,
-including inspector tilt, table perspective and temporary deal/summon pieces.
-The native dialog, hand scroll area and inspector zoom viewport clip it. Text
+including inspector tilt. Gameplay hand, table and temporary deal/summon pieces
+are explicitly excluded. The native dialog and inspector zoom viewport clip it. Text
 regions are kept quiet; the reverse and original-art mode receive no coating.
 Reduced motion stops the idle light drift and unchanged frames are not redrawn;
 intentional card rotation still changes the reflection. If the extra WebGL

@@ -49,6 +49,7 @@ vi.mock("../ui/Hud", () => ({
 function presentation() {
   const table = {
     engine: { getRenderingCanvas: () => ({ style: { cursor: "default" } }) },
+    setHand: vi.fn(), setHandHover: vi.fn(), setHandCardVisible: vi.fn(), setView: vi.fn(), setInteraction: vi.fn(), cardLanded: vi.fn(),
     setPlacementMode: vi.fn(), setPiles: vi.fn(), setScale: vi.fn(), whenViewSettled: vi.fn(async () => {}), pulsePile: vi.fn(), ringBell: vi.fn(),
     setDepth: vi.fn(), setTargeting: vi.fn(), setEnemyHover: vi.fn(), hideDefeatedEnemy: vi.fn(),
     spawnEnemy: vi.fn(async (_enemy: EnemyDef) => {}), enemyHitAnim: vi.fn(async () => {}),

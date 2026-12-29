@@ -60,61 +60,61 @@ and deliberate differences are documented in **[docs/RULES.md](docs/RULES.md)**.
 | Click a board creature | Read it (unless planning a sacrifice) |
 | Click the seated opponent or its name | Open the bestiary, not a direct attack |
 | `H / Р` · `M / Ь` | Rules · opt-in sound |
-| Drag the chamber · **Осмотреть** | Restrained orbit · inspect the same live scene |
+| Pointer at a side edge · view buttons | Glance at decks on the right or balance/bell on the left |
+| Upper/lower edge of the close field | Look up to the queue / back down to your row |
+| **Осмотреть** | Hide the interface without moving the table |
 
-## The printed table
+## A seat at the table
 
-- **One physical playing surface:** a wood-grain table, modeled wax candles,
-  two actual draw stacks on the left, a brass balance and a desk bell on the
-  right. A dark chair, silhouette and eyes mark the seated opponent; this is an
-  explicit placeholder, not a standing bestiary poster or a rigged character.
-- **Seated / overhead camera:** selecting a hand card leans over the same table
-  to expose all three rows. Cancelling returns to the chair without paying.
-  Camera-projected DOM lanes, draw buttons, scale and bell follow the actual
-  world corners through parallax, resizing and high-DPI rendering.
-- **A single bottom-centred hand:** the Reader's cards stay in front of the
-  Reader at every viewport. Only the draw stacks belong to the left. The hand
-  scrolls horizontally when necessary and lowers during placement, rather than
-  turning into a left sidebar or covering the entire scene.
-- **Opaque, uncropped artwork:** original JPG plates use `object-fit: contain`
-  on 2:3 stock; exceptional source formats retain their full insets. Queue,
-  archive and reward cards have complete proportions. Typography, costs, wounds
-  and sigils are live UI, not baked into or cut out of the image.
-- **A reflective GPU finish:** one shared WebGL canvas shades microfacets,
-  embossed grooves, specular flakes and thin-film colour at the actual card
-  angle. Six stable palettes and per-card seeds vary the coating. The original
-  remains opaque: all generated hero masks and luminance keying were removed.
-  A positive 135-card allowlist excludes twelve scene heroes, including
-  **Дудочница**, and defaults unknown IDs to matte. This is a visual
-  classification, not verified upstream edition history; see
-  **[docs/ARTWORK.md](docs/ARTWORK.md)**. Reduced motion freezes idle drift; an
-  unavailable extra WebGL context falls back to intact matte originals.
-- **A card in your hands:** a large double-sided inspector supports drag,
-  arrow-key rotation, zoom, front/back and reset. **ГРАВЮРА** hides the live
-  labels and coating to inspect the source illustration. The finish follows
-  all four tilted corners and is clipped to the hand/dialog/zoom viewport;
-  it does not spill over notes or shine through the reverse. Returning to the
-  archive retains the search, filters, loaded page and focus.
-- **Conservative enemy cutouts:** original-resolution, lossless RGB, exterior
-  trimming and protected opaque figure cores. Genuine spaces between raised
-  limbs are transparent; faces, robes and interior shadows stay intact.
-- **Stable hand buttons:** only the inner leaf lifts on hover. New cards visibly
-  deal from the projected top of the actual left stacks after loading. Separate
-  stock flips inside the four-corner flight; summons land on the projected lane
-  before the camera returns to the chair. Mortal sacrifices burn, while Many
-  Lives gives a retained-card blood pulse.
-  Temporary clones are inert and hidden from assistive technology. Resize,
-  reduced motion, tab hiding, restart and disposal clean them up.
-- **Copperplate post-process:** actual scene GLSL for colour grading, 4×4 Bayer
-  dithering, halftone, restrained grain, vignette and brief impact misregistration.
-  It does not filter readable DOM text. Local UnifrakturMaguntia, Cinzel,
-  Cyrillic Cormorant Garamond, IBM Plex Mono and VT323 preserve the identity.
-- **Functional codex:** searchable/filterable/sortable 201-card archive, complete
-  run deck and graveyard, eight bestiary entries, card/sigil details, seed and
-  print settings. Native dialogs contain focus, restore it on close and block
-  combat shortcuts. Rewards/endings cannot be dismissed accidentally.
-- **Local WebAudio dungeon synth:** opt-in synthesis, reverb and transient effects;
-  no continuous tape-hiss/noise loop or externally streamed music.
+- **Full-screen, stationary wood:** a horizontal XZ table at Y=0 extends beyond
+  the near and side edges of the screen. No bounding-box fit turns it into a
+  floating miniature. The Reader sits at +Z, opposite a seated silhouette;
+  adjacent main/ember stacks are on the Reader's **right** (world -X), and the
+  brass balance and bell are on the **left**. The shadow/eyes opponent is still
+  an explicit placeholder, not a claim of a rigged character model.
+- **Gaze, not an orbit:** centre pointer movement only changes the eye's aim by
+  a few millimetres. The table never rotates, translates or follows a drag.
+  Selecting a card frames the two fighting rows. The upper edge reveals the
+  queue and carries the near row below the screen; a lower-edge glance returns.
+  Side-edge glances expose the actual decks or bell. Short dwell/hysteresis
+  avoids accidental switching. Explicit native view buttons support touch and
+  keyboard. A due draw opens the deck view; completing it returns to the chair.
+- **One real 3D hand:** a Babylon `handRoot` is parented to the camera. Each leaf
+  has a resting `slotNode`, a separate tilting/lifting `visualNode`, a thin stock
+  and genuine reverse, plus a static invisible pick plane. Hover lifts and
+  straightens a card, gives it a quiet light response and opens its neighbours.
+  Critically damped, delta-time springs handle the fan and reflow. The native
+  DOM buttons mirror the resting colliders, not the rising images; focus and
+  pointer targeting therefore do not flicker or scroll the entire page.
+- **Opaque, uncropped artwork; no added card frames:** source JPG bytes remain
+  unchanged. DOM board/archive cards use `object-fit: contain`; the 3D hand
+  contains the full source in a 512×768 runtime texture and prints current cost,
+  name, sigils, stats and shortcut above it. This is a render texture, not a new
+  artwork asset. Exceptional source formats keep their complete insets. The
+  enlarged **ГРАВЮРА** view still exposes the full-resolution original directly.
+- **Foil is paused during play:** hand, table and flight pieces are matte while
+  the finish is reconsidered. The archive/inspector keeps the existing shared
+  WebGL microfacet experiment for comparison, without changing source RGB or
+  alpha. Its 135-card visual allowlist is **not verified edition history**;
+  Дудочница and the other explicit exceptions remain matte. See
+  **[docs/ARTWORK.md](docs/ARTWORK.md)**.
+- **Cards travel from actual places:** inert temporary stock leaves the four
+  projected corners of the right-hand stack, flips independently and joins the
+  fan. A summoned card follows an eased arc, lands exactly on the projected
+  lane, rebounds briefly and gives a restrained camera/print impact. Mortal
+  sacrifices receive a short cut/cinnabar-ink burst and ash; Many Lives retains
+  its creature and gives no death animation or free bone. Resize, reduced
+  motion, tab hiding, restart and disposal cancel and clean up temporary pieces.
+- **Inspection remains complete:** the large double-sided card supports
+  mouse/touch drag, arrow-key rotation, zoom, front/back and reset. Dialog/zoom
+  clipping prevents the experimental coating spilling onto notes or the reverse.
+  Returning to the archive retains search, filters, loaded page and focus.
+- **Copperplate scene and local sound:** original scene GLSL handles colour,
+  Bayer dithering, halftone, grain and brief impact misregistration. Held cards
+  participate in the scene treatment; native dialogs and board typography stay
+  separate. Local Cyrillic fonts, a searchable 201-card codex, eight bestiary
+  entries and opt-in WebAudio dungeon synth remain available. There are no
+  animated opponent hands, imported Inscryption props, or extra game mechanics.
 
 ## The memory of the stone
 
@@ -159,7 +159,9 @@ src/ui/
   projective.ts / HandMotion.ts      homography, projected flights and cancellation
   spread.css / cards.css             responsive layout and printed stock
 src/scene/
-  TableScene.ts / tableLayout.ts     seated/overhead camera and shared world geometry
+  TableScene.ts / tableLayout.ts     fixed world table and seated/field/edge gaze
+  TableHand.ts / handLayout.ts       camera-local mesh fan, static hitboxes, springs
+  HeldCardTexture.ts                 contained original + runtime rules typography
   RitualChamber.ts / TableFurniture.ts table, candles, stacks, balance and bell
   PrintPostProcess.ts                original GLSL print effects
   textures.ts / tween.ts             local assets, procedural textures and tweens

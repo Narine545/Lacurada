@@ -27,6 +27,8 @@ export async function layoutReady(page) {
     const app = document.querySelector('#app').getBoundingClientRect();
     if (Math.abs(app.height-innerHeight)>1 || Math.abs(app.width-innerWidth)>1) return false;
     const engine = scene.getEngine(), r = canvas.getBoundingClientRect(), b = board.getBoundingClientRect(), m = scene.getTransformMatrix().m;
+    const inline=new DOMMatrix(board.style.transform).toFloat64Array(),computed=new DOMMatrix(getComputedStyle(board).transform).toFloat64Array();
+    if(!inline.every((n,i)=>Math.abs(n-computed[i])<.003))return false;
     if (Math.abs(engine.getRenderWidth()*engine.getHardwareScalingLevel()-r.width)>2 || Math.abs(engine.getRenderHeight()*engine.getHardwareScalingLevel()-r.height)>2) return false;
     const points = corners.map(([x,y,z]) => {
       const w=x*m[3]+y*m[7]+z*m[11]+m[15];
@@ -37,6 +39,13 @@ export async function layoutReady(page) {
 }
 /** CSS/container-query invalidation and the compositor can trail an inline
  * transform in software GL. Await the actual layout/pose, not just its label. */
+export async function viewReady(page,view) {
+  await page.waitForFunction(view=>document.querySelector('#renderCanvas')?.dataset.viewReady===view,view);
+  await layoutReady(page);
+}
+export async function ringBell(page) {
+  await page.locator('#lookBalance').click();await viewReady(page,'balance');await page.locator('#endTurn').click();await idle(page);
+}
 export async function inspectorReady(page) {
   await page.waitForFunction(() => {
     const object=document.querySelector('.card-object'),dialog=document.querySelector('dialog.card-detail-dialog[open]');
@@ -68,6 +77,7 @@ export async function ready(page, { reduced = true } = {}) {
   await page.evaluate(() => document.fonts.ready);
   await idle(page);
   await layoutReady(page);
+  await page.waitForFunction(()=>[...document.querySelectorAll("#hand .hcard")].every(n=>n.dataset.textureReady==="true"));
   return errors;
 }
 export async function summon(page, uid, lane, sacrifices = []) {
@@ -90,7 +100,7 @@ export async function readTurn(page) {
   for (const action of actions) {
     if (action.type === 'play') await summon(page, action.uid, action.lane, action.sacrifices);
     else if (action.type === 'draw') { await page.locator(`[data-draw="${action.pile}"]`).click(); await idle(page); }
-    else { await page.locator('#endTurn').click(); await idle(page); }
+    else await ringBell(page);
   }
 }
 export async function firstReward(page) {
