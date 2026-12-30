@@ -104,7 +104,7 @@ export class TableScene {
     this.chamber = new RitualChamber(this.scene, this.prefs.quality === "balanced",this.atHome);
     this.furniture = new TableFurniture(this.scene, this.chamber);
     this.scene.setRenderingAutoClearDepthStencil(1,false,false,false);
-    this.board = new TableBoard(this.scene,this.tweens);
+    this.board = new TableBoard(this.scene,this.tweens,strength=>{this.shake=Math.max(this.shake,.025*strength);this.print?.impact(strength*.5);});
     this.piles={main:this.buildPile("main"),side:this.buildPile("side")};
     this.hand = new TableHand(this.scene, this.camera);
     this.cardMotion = new TableCardMotion(this.scene,this.tweens,this.hand,pile=>this.pilePose(pile),()=>this.cardLanded());
@@ -115,7 +115,7 @@ export class TableScene {
     document.addEventListener("visibilitychange",this.visibilityHandler,{signal});
     window.addEventListener("lacurada:preferences",((event:CustomEvent<Preferences>)=>{
       const changed=this.prefs.quality!==event.detail.quality; this.prefs=event.detail; this.print.configure(this.prefs);
-      if(this.prefs.reducedMotion)this.setView(this.view,true);
+      if(this.prefs.reducedMotion){this.clearCardMotion();this.setView(this.view,true);}
       if(changed){this.engine.setHardwareScalingLevel(this.hardwareScale());this.chamber.setQuality(this.prefs.quality==="balanced");}
       this.resize();
     }) as EventListener,{signal});
@@ -127,10 +127,12 @@ export class TableScene {
   private render=():void=>{
     if(this.disposed)return;
     const frameTime=this.engine.getDeltaTime(),dt=Math.min(frameTime,100);this.time+=dt/1000;
-    this.tweens.update(Math.min(frameTime,500));
+    // Do not skip almost an entire wind-up/burn after one stalled GPU frame.
+    // All physical stock advances on the same bounded scene time as the hand.
+    this.tweens.update(dt);
     this.chamber.update(this.time,this.prefs.reducedMotion); this.furniture.update(dt/1000,this.prefs.reducedMotion); this.print.update(dt/1000);this.updateEnemy(dt/1000);
     this.updateCamera();this.hand.update(dt/1000,this.canvas.clientWidth,this.canvas.clientHeight,this.handLowering(),this.prefs.reducedMotion);this.shake*=Math.exp(-dt/65);
-    this.board.updateVisibility();this.scene.render();this.projectTable();if(this.viewWeights[this.view]>.99999)this.canvas.dataset.viewReady=this.view;
+    this.board.updateVisuals(this.time,this.prefs.reducedMotion);this.scene.render();this.projectTable();if(this.viewWeights[this.view]>.99999)this.canvas.dataset.viewReady=this.view;
   };
   private handLowering(): number {
     // In a short landscape window the replacement control sits near the lower
@@ -158,7 +160,7 @@ export class TableScene {
   /** Both meshes and DOM stock use these very same four-corner projections. */
   private projectTable():void {
     if(!this.cb.onProjected)return;
-    this.cb.onProjected({board:BOARD_CORNERS.map(p=>this.project(new Vector3(...p))) as Quad,piles:{main:this.pileQuad("main"),side:this.pileQuad("side")},scale:this.plaqueQuad(SCALE_PLAQUE),bell:this.furniture.getBellCorners().map(p=>this.project(p)) as Quad,opponent:this.project(new Vector3(0,2.13,-5.7)),hand:this.hand.project(p=>this.project(p)),view:this.view,boardReady:this.board.ready});
+    this.cb.onProjected({board:BOARD_CORNERS.map(p=>this.project(new Vector3(...p))) as Quad,piles:{main:this.pileQuad("main"),side:this.pileQuad("side")},scale:this.plaqueQuad(SCALE_PLAQUE),bell:this.furniture.getBellCorners().map(p=>this.project(p)) as Quad,opponent:this.project(new Vector3(0,2.13,-5.7)),hand:this.hand.project(p=>this.project(p)),cards:this.board.project(p=>this.project(p)),view:this.view,boardReady:this.board.ready});
   }
   private plaqueQuad(p:{x:number;y:number;z:number;width:number;depth:number}):Quad {
     return [[p.x+p.width/2,p.y,p.z-p.depth/2],[p.x-p.width/2,p.y,p.z-p.depth/2],[p.x-p.width/2,p.y,p.z+p.depth/2],[p.x+p.width/2,p.y,p.z+p.depth/2]].map(c=>this.project(new Vector3(...c))) as Quad;

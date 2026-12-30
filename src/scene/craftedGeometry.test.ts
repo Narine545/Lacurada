@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { cord, ovalPath, roundedSlab, surface, turned } from "./craftedGeometry";
+import { cord, ovalPath, roundedSlab, surface, turned, paperSurface } from "./craftedGeometry";
 
 const engines:NullEngine[]=[];
 const scene=()=>{const engine=new NullEngine();engines.push(engine);return new Scene(engine);};
@@ -20,6 +20,15 @@ describe("crafted, outward-facing physical surfaces",()=>{
     const mesh=surface("Ink",scene(),[1,.015,-1,-1,.015,-1,-1,.015,1,1,.015,1],[0,1,2,0,2,3],[0,1,1,1,1,0,0,0]);
     expect(mesh.getIndices()).toEqual([0,2,1,0,3,2]);
     const normals=mesh.getVerticesData("normal")!;for(let i=0;i<normals.length;i+=3)expect(normals.slice(i,i+3)).toEqual([0,1,0]);
+  });
+  it("lights the complete tessellated paper face from above and keeps its source UVs upright",()=>{
+    const s=scene();
+    for(const segments of[1,10]){
+      const mesh=paperSurface("Real paper, not its back",s,1,1.5,segments),n=mesh.getVerticesData("normal")!,p=mesh.getVerticesData("position")!,uv=mesh.getVerticesData("uv")!;
+      for(let i=0;i<n.length;i+=3){expect(n[i]).toBeCloseTo(0);expect(n[i+1]).toBeCloseTo(1);expect(n[i+2]).toBeCloseTo(0);}
+      expect(p.slice(0,3)).toEqual([.5,0,-.75]);expect(uv.slice(0,2)).toEqual([0,1]);
+      expect(p.slice(-3)).toEqual([-.5,0,.75]);expect(uv.slice(-2)).toEqual([1,0]);
+    }
   });
   it("points the turned wax outward, not into an apparently hollow candle",()=>{
     const segments=64,mesh=turned("Wax",scene(),[[0,0],[.15,0],[.15,1],[0,1]],segments),n=mesh.getVerticesData("normal")!;

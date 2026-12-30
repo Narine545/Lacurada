@@ -20,9 +20,10 @@ export const SCALE_PLAQUE = { x: 3.2, y: .03, z: -.05, width: 1.1, depth: 1.0 };
 export const BELL_AREA = { x: 3.85, y: 1.40, z: -.45, width: .95, depth: 1.0 };
 export type TableView = "seated" | "field" | "queue" | "decks" | "balance";
 export interface CameraPose { position: [number, number, number]; target: [number, number, number]; fov: number }
+export interface BoardCardProjection {uid:number;row:"queue"|"enemy"|"player";lane:number;face:Quad;airborne:boolean}
 export interface TableProjection {
   board: Quad; piles: Record<DrawPile, Quad>; scale: Quad; bell: Quad;
-  opponent: Point; hand: HandCardProjection[]; view: TableView; boardReady?: boolean;
+  opponent: Point; hand: HandCardProjection[]; cards?:BoardCardProjection[]; view: TableView; boardReady?: boolean;
 }
 export function tableCameraPose(width: number, height: number, view: TableView): CameraPose {
   const portrait = width / Math.max(1, height) < .9;

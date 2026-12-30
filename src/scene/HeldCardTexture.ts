@@ -49,10 +49,35 @@ export function heldTitle(ctx: CanvasRenderingContext2D, text: string): { lines:
  * never a frame, source-image filter or extra card layer. */
 function reliefText(ctx:CanvasRenderingContext2D,text:string,x:number,y:number):void {
   ctx.save();const face=ctx.fillStyle;
-  ctx.shadowColor="#02090ee8";ctx.shadowBlur=4;ctx.shadowOffsetY=2;
-  ctx.lineWidth=2.4;ctx.lineJoin="round";ctx.strokeStyle="#071a22ed";ctx.strokeText(text,x,y);
+  ctx.shadowColor="#000";ctx.shadowBlur=8;ctx.shadowOffsetY=3;
+  ctx.lineWidth=4.5;ctx.lineJoin="round";ctx.strokeStyle="#02080cf5";ctx.strokeText(text,x,y);
   ctx.shadowBlur=0;ctx.shadowOffsetY=0;ctx.fillStyle="#1a3437";ctx.fillText(text,x+.8,y+1.5);
   ctx.fillStyle=face;ctx.fillText(text,x,y);ctx.restore();
+}
+
+/** A substantial wax/ink offering print, not a faint status caption. The
+ * card's name, price, sigils and stats keep their own untouched print zones. */
+function drawOffering(ctx:CanvasRenderingContext2D,mark:SacrificePrint):void {
+  const x=256,y=300,chosen=mark.state==="marked",locked=mark.state==="locked",ink=locked?"#e0e5e0":"#fff2cf";
+  ctx.save();ctx.shadowBlur=0;
+  const veil=ctx.createRadialGradient(x,y,36,x,y,225);veil.addColorStop(0,"#02070af5");veil.addColorStop(.65,"#02070acf");veil.addColorStop(1,"#02070a00");ctx.fillStyle=veil;ctx.fillRect(20,75,472,420);
+  const drop=()=>{ctx.beginPath();ctx.moveTo(x,y-104);ctx.bezierCurveTo(x-25,y-55,x-79,y-5,x-72,y+42);ctx.bezierCurveTo(x-65,y+113,x+66,y+113,x+73,y+42);ctx.bezierCurveTo(x+80,y-5,x+25,y-55,x,y-104);ctx.closePath();};
+  const wax=ctx.createLinearGradient(x-75,y-80,x+75,y+95);wax.addColorStop(0,locked?"#415357":chosen?"#c84745":"#387784");wax.addColorStop(.5,locked?"#152329":chosen?"#6d152a":"#123845");wax.addColorStop(1,"#050e15");
+  drop();ctx.shadowColor="#000";ctx.shadowBlur=19;ctx.shadowOffsetY=6;ctx.strokeStyle="#010409";ctx.lineWidth=20;ctx.stroke();ctx.fillStyle=wax;ctx.fill();
+  ctx.shadowBlur=0;ctx.shadowOffsetY=0;ctx.strokeStyle=ink;ctx.lineWidth=5.5;ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x-12,y-62);ctx.bezierCurveTo(x-32,y-30,x-60,y+8,x-53,y+40);ctx.strokeStyle=chosen?"#ffb58c":"#b3edf1";ctx.lineWidth=3;ctx.stroke();
+  if(locked){
+    ctx.beginPath();ctx.moveTo(x-88,y+90);ctx.lineTo(x+87,y-83);ctx.strokeStyle="#02070a";ctx.lineWidth=18;ctx.stroke();ctx.strokeStyle="#e0e5e0";ctx.lineWidth=7;ctx.stroke();
+  }else{
+    ctx.textAlign="center";ctx.textBaseline="middle";ctx.font='500 90px "IBM Plex Mono"';ctx.lineWidth=11;ctx.strokeStyle="#01060a";ctx.strokeText(String(mark.blood),x,y+26);ctx.fillStyle="#fff5d9";ctx.fillText(String(mark.blood),x,y+26);
+    if(chosen){
+      ctx.beginPath();ctx.moveTo(x+45,y+63);ctx.lineTo(x+74,y+88);ctx.lineTo(x+128,y+23);ctx.lineCap="round";ctx.lineJoin="round";ctx.lineWidth=20;ctx.strokeStyle="#02070b";ctx.stroke();ctx.lineWidth=9;ctx.strokeStyle="#ffe0a3";ctx.stroke();
+    }
+  }
+  ctx.textAlign="center";ctx.textBaseline="top";ctx.fillStyle=ink;ctx.font=`500 ${chosen?44:38}px "IBM Plex Mono"`;
+  ctx.lineWidth=9;ctx.strokeStyle="#000";const label=chosen?"ЖЕРТВА":locked?"НЕЛЬЗЯ":"В ЖЕРТВУ";ctx.strokeText(label,x,y+116);reliefText(ctx,label,x,y+116);
+  if(mark.retained){ctx.font='500 27px "IBM Plex Mono"';ctx.fillStyle="#b4f0ec";ctx.strokeText("∞ ОСТАНЕТСЯ",x,y+164);reliefText(ctx,"∞ ОСТАНЕТСЯ",x,y+164);}
+  ctx.restore();
 }
 
 /** Full opaque art and rules ink on one stock texture. The logical print is
@@ -95,7 +120,7 @@ export class HeldCardTexture {
     const title=heldTitle(ctx,def.name); title.lines.forEach((line,i)=>reliefText(ctx,line,34,title.top+i*title.lineHeight));
     ctx.font='500 62px "IBM Plex Mono"'; ctx.textAlign="right"; reliefText(ctx,def.cost?String(def.cost):"·",446,20);
     drawIcon(ctx,def.costType==="blood"?"blood":def.costType==="bones"?"bone":"ember",459,25,32,def.costType==="blood"?"#f0a5a6":def.costType==="bones"?"#b2d8dc":"#f6ba89");
-    ctx.textAlign="left"; ctx.font='42px Georgia'; ctx.fillStyle="#b6d8d7"; def.sigils.forEach((id,i)=>ctx.fillText(SIGILS[id].mark,34+i*65,635));
+    ctx.textAlign="left"; ctx.font='50px Georgia'; ctx.fillStyle="#c3e9e8"; def.sigils.forEach((id,i)=>reliefText(ctx,SIGILS[id].mark,34+i*70,635));
     drawIcon(ctx,"sword",30,701,42,"#b7d4d9"); drawIcon(ctx,"heart",446,703,37,"#f1b19c");
     ctx.font='500 72px "IBM Plex Mono"'; ctx.fillStyle="#fbf0d6"; ctx.textBaseline="middle"; reliefText(ctx,String(print.attack),84,723); ctx.textAlign="right"; reliefText(ctx,String(print.health),432,723);
     ctx.textAlign="center"; ctx.font='400 27px "IBM Plex Mono"'; ctx.fillStyle="#a3bfc5"; ctx.fillText(print.index>=0 && print.index<9?String(print.index+1):"",256,729);
@@ -104,23 +129,7 @@ export class HeldCardTexture {
       ctx.save();ctx.strokeStyle="#ffc18f";ctx.lineWidth=7;ctx.lineCap="round";ctx.shadowColor="#000";ctx.shadowBlur=8;
       ctx.beginPath();ctx.moveTo(35,43);ctx.lineTo(46,55);ctx.lineTo(69,25);ctx.stroke();ctx.restore();
     }
-    if(print.sacrifice){
-      const mark=print.sacrifice,cx=w/2,cy=350,ink=mark.state==="marked"?"#ffb5ac":mark.state==="locked"?"#bac6c5":"#b3e0df";
-      ctx.save();ctx.shadowBlur=0;
-      const shade=ctx.createRadialGradient(cx,cy,20,cx,cy,180);shade.addColorStop(0,"#090807df");shade.addColorStop(.65,"#090807a8");shade.addColorStop(1,"#09080700");ctx.fillStyle=shade;ctx.fillRect(35,cy-180,w-70,360);
-      ctx.shadowColor="#000";ctx.shadowBlur=12;ctx.fillStyle=ink;ctx.strokeStyle=ink;ctx.lineWidth=5;ctx.lineCap="round";
-      if(mark.state==="locked"){
-        drawIcon(ctx,"blood",cx-35,cy-75,70,ink);ctx.beginPath();ctx.moveTo(cx-43,cy-5);ctx.lineTo(cx+42,cy-85);ctx.stroke();
-      }else{
-        drawIcon(ctx,"blood",cx-70,cy-78,68,ink);ctx.textAlign="left";ctx.textBaseline="middle";ctx.font='500 80px "IBM Plex Mono"';ctx.fillText(String(mark.blood),cx+8,cy-37);
-        if(mark.state==="marked"){
-          ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(cx-40,cy+20);ctx.lineTo(cx-8,cy+48);ctx.lineTo(cx+50,cy-8);ctx.stroke();
-        }
-      }
-      ctx.textAlign="center";ctx.textBaseline="top";ctx.font='500 28px "IBM Plex Mono"';ctx.fillText(mark.state==="marked"?"ЖЕРТВА":mark.state==="locked"?"НЕЛЬЗЯ":"В ЖЕРТВУ",cx,cy+74);
-      if(mark.retained){ctx.font='500 27px "IBM Plex Mono"';ctx.fillText("∞ ОСТАНЕТСЯ",cx,cy+113);}
-      ctx.restore();
-    }
+    if(print.sacrifice)drawOffering(ctx,print.sacrifice);
     ctx.restore(); this.texture.update(true);
   }
   dispose(): void { this.disposed=true; this.finish?.(); this.image.onload=null; this.image.onerror=null; this.texture.dispose(); }

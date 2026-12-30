@@ -140,3 +140,10 @@ body.visiting .opponent-heading { display: none; }
  .masthead { top: 3px; height: 32px; }.brand-word { font-size: 25px; }.table-look, body:not([data-table-view="seated"]) .table-look { top: 38px; gap: 14px; left: 12px; right: auto; }.table-look button { min-height: 29px; font-size: 7px; }
  .chapter-strip { top: 80px; }#phaseLabel { top: 109px; }.table-heading { top: 73px; }.table-hint, .placing .table-hint, body[data-table-view="queue"] .table-hint { top: 135px; width: 140px; max-height: 55px; font-size: 11px; }.placement-cancel { top: 78px; font-size: 7px; }.colophon { bottom: 2px; }
 }
+
+/* The existing native unit target projects onto its real world-space face. */
+.lane-unit.world-face { inset:0 auto auto 0; transform-origin:0 0; will-change:transform; }
+
+/* A keyboard location mark is not a rim around the illustration. */
+.board-3d-ready .lane-unit:focus-visible { outline:none; }
+.board-3d-ready .lane-unit:focus-visible::after { content:""; position:absolute; bottom:-9px; left:calc(50% - 4px); width:8px; height:8px; background:#ffd1a1; transform:rotate(45deg); filter:drop-shadow(0 2px 2px #000); pointer-events:none; }

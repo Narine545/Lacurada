@@ -38,7 +38,8 @@
 .conversation-dialog[data-responding="true"] .conversation-response:not([data-chosen]) { opacity:.2; }
 .conversing .chapter-strip,.conversing #phaseLabel,.conversing .main-nav,.conversing .table-look,.conversing .table-resources,.conversing .colophon,.conversing .system-nav { opacity:0; transition:opacity .25s; }
 /* Contextual first-visit lines are the same voice, not a tutorial HUD. */
-.aunt-line { position:absolute; top:18%; left:4.5vw; right:auto; width:min(370px,31vw); z-index:16; padding:0; border:0; background:none; box-shadow:none; pointer-events:none; text-shadow:0 2px 12px #000,0 0 24px #000; }
+.aunt-line { position:absolute; top:170px; left:auto; right:28px; width:min(340px,28vw); z-index:16; padding:0; border:0; background:none; box-shadow:none; pointer-events:none; text-shadow:0 2px 12px #000,0 0 24px #000; }
+.aunt-line[data-placement="waiting"] { visibility:hidden; }
 .aunt-line[hidden] { display:none; }.aunt-line > span { display:none; }
 .aunt-line p { margin:0; font:500 clamp(26px,2.3vw,35px)/1.15 var(--spoken); color:#ede0c9; text-wrap:pretty; }
 .aunt-line button { top:-20px; right:-8px; opacity:.45; font:22px var(--spoken); }
@@ -46,12 +47,12 @@
  .codex-dialog.visit-dialog.conversation-dialog { width:calc(100vw - 42px); margin:auto 21px 18px; max-height:62dvh; padding:8px 12px 5px 0; }
  .conversation-copy { width:100%; padding-right:10px; }.codex-dialog.conversation-dialog .visit-speech { font-size:clamp(29px,7.9vw,38px); line-height:1.13; }
  .conversation-layout { gap:17px; }.conversation-choices { width:100%; }.conversation-response { min-height:38px; padding-block:8px; }.response-label { font-size:14px; }.reveal-skip { left:auto; right:-10px; }
- .aunt-line { top:13%; left:20px; width:min(310px,calc(100vw - 40px)); }.aunt-line p { font-size:27px; }
+ .aunt-line { top:190px; left:20px; right:auto; width:min(330px,calc(100vw - 40px)); }.aunt-line p { font-size:27px; }
 }
 @media(max-height:470px) {
  .codex-dialog.visit-dialog.conversation-dialog { margin: auto auto 12px 4vw; max-height:80dvh; width:92vw; }
  .conversation-layout { flex-direction:row; gap:35px; align-items:flex-end; }.conversation-copy { width:54%; }.conversation-choices { width:42%; }.codex-dialog.conversation-dialog .visit-speech { font-size:29px; }
- .conversation-response { min-height:32px; padding-block:5px; }.response-label { font-size:13px; }.aunt-line { top:24%; left:20px; width:240px; }.aunt-line p { font-size:25px; }
+ .conversation-response { min-height:32px; padding-block:5px; }.response-label { font-size:13px; }.aunt-line { top:150px; left:auto; right:20px; width:260px; }.aunt-line p { font-size:25px; }
 }
 @media(prefers-reduced-motion:reduce) { .conversation-response,.conversation-response::before { transition:none; } }
 .reduced-motion .conversation-response,.reduced-motion .conversation-response::before { transition:none; }

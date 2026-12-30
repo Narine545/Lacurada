@@ -96,7 +96,8 @@ are documented in **[docs/RULES.md](docs/RULES.md)**.
   priority over hover, a small printed check, and a separate lowered placement
   pose; a hovered card is not a committed choice.
 - **Marks where payment happens:** choosing a blood-priced card prints a drop
-  and its blood value directly on eligible **played cards**. Marked sacrifices
+  and its blood value in substantial, high-contrast wax/ink directly on eligible
+  **played cards**. Marked sacrifices
   show a check and **ЖЕРТВА**; a crossed drop means forbidden; **∞ ОСТАНЕТСЯ**
   explains Many Lives. Nothing is sacrificed until placement. No automatic
   explanation panels, tooltips or price ribbons cover the game. Full rules
@@ -109,7 +110,9 @@ are documented in **[docs/RULES.md](docs/RULES.md)**.
   ellipsis to finish; reduced motion is immediate. The full sentence is available
   to screen readers before the animation. No letter/typewriter audio is used.
   Cream faces, petrol-blue relief and warm/coral keyword ink separate the voice
-  from the wood. Reduced motion retains the exact same colour hierarchy.
+  from the wood. Contextual remarks choose an unoccupied room margin using the
+  actual HUD/hand bounds; they do not sit over round, turn or navigation controls.
+  Reduced motion retains the exact same colour hierarchy.
 - **The user's aunt:** all four original 2752×1536 images in `src/assets/visit/`
   are used intact, with one shared world-space composition and quiet expression
   crossfades for rest, speech, explanation and laughter. No generated portrait
@@ -134,13 +137,19 @@ are documented in **[docs/RULES.md](docs/RULES.md)**.
   flips independently and joins the fan. A played card travels through a world
   arc, settles on its lane and gives a short contact response. Strikes, slides,
   deaths and retained Many Lives offerings are distinct physical effects.
-  Resize, reduced motion, hidden-tab handling and disposal clear temporary stock.
+  Airborne units float above their slot with a small continuous roll and a
+  separated contact shadow; their complete native hit target follows the face.
+  Strikes have wind-up, contact, defender recoil and finite world-space flecks.
+  Sacrifice/death curl and char the actual paper along an irregular hot edge,
+  rather than fading a duplicate. Many Lives offers blood without burning away.
+  Reduced motion retains static elevation but suppresses bobbing and event
+  movement. Resize, hidden-tab handling and disposal preserve cancellation.
 - **Crafted life candles and ceiling bell:** sculpted wax, tears, recessed
   pools, wicks, painted flame envelopes and fluted brass holders. Each life
   candle consumes wax and goes out at defeat. The hollow profiled bell has
   interlocked upper links, a clapper and reachable pull-chain/ring; a fixed-step
   damped pendulum/spring model responds to an impulse and settles.
-- **Honest scene scope:** the aunt/room is a local generated illustrated matte,
+- **Honest scene scope:** the aunt/room is a local user-supplied illustrated matte,
   not a rigged or lip-synced character. No opponent hands reach across the table.
   Original copperplate GLSL, local fonts and opt-in WebAudio synthesis remain.
 
@@ -183,6 +192,8 @@ src/scene/
   TableHand.ts / handLayout.ts        camera-local opaque fan and springs
   TableBoard.ts / TableCardMotion.ts  world ink, played stock and physical motion
   HeldCardTexture.ts / sacrificePrint.ts  original + live rules/payment ink
+  CardSurfaceEffects.ts / CardEmbers.ts  procedural char, heat and finite flecks
+  cardPresentation.ts                   airborne and attack pose envelopes
   AuntPortrait.ts                     four user-authored room/expression plates
   RitualChamber.ts / craftedGeometry.ts  walnut table and crafted surfaces
   TableFurniture.ts / bellPhysics.ts    life candles and pulled hanging bell
@@ -192,6 +203,7 @@ src/ui/
   ConversationMotion.ts / conversation.css  accessible kinetic dialogue/replies
   visitIntro.ts (game)               once-only, action-driven aunt guidance
   handHitRegion.ts / projective.ts    convex hand targets and shared homographies
+  auntAsideLayout.ts                 collision-free contextual voice placement
   HandMotion.ts                      motion/cancellation + archived DOM fallback
   CardInspector.ts / FoilRenderer.ts  retained codex/inspector, foil experiment paused
 src/audio/DungeonSynth.ts             opt-in local synthesis
@@ -211,6 +223,10 @@ tests/support/reader.ts               test-only legal lookahead, never runtime A
 - `tests/readability-and-dialogue.spec.mjs` covers the uncluttered table, moderate
   hover versus committed selection, actual on-card sacrifice marks, authored
   expressions, plain kinetic replies, accessibility and independent audio mix.
+- `tests/table-effects.spec.mjs` has normal-motion checks for remark/HUD
+  separation, printed payment/cancel, procedural burn, airborne full-face input,
+  upward-lit paper, strike contact, finite-emitter cleanup and reduced motion.
+  Its setup is obtained only by legal seeded actions, not patched live stats.
 - Other browser suites explicitly use the development-only archived director
   to retain campaign, codex, inspector, composition and legacy-motion regressions.
   Responsive checks range from 320×568 / 640×360 to 2560×1440, including a

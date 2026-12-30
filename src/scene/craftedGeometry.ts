@@ -16,6 +16,19 @@ export function surface(name: string, scene: Scene, positions: number[], indices
   Object.assign(data, { positions, indices: winding, normals, uvs }); data.applyToMesh(mesh);
   mesh.isPickable = false; return mesh;
 }
+/** Local, tessellated card stock. Reuse the surface builder's left-handed
+ * upward winding: a raw conventional cross product lights the paper's BACK
+ * and also culls its contact shadow from the seated eye. */
+export function paperSurface(name:string,scene:Scene,width:number,depth:number,segments=10):Mesh {
+  const positions:number[]=[],uvs:number[]=[],indices:number[]=[],rows=Math.ceil(segments*1.5);
+  for(let v=0;v<=rows;v++)for(let u=0;u<=segments;u++){
+    positions.push((.5-u/segments)*width,0,(v/rows-.5)*depth);uvs.push(u/segments,1-v/rows);
+  }
+  for(let v=0;v<rows;v++)for(let u=0;u<segments;u++){
+    const a=v*(segments+1)+u,b=a+1,d=a+segments+1,c=d+1;indices.push(a,b,c,a,c,d);
+  }
+  return surface(name,scene,positions,indices,uvs);
+}
 export function turned(name: string, scene: Scene, profile: readonly (readonly [number, number])[], segments = 64,
   warp: (radius: number, y: number, angle: number) => number = r => r): Mesh {
   const p: number[] = [], uv: number[] = [], ix: number[] = [];

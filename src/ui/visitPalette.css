@@ -15,12 +15,12 @@
  --lime:var(--apricot);
  --red:var(--cinnabar);
  --teal:#96cbd0;
- --ui-depth:0 1px 1px #020a0ded,0 3px 7px #000c;
+ --ui-depth:-1px 0 0 #01070b,1px 0 0 #01070b,0 -1px 0 #01070b,0 2px 0 #000,0 3px 3px #000,0 6px 12px #000e;
  /* A narrow warm bevel, a crisp cool side-wall, then a soft contact shadow.
     The solid strokes, not a giant blurry glow, separate ink from busy wood. */
- --voice-depth:0 -.016em 0 #fff9e74d,.018em .025em 0 #25505a,
-   .035em .055em 0 #102c34,.052em .082em 0 #06151c,
-   0 .075em .10em #000e,0 .16em .30em #000d;
+ --voice-depth:-1px -1px 0 #020a10,1px -1px 0 #020a10,-1px 1px 0 #020a10,1px 1px 0 #020a10,
+   .025em .04em 0 #16343f,.05em .08em 0 #041019,0 .09em .07em #000,
+   0 .17em .16em #000,0 .28em .42em #000f,0 0 .5em #000e;
 }
 .visiting #scene-stage::after {
  background:linear-gradient(#06151c10,transparent 20%,transparent 79%,#03070b44);
@@ -46,7 +46,7 @@
 }
 .visiting .conversation-dialog .visit-speech,.visiting .aunt-line p {
  color:var(--cream); font-weight:560;
- -webkit-text-stroke:.25px #142e35b3;
+ -webkit-text-stroke:.6px #02090de8;
  paint-order:stroke fill;
  text-shadow:var(--voice-depth);
 }
@@ -56,17 +56,20 @@
 .visiting .type-blood {
  color:#ffb5ac;
  text-shadow:0 -1px 0 #ffe9d840,1px 1px 0 #893b42,2px 3px 0 #281c29,
-   0 4px 5px #000e,0 8px 16px #000c;
+   -1px -1px 0 #020a10,1px -1px 0 #020a10,-1px 1px 0 #020a10,1px 1px 0 #020a10,
+   0 3px 2px #000,0 6px 7px #000,0 11px 20px #000f;
 }
 .visiting .type-warm {
  color:#ffc38d;
  text-shadow:0 -1px 0 #fff0cf60,1px 1px 0 #754833,2px 3px 0 #14262d,
-   0 4px 5px #000e,0 8px 16px #000c;
+   -1px -1px 0 #020a10,1px -1px 0 #020a10,-1px 1px 0 #020a10,1px 1px 0 #020a10,
+   0 3px 2px #000,0 6px 7px #000,0 11px 20px #000f;
 }
 .visiting .type-cool {
  color:#b3e0df;
  text-shadow:0 -1px 0 #e6faf440,1px 1px 0 var(--petrol),2px 3px 0 #091a28,
-   0 4px 5px #000e,0 8px 16px #000c;
+   -1px -1px 0 #020a10,1px -1px 0 #020a10,-1px 1px 0 #020a10,1px 1px 0 #020a10,
+   0 3px 2px #000,0 6px 7px #000,0 11px 20px #000f;
 }
 .visiting .conversation-response {
  color:#bfd6d6; text-shadow:var(--ui-depth);

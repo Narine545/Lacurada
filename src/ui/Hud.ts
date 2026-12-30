@@ -21,6 +21,7 @@ import { COLLECTION_SIZE, MIN_DECK, type VisitSnapshot } from "../game/visitSess
 import type { AuntExpression } from "../scene/AuntPortrait";
 import { readSoundMix, saveSoundMix, type SoundMix } from "../audio/soundMix";
 import { ConversationMotion, conversationBody, conversationResponse } from "./ConversationMotion";
+import { placeAuntAside, type AsideRect } from "./auntAsideLayout";
 export { cardHTML } from "./CardMarkup";
 
 export interface HudCallbacks {
@@ -89,6 +90,8 @@ export class Hud {
   private logCount = 0;
   private conversation: ConversationMotion | null = null;
   private asideSpeech: ConversationMotion | null = null;
+  private asidePlacement:AsideRect|undefined;
+  private asidePlacedAt=0;
   private archiveState = { query: "", family: "all", cost: "all", sigil: "all", sort: "name", limit: 24, scroll: 0 };
   private abort = new AbortController();
 
@@ -213,6 +216,18 @@ export class Hud {
     put(el("btnDrawSide"), 140, 210, projection.piles.side);
     document.body.classList.toggle("board-3d-ready",!!projection.boardReady);
     put(this.root.querySelector<HTMLElement>(".bell-panel")!, 200, 210, projection.bell);
+    // The same native board button follows the entire airborne/tilted face;
+    // do not leave a tiny clickable footprint underneath a floating card.
+    if(projection.cards?.length){
+      const inverse=Array.from(new DOMMatrix(this.boardMatrix).inverse().toFloat64Array());
+      for(const card of projection.cards){
+        const node=el("board").querySelector<HTMLElement>(`[data-unit-uid="${card.uid}"]`);if(!node)continue;
+        const slot=node.parentElement!,x=slot.offsetLeft+slot.clientLeft,y=slot.offsetTop+slot.clientTop;
+        const local=card.face.map(p=>{const q=transformPoint(inverse,p);return{x:q.x-x,y:q.y-y};}) as Quad;
+        node.style.width="159px";node.style.height="239px";node.style.transformOrigin="0 0";
+        node.style.transform=`matrix3d(${projectiveMatrix(159,239,local).join(",")})`;node.classList.add("world-face");node.dataset.airborne=String(card.airborne);
+      }
+    }
     const handRect=el("hand").getBoundingClientRect();
     for(const card of projection.hand){
       const node=el("hand").querySelector<HTMLElement>(`[data-uid="${card.uid}"]`);if(!node)continue;
@@ -226,7 +241,7 @@ export class Hud {
       node.classList.toggle("raised",card.raised);node.dataset.handState=card.selected?"selected":card.raised?"browsing":"rest";
     }
     for(const button of this.root.querySelectorAll<HTMLElement>("[data-view]"))button.setAttribute("aria-pressed",String(button.dataset.view===projection.view));
-
+    this.placeAside(projection);
   }
   sync(engine: CombatEngine, info: HudInfo): void {
     this.currentEngine = engine; this.info = info; this.currentEnemy = engine.enemyDef;
@@ -429,8 +444,27 @@ export class Hud {
       line=document.createElement("aside");line.className="aunt-line";line.setAttribute("aria-live","polite");line.innerHTML='<p data-motion-text></p><button aria-label="Убрать реплику">×</button>';
       line.querySelector("button")!.addEventListener("click",()=>{line!.hidden=true;this.asideSpeech?.dispose();this.cb.onAuntExpression?.("calm");},{signal:this.abort.signal});this.root.appendChild(line);
     }
-    line.querySelector("p")!.textContent=text;line.hidden=false;this.asideSpeech=new ConversationMotion(line);this.cb.onAuntExpression?.(expression);
+    line.querySelector("p")!.textContent=text;line.hidden=false;this.asidePlacement=undefined;this.asidePlacedAt=0;this.placeAside();this.asideSpeech=new ConversationMotion(line);this.cb.onAuntExpression?.(expression);
     this.auntTimer=window.setTimeout(()=>{line!.hidden=true;this.asideSpeech?.dispose();if(!this.hasOverlay)this.cb.onAuntExpression?.("calm");},Math.max(8500,Math.min(15000,text.length*75)));
+  }
+  private placeAside(projection?:TableProjection):void {
+    const line=this.root.querySelector<HTMLElement>(".aunt-line");if(!line || line.hidden || this.hasOverlay)return;
+    const now=performance.now();if(projection && now-this.asidePlacedAt<220)return;this.asidePlacedAt=now;
+    const w=innerWidth,h=innerHeight;line.style.width=`${Math.min(w<700?330:340,w<700?w-36:w*.28)}px`;
+    const hard:AsideRect[]=[],soft:AsideRect[]=[];
+    const rect=(n:Element):AsideRect|null=>{const style=getComputedStyle(n),r=n.getBoundingClientRect();return style.visibility!=="hidden" && style.display!=="none" && r.width>0 && r.height>0?{x:r.x,y:r.y,width:r.width,height:r.height}:null;};
+    for(const node of this.root.querySelectorAll(".masthead,.table-look,.chapter-strip,#phaseLabel,.table-resources,#btnCancelPlacement:not([hidden]),.table-hint:not(:empty),.colophon,.draw-pile:not(:disabled)")){const r=rect(node);if(r)hard.push(r);}
+    const bounds=(points:readonly {x:number;y:number}[]):AsideRect=>{const x=Math.min(...points.map(p=>p.x)),y=Math.min(...points.map(p=>p.y));return{x,y,width:Math.max(...points.map(p=>p.x))-x,height:Math.max(...points.map(p=>p.y))-y};};
+    if(projection){
+      hard.push(...projection.hand.map(c=>bounds(c.face)));
+      if(projection.view==="seated")soft.push({x:projection.opponent.x-160,y:projection.opponent.y-180,width:320,height:280});
+      for(const card of projection.cards??[])soft.push(bounds(card.face));
+    }
+    for(const node of this.root.querySelectorAll(".lane-place.can-place")){const r=rect(node);if(r)soft.push(r);}
+    const size={width:line.offsetWidth,height:line.offsetHeight+28};
+    const spot=placeAuntAside(w,h,size,hard,soft,this.asidePlacement);
+    line.dataset.placement=spot?"clear":"waiting";
+    if(spot){line.style.left=`${spot.x}px`;line.style.top=`${spot.y+22}px`;line.style.right="auto";this.asidePlacement=spot;}
   }
   private answer(button:HTMLElement,action:()=>void):void {
     if(this.conversation)this.conversation.respond(button,action);else action();

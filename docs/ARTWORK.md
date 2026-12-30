@@ -137,7 +137,17 @@ small runtime room/table assets are separate from the original-art manifest.
 Generated working masters and visual diagnostics stay in ignored `.artifacts/`.
 
 Sacrifice indicators and the held-selection check are runtime rules ink, not
-source-art edits. They are cleared by reprinting the original face on cancel.
+source-art edits. The offering mark has a larger wax-toned drop, cream value,
+check and strong contact/keyline relief; cancel reprints the original face.
+
+`CardSurfaceEffects.ts` only chars/removes stock during a committed death or
+sacrifice. Its irregular burn boundary uses procedural paper UVs, never image
+brightness, source alpha or a silhouette mask. The edge curls on a tessellated,
+upward-lit surface and emits finite painted fibres in the real scene depth
+buffer. Retained Many Lives units are not erased. At rest the effect is disabled
+and the complete original remains opaque. Airborne elevation and its soft
+contact shadow are world-space poses, not changes to source artwork.
+
 Caveat and Commissioner are locally bundled OFL variable fonts used only for
 the new spoken/reply typography; the card print keeps its existing typefaces.
 
