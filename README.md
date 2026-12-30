@@ -89,30 +89,33 @@ are documented in **[docs/RULES.md](docs/RULES.md)**.
   excludes the queue; looking up sends the near row below the screen. A short
   edge dwell avoids accidental switches. Native view buttons support touch and
   keyboard. A required draw opens the actual adjacent right-hand piles.
-- **One opaque 3D hand:** camera-relative stock, genuine reverse and runtime
-  rules ink on each face. Delta-time springs contract the fan as it grows; a
-  strong lift, straightening and neighbour spacing make browsing legible. The
-  previous card lowers before the next rises. A card keeps its stack rank for
-  the entire rise and return, sliding out from, and back beneath, its neighbour
-  rather than changing layers mid-animation. The whole reading pose clears the
-  fan, including long names and stats. A stationary cursor keeps its card:
-  layout-generated pointer crossings cannot start a hover/return loop in a
-  dense fan. Choosing a lane lowers the hand enough to leave placement centres
-  usable.
-- **Payment at a glance:** hovering, keyboard focus or touch selection shows a
-  rules margin with explicit **НУЖНЫ ЖЕРТВЫ / БЕЗ ЖЕРТВ**, blood/bone/free price,
-  current payment progress and sigil explanations. It avoids the actual held
-  faces and becomes a short price/progress ribbon above the hand in a tight
-  portrait window. On a short landscape field it briefly takes the masthead's
-  strip, leaving all sacrifice/lane targets and cancellation clear. Reading-pose
-  geometry reserves room for the portrait ribbon without hiding the name or
-  stats behind the fan. High-contrast dark keylines and warm
-  inlays keep the aunt's slots visible at the far end of the table.
-- **Conversation in motion:** broad, unboxed typography over the sitting room,
-  masked word reveals, a moon ornament and numbered, staggered replies. Answers
-  are immediately operable, not timer-locked. Click the speech or **ПОКАЗАТЬ
-  СРАЗУ** to finish the reveal; reduced motion presents the full text immediately.
-  Screen readers receive each complete sentence from the start.
+- **One opaque 3D hand:** camera-relative stock with genuine reverse and sharp,
+  font-gated rules ink. Browsing restores the modest 1.03-unit lift and uses a
+  softer spring, not a full-table extraction. Neighbours open sideways so the
+  whole print can be read. Stack rank stays fixed through return. Selection has
+  priority over hover, a small printed check, and a separate lowered placement
+  pose; a hovered card is not a committed choice.
+- **Marks where payment happens:** choosing a blood-priced card prints a drop
+  and its blood value directly on eligible **played cards**. Marked sacrifices
+  show a check and **ЖЕРТВА**; a crossed drop means forbidden; **∞ ОСТАНЕТСЯ**
+  explains Many Lives. Nothing is sacrificed until placement. No automatic
+  explanation panels, tooltips or price ribbons cover the game. Full rules
+  remain behind the book. On the first visit the aunt teaches short steps in
+  response to actual actions, once, without forcing moves or changing rules.
+- **A voice, not a dialogue plaque:** Caveat's Cyrillic handwriting gathers
+  letter by letter with irregular cadence and punctuation pauses. Plain
+  Commissioner replies have hover/press/choice feedback, no boxes, separators,
+  numbers, decorative ornaments or poster heading. Click the speech or its
+  ellipsis to finish; reduced motion is immediate. The full sentence is available
+  to screen readers before the animation. No letter/typewriter audio is used.
+- **The user's aunt:** all four original 2752×1536 images in `src/assets/visit/`
+  are used intact, with one shared world-space composition and quiet expression
+  crossfades for rest, speech, explanation and laughter. No generated portrait
+  replaces them, no image is keyed, and the physical foreground table remains.
+- **Softer material sound:** quieter paper/felt/wood gestures with attack/release
+  envelopes replace rising selection beeps, square-wave errors and harsh hurt
+  buzzes. The low, warm score and effects have independent saved volume controls
+  in settings. Audio still starts muted and only enables on a user gesture.
 - **Full-face input:** one native button per card covers its complete resting
   footprint, raised face and the continuous bridge between them. Projected
   convex hit regions avoid browser clipping of overflowing button children.
@@ -175,14 +178,15 @@ src/scene/
   TableScene.ts / tableLayout.ts      fixed table, camera glances and projections
   TableHand.ts / handLayout.ts        camera-local opaque fan and springs
   TableBoard.ts / TableCardMotion.ts  world ink, played stock and physical motion
-  HeldCardTexture.ts                  complete original + runtime rules print
+  HeldCardTexture.ts / sacrificePrint.ts  original + live rules/payment ink
+  AuntPortrait.ts                     four user-authored room/expression plates
   RitualChamber.ts / craftedGeometry.ts  walnut table and crafted surfaces
   TableFurniture.ts / bellPhysics.ts    life candles and pulled hanging bell
   PrintPostProcess.ts / candleFlame.ts   print treatment and flame envelope
 src/ui/
   Hud.ts / visit.css                  album, gifts and native input
   ConversationMotion.ts / conversation.css  accessible kinetic dialogue/replies
-  cardGuide.ts / cardGuide.css        contextual payment and sacrifice help
+  visitIntro.ts (game)               once-only, action-driven aunt guidance
   handHitRegion.ts / projective.ts    convex hand targets and shared homographies
   HandMotion.ts                      motion/cancellation + archived DOM fallback
   CardInspector.ts / FoilRenderer.ts  retained codex/inspector, foil experiment paused
@@ -200,9 +204,9 @@ tests/support/reader.ts               test-only legal lookahead, never runtime A
   3D deals/play/sacrifice, bell pull, a legal winning action, gift persistence,
   deck editing, touch and blocked storage. Its targeted late-match fixture is
   obtained by legal actions; it is **not** a claim of 193 browser-played wins.
-- `tests/readability-and-dialogue.spec.mjs` checks kinetic replies, skip/reduced
-  motion, screen-reader text, live payment help, the actual long shrine-servant
-  print, fixed stack order through the return and far-side slot contrast.
+- `tests/readability-and-dialogue.spec.mjs` covers the uncluttered table, moderate
+  hover versus committed selection, actual on-card sacrifice marks, authored
+  expressions, plain kinetic replies, accessibility and independent audio mix.
 - Other browser suites explicitly use the development-only archived director
   to retain campaign, codex, inspector, composition and legacy-motion regressions.
   Responsive checks range from 320×568 / 640×360 to 2560×1440, including a

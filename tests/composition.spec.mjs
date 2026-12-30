@@ -63,14 +63,14 @@ test('hover lifts the real mesh above a complete, continuous native hit region w
   // Use the actually exposed part of the stock, not a point below the viewport.
   const x=before.x+before.width*.45,y=Math.min(850,before.y+before.height*.3);
   await page.mouse.move(x,y);
-  await page.waitForFunction(uid=>window.__lacuradaScene.getMeshByName(`visualNode:${uid}`).position.y>1.78,uid);
+  await page.waitForFunction(uid=>window.__lacuradaScene.getMeshByName(`visualNode:${uid}`).position.y>.98,uid);
   for(let i=0;i<5;i++){await page.mouse.move(x,y+i);expect(await card.evaluate(n=>n.matches(':hover'))).toBe(true);}
   expect(await collider()).toEqual(rest);expect((await card.boundingBox()).y).toBeLessThan(before.y-80);
   const pose=await page.evaluate(uid=>{const s=window.__lacuradaScene,m=s.getMeshByName(`visualNode:${uid}`),h=s.getMeshByName(`hitboxMesh:${uid}`);return{lift:m.position.y,forward:m.position.z,hitY:h.position.y,faceCount:s.meshes.filter(m=>m.metadata?.handFace===uid).length};},uid);
-  expect(pose.lift).toBeGreaterThan(1.78);expect(pose.forward).toBeLessThan(-.3);expect(pose.hitY).toBe(0);expect(pose.faceCount).toBe(1);
+  expect(pose.lift).toBeGreaterThan(.98);expect(pose.forward).toBeLessThan(-.16);expect(pose.hitY).toBe(0);expect(pose.faceCount).toBe(1);
   expect(await card.locator('.card-heading').evaluate(n=>getComputedStyle(n).opacity)).toBe('0');
   await card.click();await expect(card).toHaveAttribute('aria-pressed','true');await page.keyboard.press('Escape');await expect(card).toHaveAttribute('aria-pressed','false');await viewReady(page,'seated');
-  await expect(page.locator('#tooltip')).toBeHidden();await page.locator('#endTurn').focus();await card.focus();await expect(card).toBeFocused();await expect(page.locator('#tooltip')).toBeVisible();await expect(page.locator('#tooltip .guide-label')).toContainText('БЕЗ ЖЕРТВ');expect(await page.evaluate(()=>scrollY)).toBe(0);expect(errors).toEqual([]);
+  await expect(page.locator('#tooltip')).toBeHidden();await page.locator('#endTurn').focus();await card.focus();await expect(card).toBeFocused();await expect(page.locator('#tooltip')).toBeHidden();expect(await page.evaluate(()=>scrollY)).toBe(0);expect(errors).toEqual([]);
 });
 
 test('all 201 live 3D titles and archive names, sigils and stats fit their own stock',async({page})=>{

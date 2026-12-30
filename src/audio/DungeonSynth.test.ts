@@ -71,6 +71,14 @@ describe("clean dungeon synth", () => {
     }
   });
 
+  it("gives selection and errors a soft attack, with no square/saw UI buzz",()=>{
+    audio.start();const ctx=Context.current,gains:Node[]=[];
+    vi.spyOn(ctx,"createGain").mockImplementation(()=>{const n=new Node();gains.push(n);return n;});
+    audio.select();audio.error();
+    expect(ctx.oscillators.every(n=>n.type==="sine")).toBe(true);
+    for(const node of gains){expect(node.gain.setValueAtTime).toHaveBeenCalledWith(.0001,0);expect(node.gain.linearRampToValueAtTime).toHaveBeenCalled();expect(node.gain.exponentialRampToValueAtTime).toHaveBeenCalled();}
+  });
+
   it("starts once, ramps mute and tears down the scheduler/context", () => {
     audio.setMuted(true); audio.start();
     const ctx = Context.current;

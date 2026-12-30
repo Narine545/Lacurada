@@ -6,8 +6,9 @@ import { SIGILS } from "../game/sigils";
 import { icon, type IconName } from "../ui/icons";
 import { artFormat } from "../ui/cardAppearance";
 import { cardArtURL } from "./textures";
+import type { SacrificePrint } from "./sacrificePrint";
 
-export interface HeldPrint { defId: string; attack: number; health: number; index: number }
+export interface HeldPrint { defId: string; attack: number; health: number; index: number; selected?:boolean; sacrifice?:SacrificePrint }
 export const PRINT_SIZE = { width: 512, height: 768 } as const;
 const paths = new Map<IconName, Path2D[]>();
 let fonts: Promise<unknown> | undefined;
@@ -17,6 +18,7 @@ export function cardPrintFonts(): Promise<unknown> {
   return fonts ??= Promise.all([
     document.fonts.load('600 56px "Cormorant Garamond"', 'Служительница святыни'),
     document.fonts.load('500 72px "IBM Plex Mono"', '0123456789'),
+    document.fonts.load('500 30px "IBM Plex Mono"', 'ЖЕРТВА НЕЛЬЗЯ'),
   ]).catch(() => {});
 }
 function drawIcon(ctx: CanvasRenderingContext2D, name: IconName, x: number, y: number, size: number, color: string): void {
@@ -87,6 +89,28 @@ export class HeldCardTexture {
     drawIcon(ctx,"sword",30,701,42,"#d8d4b6"); drawIcon(ctx,"heart",446,703,37,"#d99c83");
     ctx.font='500 72px "IBM Plex Mono"'; ctx.fillStyle="#f4e6c9"; ctx.textBaseline="middle"; ctx.fillText(String(print.attack),84,723); ctx.textAlign="right"; ctx.fillText(String(print.health),432,723);
     ctx.textAlign="center"; ctx.font='400 27px "IBM Plex Mono"'; ctx.fillStyle="#bfc5a8"; ctx.fillText(print.index>=0 && print.index<9?String(print.index+1):"",256,729);
+    if(print.selected){
+      // A small committed-choice mark, never a frame or a hover effect.
+      ctx.save();ctx.strokeStyle="#ecd09d";ctx.lineWidth=7;ctx.lineCap="round";ctx.shadowColor="#000";ctx.shadowBlur=8;
+      ctx.beginPath();ctx.moveTo(35,43);ctx.lineTo(46,55);ctx.lineTo(69,25);ctx.stroke();ctx.restore();
+    }
+    if(print.sacrifice){
+      const mark=print.sacrifice,cx=w/2,cy=350,ink=mark.state==="marked"?"#f0a38e":mark.state==="locked"?"#b8b3a7":"#ead6ac";
+      ctx.save();ctx.shadowBlur=0;
+      const shade=ctx.createRadialGradient(cx,cy,20,cx,cy,180);shade.addColorStop(0,"#090807df");shade.addColorStop(.65,"#090807a8");shade.addColorStop(1,"#09080700");ctx.fillStyle=shade;ctx.fillRect(35,cy-180,w-70,360);
+      ctx.shadowColor="#000";ctx.shadowBlur=12;ctx.fillStyle=ink;ctx.strokeStyle=ink;ctx.lineWidth=5;ctx.lineCap="round";
+      if(mark.state==="locked"){
+        drawIcon(ctx,"blood",cx-35,cy-75,70,ink);ctx.beginPath();ctx.moveTo(cx-43,cy-5);ctx.lineTo(cx+42,cy-85);ctx.stroke();
+      }else{
+        drawIcon(ctx,"blood",cx-70,cy-78,68,ink);ctx.textAlign="left";ctx.textBaseline="middle";ctx.font='500 80px "IBM Plex Mono"';ctx.fillText(String(mark.blood),cx+8,cy-37);
+        if(mark.state==="marked"){
+          ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(cx-40,cy+20);ctx.lineTo(cx-8,cy+48);ctx.lineTo(cx+50,cy-8);ctx.stroke();
+        }
+      }
+      ctx.textAlign="center";ctx.textBaseline="top";ctx.font='500 28px "IBM Plex Mono"';ctx.fillText(mark.state==="marked"?"ЖЕРТВА":mark.state==="locked"?"НЕЛЬЗЯ":"В ЖЕРТВУ",cx,cy+74);
+      if(mark.retained){ctx.font='500 27px "IBM Plex Mono"';ctx.fillText("∞ ОСТАНЕТСЯ",cx,cy+113);}
+      ctx.restore();
+    }
     ctx.restore(); this.texture.update(true);
   }
   dispose(): void { this.disposed=true; this.finish?.(); this.image.onload=null; this.image.onerror=null; this.texture.dispose(); }

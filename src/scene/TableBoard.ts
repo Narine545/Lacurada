@@ -7,6 +7,7 @@ import type { BoardFrame, GameEvent } from "../game/types";
 import { ALL_CARDS, cardDef } from "../game/cards";
 import { attackValue } from "../game/sigils";
 import { HeldCardTexture } from "./HeldCardTexture";
+import { sacrificePrint } from "./sacrificePrint";
 import { surface } from "./craftedGeometry";
 import { textureFromCanvas } from "./RitualChamber";
 import { boardPoint, laneRect, BOARD_SIZE } from "./tableLayout";
@@ -40,15 +41,16 @@ export class TableBoard {
     const points = [[x,y],[x+w,y],[x+w,y+h],[x,y+h]].flatMap(([a,b]) => boardPoint(a,b,above));
     return surface(name, this.scene, points, [0,1,2,0,2,3], [0,1,1,1,1,0,0,0]);
   }
-  update(frame: BoardFrame, selected: number | null = null, sacrifices: readonly number[] = [], valid: readonly number[] = []): void {
+  update(frame: BoardFrame, selected: number | null = null, sacrifices: readonly number[] = [], valid: readonly number[] = [], bloodPrice=0): void {
     const keep = new Set<number>();
     for (const side of ["queue", "enemy", "player"] as const) {
       const row = side === "queue" ? frame.queue : side === "enemy" ? frame.enemyBoard : frame.playerBoard;
       row.forEach((unit, lane) => {
         if (!unit) return; keep.add(unit.uid);
         const attack = side === "queue" ? cardDef(unit.defId).attack + unit.attackBonus : attackValue(unit, side, lane, frame, ALL_CARDS);
-        const signature = `${unit.defId}:${side}:${lane}`,printSignature=`${attack}:${unit.health}`;
-        const printData={defId:unit.defId,attack,health:unit.health,index:-1};
+        const sacrifice=sacrificePrint(unit,side==="player" && selected!==null && bloodPrice>0,sacrifices.includes(unit.uid));
+        const signature = `${unit.defId}:${side}:${lane}`,printSignature=JSON.stringify([attack,unit.health,sacrifice]);
+        const printData={defId:unit.defId,attack,health:unit.health,index:-1,sacrifice};
         let leaf = this.leaves.get(unit.uid);
         if (leaf?.signature !== signature) {
           const previous=leaf;previous?.mesh.dispose();
@@ -61,7 +63,8 @@ export class TableBoard {
           leaf={mesh,material,print,signature,printSignature:"",hidden:previous?.hidden??false,ready:previous?.ready??false};this.leaves.set(unit.uid,leaf);
         }
         if(leaf.printSignature!==printSignature){leaf.print.update(printData);leaf.printSignature=printSignature;}
-        const offered=sacrifices.includes(unit.uid);leaf.material.diffuseColor.set(1,offered?.63:1,offered?.55:1);
+        leaf.mesh.metadata={...leaf.mesh.metadata,sacrifice:sacrifice??null};
+        leaf.material.diffuseColor.set(1,1,1);
       });
     }
     for(const[uid,leaf]of this.leaves)if(!keep.has(uid)){leaf.mesh.dispose();leaf.material.dispose();leaf.print.dispose();this.leaves.delete(uid);}

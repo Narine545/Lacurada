@@ -3,15 +3,17 @@ import type { DungeonSynth } from "../audio/DungeonSynth";
 import type { TableProjection } from "../scene/tableLayout";
 import { Hud } from "../ui/Hud";
 import { DEPTHS } from "./enemies";
-import { cardDef, costLabel } from "./cards";
+import { cardDef } from "./cards";
 import { newRunSeed } from "./runStorage";
 import { VisitSession, readVisit, writeVisit, patternForRound } from "./visitSession";
 import type { ActionResult, DrawPile, GameEvent } from "./types";
+import { VisitIntro } from "./visitIntro";
 
 /** A visit, not an eight-boss descent. The old director/opponents are retained
  * in their files; production boots this domestic conversation/album loop. */
 export class VisitGame {
   private hud: Hud;
+  private intro=new VisitIntro();
   private visit = new VisitSession(newRunSeed());
   private selected: number | null = null;
   private sacrifices: number[] = [];
@@ -25,7 +27,9 @@ export class VisitGame {
       onPhysicalDeal:(uid,pile,index)=>table.dealCard(uid,pile,index),onPhysicalPlay:(uid,lane)=>table.playHeldCard(uid,lane),onPhysicalClear:()=>table.clearCardMotion(),
       onPhysicalBoardEvent:event=>table.animateBoardEvent(event),
       onHandChanged:cards=>table.setHand(cards),onHandHover:(uid,x,y)=>table.setHandHover(uid,x,y),onHandCardVisible:(uid,visible)=>table.setHandCardVisible(uid,visible),
-      onBoardChanged:(frame,uid,sacrifices,valid)=>table.setBoard(frame,uid,sacrifices,valid),onBoardCardVisible:(uid,visible)=>table.setBoardCardVisible(uid,visible),
+      onAudioMix:mix=>audio.setLevels(mix),
+      onAuntExpression:expression=>table.setAuntExpression(expression),
+      onBoardChanged:(frame,uid,sacrifices,valid,bloodPrice)=>table.setBoard(frame,uid,sacrifices,valid,bloodPrice),onBoardCardVisible:(uid,visible)=>table.setBoardCardVisible(uid,visible),
       onTableView:view=>{if(!this.busy)table.setView(view);},onCancelSelection:()=>this.cancelSelection(),
       onCardClick:uid=>this.onCardClicked(uid),onSacrifice:uid=>this.onSacrifice(uid),onPlace:lane=>this.onPlace(lane),
       onDraw:pile=>void this.act(()=>this.visit.draw(pile)),onEndTurn:()=>void this.bell(),onMusicToggle:()=>this.toggleMusic(),
@@ -46,7 +50,7 @@ export class VisitGame {
     if(read.issue==="invalid")this.hud.log("Не удалось прочесть коллекцию. Исходная запись сохранена отдельно для восстановления.","sys");
     if(read.issue==="unavailable")this.hud.log("Хранилище недоступно. Партия и коллекция пока живут только в этой вкладке.","bad");
     this.present();
-    if(this.visit.stage==="playing")this.hud.auntSays("Ты вернулся. Всё оставила как было — даже карты не трогала.");
+    if(this.visit.stage==="playing")this.introduce();
   }
   private checkpoint():void {const snapshot=this.visit.snapshot();this.hud.setRunInfo(snapshot.seed,writeVisit(snapshot));}
   private sync(instant=false):void {
@@ -85,7 +89,7 @@ export class VisitGame {
     this.checkpoint();this.table.setDepth("В гостях у тёти",String(this.visit.snapshot().round),false);this.sync();this.audio.draw();
     await this.hud.whenHandSettled();if(this.disposed || generation!==this.generation)return;
     this.busy=false;this.sync();this.hint();
-    this.hud.auntSays(this.visit.snapshot().round===1?"Начинай. Я сначала посмотрю, что ты задумал.":"Твоя очередь начинать. Посмотрим, как играет обновлённая колода.");
+    if(!this.introduce() && this.visit.snapshot().round>1)this.hud.auntSays("Начинай. Посмотрим, что ты задумал.");
   }
   private async restart(seed:number):Promise<void> {
     const generation=++this.generation;this.busy=true;this.selected=null;this.sacrifices=[];this.hud.clearHandInstant();this.hud.hideOverlays();
@@ -95,23 +99,26 @@ export class VisitGame {
   }
   private canAct():boolean {return !this.busy && !this.disposed && !this.hud.hasOverlay && this.visit.stage==="playing" && this.visit.engine.phase==="player";}
   private reject(message:string):void {this.audio.error();this.hud.setHint(message);}
-  private hint():void {
+  private introduce():boolean {
+    const s=this.visit.snapshot();if(this.busy || s.stage!=="playing" || s.wins>0 || s.round!==1)return false;
     const e=this.visit.engine,card=e.hand.find(c=>c.uid===this.selected);
-    this.hud.setHint(card?`${cardDef(card.defId).name} · ${costLabel(cardDef(card.defId))}${cardDef(card.defId).costType==="blood"?` · выбрано ${e.bloodValue(this.sacrifices)}`:""}`:"");
+    const text=this.intro.next({turn:e.turn,drawPending:e.drawPending,board:e.playerBoard.flatMap(u=>u?[u.defId]:[]),selected:card?cardDef(card.defId):null,blood:e.bloodValue(this.sacrifices)});
+    if(text)this.hud.auntSays(text,"explain");return !!text;
   }
+  private hint():void {this.hud.setHint("");}
   onCardClicked(uid:number):void {
     if(!this.canAct())return;const e=this.visit.engine;
     if(e.drawPending){this.reject("Сначала возьми одну карту справа.");return;}
     if(!e.hand.some(c=>c.uid===uid))return;
     if(this.selected===uid){this.cancelSelection();return;}
-    this.selected=uid;this.sacrifices=[];this.audio.select();this.hud.hideTooltip();this.sync();this.hint();
+    this.selected=uid;this.sacrifices=[];this.audio.select();this.hud.hideTooltip();this.sync();this.hint();this.introduce();
   }
   onSacrifice(uid:number):void {
     if(!this.canAct() || this.selected===null)return;const e=this.visit.engine,card=e.hand.find(c=>c.uid===this.selected),unit=e.playerBoard.find(c=>c?.uid===uid);
     if(!card || !unit)return;
     if(cardDef(card.defId).costType!=="blood"){this.reject("Этой карте не нужна жертва.");return;}
     if(!cardDef(unit.defId).sacrificable){this.reject("Эту карту нельзя отдать в жертву.");return;}
-    this.sacrifices=this.sacrifices.includes(uid)?this.sacrifices.filter(id=>id!==uid):[...this.sacrifices,uid];this.audio.select();this.sync();this.hint();
+    this.sacrifices=this.sacrifices.includes(uid)?this.sacrifices.filter(id=>id!==uid):[...this.sacrifices,uid];this.audio.select();this.sync();this.hint();this.introduce();
   }
   onPlace(lane:number):void {
     if(!this.canAct() || this.selected===null)return;const uid=this.selected,sacrifices=[...this.sacrifices];
@@ -132,7 +139,8 @@ export class VisitGame {
     this.busy=false;this.sync();
     if(this.visit.stage!=="playing"){if(this.visit.engine.phase==="won")this.audio.victory();this.present();return;}
     this.hint();
-    if(result.events.some(e=>e.type==="turnStart") && (this.visit.engine.turn+this.visit.snapshot().round)%3===0){
+    const introduced=this.introduce();
+    if(!introduced && result.events.some(e=>e.type==="turnStart") && (this.visit.engine.turn+this.visit.snapshot().round)%3===0){
       const lines=["Ты всё-таки умеешь удивлять. В прошлый раз ход был совсем другой.","Не торопись. Я никуда не спешу.","Эту карту я помню ещё с тех времён, когда ты до стола еле доставал.","Чай, кажется, уже можно пить. Но сначала закончим ход."];
       this.hud.auntSays(lines[(this.visit.engine.turn+this.visit.snapshot().round)%lines.length]);
     }

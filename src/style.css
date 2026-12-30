@@ -12,13 +12,15 @@
 @import "@fontsource/ibm-plex-mono/latin-400.css";
 @import "@fontsource/ibm-plex-mono/latin-500.css";
 @import "@fontsource/ibm-plex-mono/cyrillic-400.css";
+@import "@fontsource/ibm-plex-mono/cyrillic-500.css";
 @import "@fontsource/vt323/latin-400.css";
 
 @import "./ui/spread.css";
 @import "./ui/cards.css";
 @import "./ui/visit.css";
 @import "./ui/conversation.css";
-@import "./ui/cardGuide.css";
+@import "@fontsource-variable/caveat";
+@import "@fontsource-variable/commissioner";
 
 :root {
   color-scheme: dark;
@@ -33,6 +35,8 @@
   --teal: #75a79a;
   --serif: "Cormorant Garamond", Georgia, serif;
   --mono: "IBM Plex Mono", monospace;
+  --spoken: "Caveat Variable", cursive;
+  --answer: "Commissioner Variable", sans-serif;
   --display: "Cinzel", Georgia, serif;
   --print-grain: 0.032;
   font-family: var(--serif);

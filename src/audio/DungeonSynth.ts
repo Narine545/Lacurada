@@ -1,11 +1,7 @@
-/* ------------------------------------------------------------------ */
-/*  LACURADA — generative dungeon synth (WebAudio, zero audio files)  */
-/*                                                                     */
-/*  Phrygian Andalusian descent Dm–C–B♭–A, FM bell arpeggio, detuned */
-/*  saw pads through a low-pass, a sub pulse and a procedurally       */
-/*  generated cave impulse reverb. No continuous noise bed. Boss adds */
-/*  a synth kick / noise hats and raises the tempo.                   */
-/* ------------------------------------------------------------------ */
+/* Local WebAudio: a low, warm room score and restrained material gestures.
+ * Paper, felt/wood contact and damped tones replace UI beeps and harsh buzzes.
+ * Every transient has a real attack/release envelope; dialogue stays silent. */
+import { normalizeSoundMix, readSoundMix, type SoundMix } from "./soundMix";
 
 const midi = (m: number): number => 440 * Math.pow(2, (m - 69) / 12);
 
@@ -36,6 +32,7 @@ export class DungeonSynth {
   intensity = 0.35;
   muted = false;
   private started = false;
+  private levels=readSoundMix();
   private abort = new AbortController();
 
   constructor() {
@@ -56,22 +53,24 @@ export class DungeonSynth {
     const ctx = this.ctx;
 
     const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -18; comp.ratio.value = 6; comp.knee.value = 12;
+    comp.threshold.value = -22; comp.ratio.value = 3; comp.knee.value = 22;
     comp.connect(ctx.destination);
 
     this.master = ctx.createGain();
-    this.master.gain.value = this.muted ? 0 : 0.9;
+    this.master.gain.value = this.muted ? 0 : 0.65;
     this.master.connect(comp);
 
-    this.musicBus = ctx.createGain(); this.musicBus.gain.value = 0.5;
-    this.musicBus.connect(this.master);
-    this.sfxBus = ctx.createGain(); this.sfxBus.gain.value = 0.85;
-    this.sfxBus.connect(this.master);
+    this.musicBus = ctx.createGain(); this.musicBus.gain.value = this.levels.music*.42;
+    const musicShade=ctx.createBiquadFilter();musicShade.type="lowpass";musicShade.frequency.value=1900;musicShade.Q.value=.45;
+    this.musicBus.connect(musicShade);musicShade.connect(this.master);
+    this.sfxBus = ctx.createGain(); this.sfxBus.gain.value = this.levels.effects*.72;
+    const paperShade=ctx.createBiquadFilter();paperShade.type="lowpass";paperShade.frequency.value=3100;paperShade.Q.value=.45;
+    this.sfxBus.connect(paperShade);paperShade.connect(this.master);
 
     // cave reverb from a generated impulse
     this.reverb = ctx.createConvolver();
-    this.reverb.buffer = this.makeImpulse(3.2, 2.8);
-    this.reverbGain = ctx.createGain(); this.reverbGain.gain.value = 0.5;
+    this.reverb.buffer = this.makeImpulse(1.6, 3.8);
+    this.reverbGain = ctx.createGain(); this.reverbGain.gain.value = 0.16;
     this.reverb.connect(this.reverbGain);
     this.reverbGain.connect(this.master);
 
@@ -83,8 +82,14 @@ export class DungeonSynth {
   setMuted(m: boolean): void {
     this.muted = m;
     if (this.ctx && this.master) {
-      this.master.gain.setTargetAtTime(m ? 0 : 0.9, this.ctx.currentTime, 0.05);
+      this.master.gain.setTargetAtTime(m ? 0 : 0.65, this.ctx.currentTime, 0.05);
     }
+  }
+
+  setLevels(mix:SoundMix):void {
+    this.levels=normalizeSoundMix(mix);if(!this.ctx)return;
+    this.musicBus?.gain.setTargetAtTime(this.levels.music*.42,this.ctx.currentTime,.08);
+    this.sfxBus?.gain.setTargetAtTime(this.levels.effects*.72,this.ctx.currentTime,.08);
   }
 
   private makeImpulse(duration: number, decay: number): AudioBuffer {
@@ -111,7 +116,7 @@ export class DungeonSynth {
 
   /* ---------------- music scheduler ---------------- */
 
-  private bpm(): number { return 74 + this.intensity * 22; }
+  private bpm(): number { return 62 + this.intensity * 12; }
 
   private schedule(): void {
     if (!this.ctx) return;
@@ -139,7 +144,7 @@ export class DungeonSynth {
       let note = chord.tones[toneIdx % chord.tones.length];
       if (stepInBar === 6 || stepInBar === 14) note += 12;
       if (boss && (stepInBar === 3 || stepInBar === 11)) note += 12;
-      this.bell(midi(note), t, 0.16, 0.5, 0.22);
+      this.bell(midi(note-12), t, 0.11, 0.9, 0.16);
     }
 
     // sparse wandering lead bell (every other bar)
@@ -147,7 +152,7 @@ export class DungeonSynth {
     if (barCount % 2 === 0 && (stepInBar === 0 || stepInBar === 8) && Math.random() < 0.75) {
       this.leadDegree += Math.floor(Math.random() * 5) - 2;
       this.leadDegree = Math.max(0, Math.min(PHRYGIAN.length - 1, this.leadDegree));
-      this.bell(midi(74 + PHRYGIAN[this.leadDegree]), t, 0.32, 1.6, 0.55);
+      this.bell(midi(55 + PHRYGIAN[this.leadDegree]), t, 0.13, 1.7, 0.25);
     }
 
     if (boss) {
@@ -180,7 +185,7 @@ export class DungeonSynth {
     const osc = ctx.createOscillator(); osc.type = "sine";
     osc.frequency.value = midi(rootMidi);
     const g = ctx.createGain();
-    g.gain.setValueAtTime(0.22, t);
+    g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.13,t+.025);
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
     osc.connect(g); g.connect(this.musicBus!);
     osc.start(t); osc.stop(t + 1);
@@ -193,11 +198,11 @@ export class DungeonSynth {
     const car = ctx.createOscillator(); car.type = "sine"; car.frequency.value = freq;
     const mod = ctx.createOscillator(); mod.type = "sine"; mod.frequency.value = freq * 2.76;
     const modGain = ctx.createGain();
-    modGain.gain.setValueAtTime(freq * 1.4, t);
+    modGain.gain.setValueAtTime(freq * .22, t);
     modGain.gain.exponentialRampToValueAtTime(1, t + decay * 0.6);
     mod.connect(modGain); modGain.connect(car.frequency);
     const g = ctx.createGain();
-    g.gain.setValueAtTime(vol * 0.22, t);
+    g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(vol*.18,t+.018);
     g.gain.exponentialRampToValueAtTime(0.001, t + decay);
     car.connect(g);
     g.connect(this.musicBus!);
@@ -238,10 +243,11 @@ export class DungeonSynth {
     if (!this.ctx || !this.sfxBus) return;
     const ctx = this.ctx; const t = ctx.currentTime;
     const src = ctx.createBufferSource(); src.buffer = this.noiseBuffer(Math.max(0.3, dur));
-    const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = 0.8;
+    const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = 0.55;
     const g = ctx.createGain();
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    g.gain.setValueAtTime(.0001,t);
+    g.gain.linearRampToValueAtTime(vol,t+Math.min(.018,dur*.24));
+    g.gain.exponentialRampToValueAtTime(.0001,t+dur);
     src.connect(f); f.connect(g); g.connect(this.sfxBus);
     src.start(t); src.stop(t + dur + 0.05);
   }
@@ -252,38 +258,29 @@ export class DungeonSynth {
     const osc = ctx.createOscillator(); osc.type = type; osc.frequency.setValueAtTime(freq, t);
     if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t + dur);
     const g = ctx.createGain();
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    g.gain.setValueAtTime(.0001,t);
+    g.gain.linearRampToValueAtTime(vol,t+Math.min(.018,dur*.24));
+    g.gain.exponentialRampToValueAtTime(.0001,t+dur);
     osc.connect(g); g.connect(this.sfxBus);
     osc.start(t); osc.stop(t + dur + 0.05);
   }
 
-  click(): void { this.noiseBurst(0.06, 2400, 0.12, "highpass"); }
-  select(): void { this.tone(620, 0.09, 0.1, "triangle", 880); }
-  draw(): void { this.noiseBurst(0.16, 900, 0.16); this.tone(340, 0.1, 0.05, "triangle", 520); }
-  shuffleSfx(): void { this.noiseBurst(0.35, 700, 0.2); }
-  playCard(): void { this.noiseBurst(0.12, 500, 0.3); this.bell(392, this.now(), 0.25, 0.5, 0.4); }
-  hit(): void { this.noiseBurst(0.14, 300, 0.45); this.tone(110, 0.2, 0.4, "sine", 45); }
-  blockedHit(): void { this.tone(523, 0.18, 0.2, "sine"); this.tone(1244, 0.12, 0.12, "sine"); this.noiseBurst(0.08, 3000, 0.18, "highpass"); }
-  playerHurt(): void { this.tone(180, 0.3, 0.4, "sawtooth", 60); this.noiseBurst(0.2, 400, 0.3); }
-  blockUp(): void { this.tone(440, 0.14, 0.14, "triangle"); this.tone(660, 0.2, 0.1, "triangle"); }
-  heal(): void { if (!this.ctx) return; const t = this.now(); [523, 659, 784].forEach((f, i) => this.bell(f, t + i * 0.09, 0.2, 0.7, 0.6)); }
-  rotSfx(): void { this.noiseBurst(0.3, 250, 0.25, "lowpass"); this.tone(98, 0.4, 0.2, "sine", 52); }
-  enemyDie(): void {
-    if (!this.ctx) return;
-    this.tone(220, 1.4, 0.35, "sawtooth", 30);
-    this.noiseBurst(0.7, 180, 0.35, "lowpass");
-    const t = this.now();
-    [392, 370, 349, 330].forEach((f, i) => this.bell(f, t + 0.15 + i * 0.16, 0.3, 1.1, 0.8));
-  }
-  playerDie(): void { this.tone(146, 2.2, 0.4, "triangle", 36); this.noiseBurst(1.2, 140, 0.25, "lowpass"); }
-  victory(): void {
-    if (!this.ctx) return;
-    const t = this.now();
-    [523, 659, 784, 1046, 784, 1046].forEach((f, i) => this.bell(f, t + i * 0.17, 0.32, 1.8, 0.9));
-  }
-  reward(): void { if (!this.ctx) return; const t = this.now(); [659, 880].forEach((f, i) => this.bell(f, t + i * 0.12, 0.25, 1.0, 0.7)); }
-  error(): void { this.tone(140, 0.16, 0.2, "square", 90); }
+  click(): void { this.noiseBurst(.055,1100,.045); }
+  select(): void { this.noiseBurst(.075,720,.055);this.tone(246,.12,.025,"sine",220); }
+  draw(): void { this.noiseBurst(.19,1250,.105);this.tone(190,.12,.016,"sine",165); }
+  shuffleSfx(): void { this.noiseBurst(.26,980,.12); }
+  playCard(): void { this.noiseBurst(.11,610,.12);this.tone(156,.16,.075,"sine",132); }
+  hit(): void { this.noiseBurst(.15,430,.15);this.tone(118,.22,.12,"sine",83); }
+  blockedHit(): void { this.tone(356,.20,.045);this.tone(533,.13,.023);this.noiseBurst(.075,1450,.055); }
+  playerHurt(): void { this.tone(147,.34,.10,"sine",98);this.noiseBurst(.19,370,.105); }
+  blockUp(): void { this.tone(294,.20,.04);this.tone(440,.24,.024); }
+  heal(): void { if(!this.ctx)return;const t=this.now();[294,440].forEach((f,i)=>this.bell(f,t+i*.19,.13,1.1,.24)); }
+  rotSfx(): void { this.noiseBurst(.27,290,.10,"lowpass");this.tone(98,.32,.045,"sine",73); }
+  enemyDie(): void { this.tone(146,.9,.09,"sine",55);this.noiseBurst(.25,230,.085,"lowpass"); }
+  playerDie(): void { this.tone(110,1.25,.10,"sine",49);this.noiseBurst(.28,180,.07,"lowpass"); }
+  victory(): void { if(!this.ctx)return;const t=this.now();[294,349,440].forEach((f,i)=>this.bell(f,t+i*.25,.15,1.65,.3)); }
+  reward(): void { if(!this.ctx)return;const t=this.now();[330,440].forEach((f,i)=>this.bell(f,t+i*.20,.12,1.25,.25)); }
+  error(): void { this.tone(174,.15,.045,"sine",155); }
 
   dispose(): void {
     this.abort.abort();

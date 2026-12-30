@@ -22,30 +22,32 @@ describe("a camera-local, spring-driven hand",()=>{
       for(const slot of slots){expect(Math.abs(slot.angle)).toBeLessThan(.4);expect(slot.y).toBeGreaterThan(-.6);expect(slot.z).toBeGreaterThanOrEqual(-.22);}
     }
   });
-  it("keeps the physical stack order fixed and extracts the complete print above its neighbours",()=>{
+  it("keeps the stack order fixed and browses with the former modest lift, not a full-table extraction",()=>{
     for(const count of[4,8,17])for(let focus=0;focus<count;focus++){
-      const raised=handSlot(focus,count,focus,-1),neighbours=Array.from({length:count},(_,i)=>restingHandSlot(i,count));
-      const top=Math.max(...neighbours.map(n=>n.y+.75*Math.cos(n.angle)+.5*Math.abs(Math.sin(n.angle))));
-      expect(raised.lift).toBeGreaterThanOrEqual(HAND_LIFT);expect(raised.y+raised.lift-.75).toBeGreaterThan(top);
+      const raised=handSlot(focus,count,focus,-1);
+      expect(raised.lift).toBeGreaterThanOrEqual(HAND_LIFT);expect(raised.lift).toBeLessThan(1.65);
+      expect(raised.forward).toBe(-.18);expect(raised.y+raised.lift).toBeCloseTo(HAND_LIFT);
       expect(handPaintOrder(focus)).toBe(focus*4);
     }
   });
-  it("fits a complete reading print between the top margin and the fan at narrow and tall camera aspects",()=>{
+  it("keeps the whole modestly raised print inside narrow/tall windows without demanding a full fan clearance",()=>{
     for(const [width,height,halfY] of [[1440,900,.83],[640,360,.83],[320,568,2.10],[390,844,2.56],[820,1180,1.71]]){
       const pixels=Math.min(360,Math.max(height<460?145:200,height*.42),width*.68),cardWidth=pixels/height*2*halfY/1.5;
       const rootY=-halfY*.91,available=Math.max(1.7,halfY*width/height*1.76/cardWidth);
       for(const count of[4,17]){
         const space={height,halfY,cardWidth,rootY,depth:1.35,localZ:0,tilt:-.08};
-        const bottom=Math.min(...Array.from({length:count},(_,i)=>{const r=restingHandSlot(i,count,available);return handScreenY(r.y+.75*Math.cos(r.angle)+.5*Math.abs(Math.sin(r.angle)),{...space,localZ:r.z});}))-17;
+        const bottom=height-32;
         for(const index of[0,Math.floor(count/2),count-1]){
-          const base=restingHandSlot(index,count,available),local={...space,localZ:base.z-.34},top=width<700&&height>width?124:height<470?68:112,pose=readingHandPose(local,top,bottom,width);
+          const base=restingHandSlot(index,count,available),local={...space,localZ:base.z-.18},top=height<470?60:90,pose=readingHandPose(local,top,bottom,width);
           expect(pose.scale).toBeGreaterThan(.5);expect(pose.scale).toBeLessThanOrEqual(1);
           const z=space.depth+(pose.y*Math.sin(space.tilt)+local.localZ*Math.cos(space.tilt))*cardWidth;
           expect(1.28*pose.scale*cardWidth*height*space.depth/(2*halfY*z),"both edges fit, including pointer-tilt clearance").toBeLessThanOrEqual(width-24+.1);
           expect(handScreenY(pose.y+.75*pose.scale,local)).toBeGreaterThanOrEqual(top-.1);
           const actualBottom=handScreenY(pose.y-.75*pose.scale,local);
           expect(actualBottom).toBeLessThanOrEqual(bottom+.1);
-          expect(actualBottom-handScreenY(pose.y+.75*pose.scale,local),"readable pixels, not a misleading local scale at a different depth").toBeGreaterThan(height<470?160:280);
+          // The requested calmer browse is deliberately less magnified than
+          // the rejected full-table extraction, while retaining readable ink.
+          expect(actualBottom-handScreenY(pose.y+.75*pose.scale,local),"readable pixels without forcing an enlarged extraction").toBeGreaterThan(height<470?145:240);
         }
       }
     }

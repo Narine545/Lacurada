@@ -37,7 +37,8 @@ export class LacuradaGame {
     this.hud = new Hud({
       onHandChanged: cards => this.table.setHand(cards), onHandHover: (uid,x,y) => this.table.setHandHover(uid,x,y),
       onHandCardVisible: (uid,visible) => this.table.setHandCardVisible(uid,visible),
-      onBoardChanged: (frame,selected,sacrifices,valid) => this.table.setBoard(frame,selected,sacrifices,valid), onBoardCardVisible: (uid,visible) => this.table.setBoardCardVisible(uid,visible), onTableView: view => { if(!this.busy)this.table.setView(view); },
+      onAudioMix:mix=>this.audio.setLevels(mix),
+      onBoardChanged: (frame,selected,sacrifices,valid,bloodPrice) => this.table.setBoard(frame,selected,sacrifices,valid,bloodPrice), onBoardCardVisible: (uid,visible) => this.table.setBoardCardVisible(uid,visible), onTableView: view => { if(!this.busy)this.table.setView(view); },
       onCancelSelection: () => this.cancelSelection(), onCardClick: uid => this.onCardClicked(uid), onSacrifice: uid => this.onSacrifice(uid), onPlace: lane => this.onPlace(lane),
       onDraw: pile => void this.drawFlow(pile), onEndTurn: () => void this.endTurnFlow(), onMusicToggle: () => this.toggleMusic(),
       onHelp: () => this.hud.showHelp(), onDeck: () => this.hud.showDeck(this.runDeck),

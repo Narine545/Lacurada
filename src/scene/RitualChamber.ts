@@ -12,6 +12,7 @@ import { GlowLayer } from "@babylonjs/core/Layers/glowLayer";
 import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
 import "@babylonjs/core/Layers/effectLayerSceneComponent";
 import { TABLE } from "./tableLayout";
+import { AuntPortrait, type AuntExpression } from "./AuntPortrait";
 import { softDotCanvas } from "./textures";
 import { roundedSlab, surface, turned } from "./craftedGeometry";
 
@@ -31,7 +32,9 @@ export class RitualChamber {
   readonly glow: GlowLayer;
   readonly dot: DynamicTexture;
   readonly altar: TransformNode;
-  constructor(private scene: Scene, balanced: boolean) {
+  private portrait?: AuntPortrait;
+  private lastTime=0;
+  constructor(private scene: Scene, balanced: boolean, atHome=true) {
     this.dot=textureFromCanvas(scene,softDotCanvas(),"Local impact softness");
     this.altar=new TransformNode("Aunt's walnut card table",scene);
     const ambient=new HemisphericLight("Blue hour in the sitting room",new Vector3(-.3,1,.2),scene);
@@ -59,6 +62,8 @@ export class RitualChamber {
       leg.position.set(x,0,z);leg.material=edge;leg.parent=this.altar;
     }
     this.shadow.addShadowCaster(top);this.shadow.addShadowCaster(apron);
+    if(atHome)this.portrait=new AuntPortrait(scene);
+    else {
     const room=surface("Seated aunt and sitting room — illustrated matte, not a rigged model",scene,
       [4.8,3.8,-4.75,-4.8,3.8,-4.75,-4.8,-1.6,-4.75,4.8,-1.6,-4.75],[0,1,2,0,2,3],[0,1,1,1,1,0,0,0]);
     const roomMat=material(scene,"Evening in the aunt's sitting room","#ffffff");roomMat.disableLighting=true;
@@ -74,7 +79,9 @@ export class RitualChamber {
     // enlarging the aunt or clipping the bent tip of her hat at the top.
     const ceiling=surface("Quiet upper sitting-room wall",scene,
       [14,14,-4.75,-14,14,-4.75,-14,3.8,-4.75,14,3.8,-4.75],[0,1,2,0,2,3],[0,1,1,1,1,1,0,1]);ceiling.material=roomMat;
+    }
   }
-  update(_time:number,_reducedMotion:boolean):void { /* Only the two life candles breathe; the room is still. */ }
+  setAuntExpression(expression:AuntExpression):void {this.portrait?.set(expression);}
+  update(time:number,reducedMotion:boolean):void {this.portrait?.update(Math.min(.1,Math.max(0,time-this.lastTime)),reducedMotion,this.scene);this.lastTime=time;}
   setQuality(balanced:boolean):void {this.shadow.getShadowMap()?.resize(balanced?512:1024);}
 }

@@ -89,12 +89,17 @@ The combat sections below apply to both modes unless labelled archived campaign.
 
 ## Payment is an atomic plan
 
-Hover or keyboard-focus a held card to read its contextual price and sigils;
-touch selection shows the same payment guide. **НУЖНЫ ЖЕРТВЫ** means a blood
-price, **БЕЗ ЖЕРТВ · ЗА КОСТИ** spends accumulated bones, and **БЕЗ ЖЕРТВ /
-Бесплатно** spends neither. The guide updates the selected blood total without
-committing any sacrifice. At tight sizes it retains the essential price and
-progress; right-click / double-click opens the complete, accessible card rules.
+Prices and sigils are printed on the cards. The book button holds the complete
+rules; hovering does not open an explanation panel. At the first visit the aunt
+introduces the free ember, blood payment, bell and next-turn draw through short,
+action-driven lines. These cues are remembered separately from the game save.
+
+When a blood-priced card is selected, the **played player cards themselves**
+show a drop and their blood value. A check plus **ЖЕРТВА** means marked;
+a crossed drop means it cannot be sacrificed. **∞ ОСТАНЕТСЯ** means Many Lives:
+it gives blood without dying or freeing its lane. Bone/free selection does not
+show sacrifice marks. Cancellation clears the marks without spending anything.
+Right-click / double-click opens the complete accessible card rules.
 
 1. Select a hand card. For blood costs, mark your own on-board sacrifices.
 2. Choose a genuinely free lane, or the lane that a mortal sacrifice will vacate.

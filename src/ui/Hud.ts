@@ -18,12 +18,15 @@ import { hasFoil, foilPrint } from "./cardAppearance";
 import type { HandCardState } from "../scene/TableHand";
 import { newRunSeed } from "../game/runStorage";
 import { COLLECTION_SIZE, MIN_DECK, type VisitSnapshot } from "../game/visitSession";
-import { cardGuide } from "./cardGuide";
+import type { AuntExpression } from "../scene/AuntPortrait";
+import { readSoundMix, saveSoundMix, type SoundMix } from "../audio/soundMix";
 import { ConversationMotion, conversationBody, conversationResponse } from "./ConversationMotion";
 export { cardHTML } from "./CardMarkup";
 
 export interface HudCallbacks {
   onAuntTalk?():void;
+  onAudioMix?(mix:SoundMix):void;
+  onAuntExpression?(expression:AuntExpression):void;
   onPhysicalDeal?(uid:number,pile:DrawPile,index:number):Promise<void>;
   onPhysicalPlay?(uid:number,lane:number):Promise<void>;
   onPhysicalClear?():void;
@@ -31,7 +34,7 @@ export interface HudCallbacks {
   onCollection?():void;
   onOverlayClosed?():void;
   onCardClick(uid: number): void;
-  onBoardChanged?(frame:BoardFrame,selected:number|null,sacrifices:readonly number[],valid:readonly number[]):void;
+  onBoardChanged?(frame:BoardFrame,selected:number|null,sacrifices:readonly number[],valid:readonly number[],bloodPrice?:number):void;
   onBoardCardVisible?(uid:number,visible:boolean):void;
   onHandChanged(cards: readonly HandCardState[]): void;
   onHandHover(uid: number | null, x?: number, y?: number): void;
@@ -85,10 +88,7 @@ export class Hud {
   private auntTimer: number | undefined;
   private logCount = 0;
   private conversation: ConversationMotion | null = null;
-  private hoveredHandUid: number | null = null;
-  private guideSignature = "";
-  private guideLayoutKey = "";
-  private handFaces: Quad[] = [];
+  private asideSpeech: ConversationMotion | null = null;
   private archiveState = { query: "", family: "all", cost: "all", sigil: "all", sort: "name", limit: 24, scroll: 0 };
   private abort = new AbortController();
 
@@ -160,14 +160,14 @@ export class Hud {
       if (!card || !moved(event)) return;
       const r = card.getBoundingClientRect();
       this.cb.onHandHover(handUid(card), (event.clientX-r.left)/r.width*2-1, (event.clientY-r.top)/r.height*2-1);
-      this.hoveredHandUid=handUid(card);this.refreshCardGuide();
+
     };
     hand.addEventListener("pointerover", hover, { signal });
     hand.addEventListener("pointermove", hover, { signal, passive: true });
-    hand.addEventListener("pointerleave", event => { if(event.pointerType==="touch" || handTarget(event.relatedTarget) || !moved(event))return; this.hoveredHandUid=null;this.refreshCardGuide();this.cb.onHandHover(null); }, { signal });
-    window.addEventListener("pointermove",event=>{if(event.pointerType!=="touch" && !handTarget(event.target) && moved(event)){this.cb.onHandHover(null);if(this.hoveredHandUid!==null){this.hoveredHandUid=null;this.refreshCardGuide();}}},{signal,passive:true});
-    hand.addEventListener("focusin", event => { const card = (event.target as Element).closest<HTMLElement>("[data-card-id]"); if (card) { this.cb.onHandHover(Number(card.dataset.uid));this.hoveredHandUid=Number(card.dataset.uid);this.refreshCardGuide(); } }, { signal });
-    hand.addEventListener("focusout", () => { this.hoveredHandUid=null;this.refreshCardGuide();this.cb.onHandHover(null); }, { signal });
+    hand.addEventListener("pointerleave", event => { if(event.pointerType==="touch" || handTarget(event.relatedTarget) || !moved(event))return; this.cb.onHandHover(null); }, { signal });
+    window.addEventListener("pointermove",event=>{if(event.pointerType!=="touch" && !handTarget(event.target) && moved(event)){this.cb.onHandHover(null);}},{signal,passive:true});
+    hand.addEventListener("focusin", event => { const card = (event.target as Element).closest<HTMLElement>("[data-card-id]"); if (card) { this.cb.onHandHover(Number(card.dataset.uid)); } }, { signal });
+    hand.addEventListener("focusout", () => { this.cb.onHandHover(null); }, { signal });
     this.root.addEventListener("contextmenu", event => { const card = (event.target as Element).closest<HTMLElement>("[data-card-id]"); if (!card) return; event.preventDefault(); this.showCard(cardDef(card.dataset.cardId!)); }, { signal });
     el("board").addEventListener("click", event => {
       const target = event.target as Element, place = target.closest<HTMLElement>("[data-place]"), unit = target.closest<HTMLElement>("[data-unit-uid]");
@@ -187,7 +187,7 @@ export class Hud {
     click("btnRitual", ritual); click("btnBrand", ritual);
     window.addEventListener("keydown", event => { if (!this.dialog.open && event.key === "Escape" && document.body.classList.contains("inspecting")) this.toggleInspect(); }, { signal });
     this.dialog.addEventListener("cancel", event => { if (!this.canCloseDialog) event.preventDefault(); }, { signal });
-    this.dialog.addEventListener("close", () => { if (this.dialog.open) return; document.body.classList.remove("modal-open","conversing");this.conversation?.dispose();this.conversation=null; this.onDialogClose?.(); this.onDialogClose = null; this.cb.onOverlayClosed?.(); }, { signal });
+    this.dialog.addEventListener("close", () => { if (this.dialog.open) return; document.body.classList.remove("modal-open","conversing");this.conversation?.dispose();this.conversation=null; this.onDialogClose?.(); this.onDialogClose = null; this.cb.onAuntExpression?.("calm");this.cb.onOverlayClosed?.(); }, { signal });
     this.dialog.addEventListener("click", event => {
       if ((event.target as Element).closest("[data-close-dialog]")) this.hideOverlays();
       if (event.target === this.dialog && this.canCloseDialog) { const r = this.dialog.getBoundingClientRect(); if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) this.hideOverlays(); }
@@ -219,14 +219,14 @@ export class Hud {
       const local=(q:Quad)=>q.map(p=>({x:p.x-handRect.left,y:p.y-handRect.top})) as Quad;
       const region=handHitRegion(local(card.hit),local(card.face));
       const base=projectiveMatrix(160,240,region.bounds),face=projectiveMatrix(160,240,local(card.face));
-      node.style.transform=`matrix3d(${base.join(",")})`;node.style.clipPath=region.clip;node.style.zIndex=String(card.order);
+      node.style.transform=`matrix3d(${base.join(",")})`;node.style.clipPath=region.clip;node.style.zIndex=String(card.raised?10000+card.order:card.order);
       node.dataset.textureReady=String(card.textureReady);node.classList.add("hand-projected");
       const leaf=node.querySelector<HTMLElement>(".card-leaf")!;
       leaf.style.transform=new DOMMatrix(base).inverse().multiply(new DOMMatrix(face)).toString();
-      node.classList.toggle("raised",card.raised);
+      node.classList.toggle("raised",card.raised);node.dataset.handState=card.selected?"selected":card.raised?"browsing":"rest";
     }
     for(const button of this.root.querySelectorAll<HTMLElement>("[data-view]"))button.setAttribute("aria-pressed",String(button.dataset.view===projection.view));
-    this.handFaces=projection.hand.map(card=>card.face);this.positionCardGuide();
+
   }
   sync(engine: CombatEngine, info: HudInfo): void {
     this.currentEngine = engine; this.info = info; this.currentEnemy = engine.enemyDef;
@@ -244,7 +244,7 @@ export class Hud {
       button.classList.toggle("awaiting-draw", engine.drawPending && !info.busy && count > 0 && !ended);
     }
     for (const id of ["btnHelp", "btnDeck", "btnBestiary", "btnArchive", "btnSettings", "enemyTarget", "btnRestart", "btnGraveyard", "btnRunInfo"]) (el(id) as HTMLButtonElement).disabled = info.busy;
-    this.renderBoard(engine.boardFrame()); this.syncHand(engine, info);this.refreshCardGuide();
+    this.renderBoard(engine.boardFrame()); this.syncHand(engine, info);
   }
   private syncPhysicalHand(): void {
     this.cb.onHandChanged([...el("hand").children].map((node,index)=>{
@@ -289,7 +289,8 @@ export class Hud {
       });
     }
     const valid=[0,1,2,3].filter(lane=>e && info?.selectedUid!=null && !info.busy && e.canPlay(info.selectedUid,lane,info.sacrifices).ok);
-    this.cb.onBoardChanged?.(frame,info?.selectedUid??null,info?.sacrifices??[],valid);
+    const chosen=e?.hand.find(c=>c.uid===info?.selectedUid),bloodPrice=chosen && cardDef(chosen.defId).costType==="blood"?cardDef(chosen.defId).cost:0;
+    this.cb.onBoardChanged?.(frame,info?.selectedUid??null,info?.sacrifices??[],valid,bloodPrice);
     for(const[id,n]of[["playerLife",5+Math.min(0,frame.scale)],["auntLife",5-Math.max(0,frame.scale)]] as const){el(id).textContent=String(Math.max(0,n));el(id).setAttribute("aria-valuenow",String(Math.max(0,n)));}
     el("boneCount").textContent = String(frame.bones); el("scaleValue").textContent = frame.scale > 0 ? `+${frame.scale}` : String(frame.scale);
     el("scaleNeedle").style.left = `${(Math.max(-5, Math.min(5, frame.scale)) + 5) * 10}%`;
@@ -346,69 +347,17 @@ export class Hud {
     const f = document.createElement("span"); f.className = `floater ${kind}`; f.textContent = text; f.style.left = `${x}px`; f.style.top = `${y}px`; el("floaters").appendChild(f); window.setTimeout(() => f.remove(), 1200);
   }
   hurtFlash(): void { document.body.classList.remove("hurt"); void document.body.offsetWidth; document.body.classList.add("hurt"); }
-  private refreshCardGuide(): void {
-    const engine=this.currentEngine,info=this.info,uid=this.hoveredHandUid??info?.selectedUid;
-    if(!engine || !info || uid==null || info.busy || engine.phase!=="player" || this.hasOverlay || document.body.classList.contains("inspecting")){this.concealCardGuide();return;}
-    const card=engine.hand.find(c=>c.uid===uid);if(!card){this.concealCardGuide();return;}
-    const signature=JSON.stringify([uid,info.selectedUid,info.sacrifices,engine.bones,engine.drawPending]);
-    if(signature===this.guideSignature && !el("tooltip").classList.contains("hidden"))return;
-    this.guideSignature=signature;const def=cardDef(card.defId),guide=cardGuide(def,{bones:engine.bones,blood:engine.bloodValue(info.sacrifices),selected:info.selectedUid===uid,drawPending:engine.drawPending});
-    const tip=el("tooltip");tip.className="card-guide";tip.dataset.kind=guide.kind;tip.dataset.cardUid=String(uid);tip.dataset.compact="false";tip.dataset.ribbon="false";
-    tip.innerHTML=`<span class="guide-label">${guide.label}</span><strong>${def.name}</strong><div class="guide-price">${icon(guide.kind==="blood"?"blood":guide.kind==="bones"?"bone":"ember")}<b>${guide.cost}</b></div><p class="guide-explanation">${guide.explanation}</p><p class="guide-progress"><span class="guide-full">${guide.progress}</span><span class="guide-short">${guide.summary}</span></p>${def.sigils.length?`<div class="guide-sigils">${def.sigils.map(id=>`<p><b>${SIGILS[id].name}.</b> ${SIGILS[id].text}</p>`).join("")}</div>`:""}<small>ПРАВАЯ КНОПКА / ДВОЙНОЙ ЩЕЛЧОК — ПОДРОБНЕЕ</small>`;
-    document.body.classList.add("has-card-guide");
-    this.root.querySelectorAll("#hand [aria-describedby]").forEach(n=>n.removeAttribute("aria-describedby"));
-    this.root.querySelector(`[data-uid="${uid}"]`)?.setAttribute("aria-describedby","tooltip");this.positionCardGuide();
-  }
-  private positionCardGuide(): void {
-    const tip=el("tooltip");if(tip.classList.contains("hidden") || !tip.classList.contains("card-guide"))return;
-    const key=`${innerWidth}:${innerHeight}:${document.body.dataset.tableView}:${el("renderCanvas").dataset.viewReady}`;
-    if(key!==this.guideLayoutKey){this.guideLayoutKey=key;tip.dataset.compact="false";tip.dataset.ribbon="false";}
-    const margin=innerWidth<=700?12:28,w=Math.min(innerWidth-2*margin,innerWidth<=700?286:270);
-    const ribbon=()=>{
-      tip.dataset.ribbon="true";tip.dataset.compact="true";document.body.classList.add("guide-ribbon");
-      tip.style.width=`${innerWidth-2*margin}px`;tip.style.left=`${margin}px`;tip.style.top=innerHeight<470 && this.info?.placing?"3px":"42px";
-    };
-    // A short landscape field has no side margin: use the masthead's strip,
-    // not a floating panel across the player's sacrifice/placement targets.
-    if(tip.dataset.ribbon==="true" || innerHeight<470 && this.info?.placing){ribbon();return;}
-    document.body.classList.remove("guide-ribbon");tip.style.width=`${w}px`;
-    const boxes=this.handFaces.map(q=>({left:Math.min(...q.map(p=>p.x)),right:Math.max(...q.map(p=>p.x)),top:Math.min(...q.map(p=>p.y)),bottom:Math.max(...q.map(p=>p.y)),weight:100}));
-    this.root.querySelectorAll<HTMLElement>("#board .lane-unit, #board [data-place]").forEach(n=>{
-      if(n.hasAttribute("data-place") && !this.info?.placing)return;
-      const r=n.getBoundingClientRect(),own=this.info?.placing && (n.hasAttribute("data-place") || n.dataset.side==="player");
-      boxes.push({left:r.left,right:r.right,top:r.top,bottom:r.bottom,weight:own?100:1});
-    });
-    const choose=()=>{
-      const h=tip.offsetHeight,ys=[innerHeight<470?108:innerWidth<=700?145:174,innerWidth<=700?100:112],xs=[innerWidth-margin-w,margin,(innerWidth-w)/2];
-      let best={x:xs[0],y:ys[0],score:Infinity,hand:Infinity,overflow:Infinity};
-      for(const y of ys)for(const x of xs){
-        let score=0,hand=0;
-        for(const r of boxes){
-          const area=Math.max(0,Math.min(x+w+10,r.right)-Math.max(x-10,r.left))*Math.max(0,Math.min(y+h+10,r.bottom)-Math.max(y-10,r.top));
-          score+=area*r.weight;if(r.weight===100)hand+=area;
-        }
-        const overflow=Math.max(0,y+h-innerHeight+30);score+=overflow*100000;
-        if(score<best.score)best={x,y,score,hand,overflow};
-      }return best;
-    };
-    let best=choose();if(best.score>0 && tip.dataset.compact!=="true"){tip.dataset.compact="true";best=choose();}
-    // On a narrow portrait screen there is no side margin beside a full card.
-    // Reserve the quiet strip above the print instead of covering its artwork.
-    if(innerWidth<=700 && innerHeight>innerWidth && (best.hand>0 || best.overflow>0)){ribbon();return;}
-    tip.style.left=`${best.x}px`;tip.style.top=`${best.y}px`;
-  }
-  private concealCardGuide(): void { el("tooltip").classList.add("hidden");document.body.classList.remove("has-card-guide","guide-ribbon");this.guideSignature="";this.root.querySelectorAll("#hand [aria-describedby]").forEach(n=>n.removeAttribute("aria-describedby")); }
-  hideTooltip(): void { this.hoveredHandUid=null;this.concealCardGuide(); }
+  hideTooltip(): void { el("tooltip").classList.add("hidden"); }
 
   private openDialog(title: string, body: string, options: { closable?: boolean; className?: string; eyebrow?: string } = {}): void {
-    this.hideTooltip();this.conversation?.dispose();this.conversation=null; const wasOpen = this.dialog.open;
+    this.hideTooltip();this.asideSpeech?.dispose();this.conversation?.dispose();this.conversation=null; const wasOpen = this.dialog.open;
     this.onDialogClose?.(); this.onDialogClose = null;
     this.canCloseDialog = options.closable !== false; this.dialog.className = `codex-dialog ${options.className ?? ""}`;
     this.dialog.innerHTML = `<div class="dialog-topline"><span>LACURADA <i>✦</i> ${options.eyebrow ?? "ЛИСТЫ ЧИТАТЕЛЯ"}</span>${this.canCloseDialog ? `<button class="icon-button" data-close-dialog aria-label="Закрыть">${icon("cross")}</button>` : ""}</div><h2 id="dialogTitle">${title}</h2>${body}<div class="dialog-footer">LACURADA <span>НЕ ОСТАВЛЯЙТЕ СТРАНИЦЫ ОТКРЫТЫМИ</span> VOL. I</div>`;
     document.body.classList.add("modal-open"); if (!wasOpen) this.dialog.showModal(); else this.dialog.querySelector<HTMLElement>("button, input, select")?.focus();
     this.dialog.scrollTop = 0;
     const conversation=this.dialog.classList.contains("conversation-dialog");document.body.classList.toggle("conversing",conversation);
-    if(conversation){this.dialog.querySelector("h2")?.setAttribute("data-motion-text","");this.conversation=new ConversationMotion(this.dialog);}
+    if(conversation)this.conversation=new ConversationMotion(this.dialog);
   }
   hideOverlays(): void { this.conversation?.dispose();this.conversation=null;document.body.classList.remove("conversing");this.onDialogClose?.(); this.onDialogClose = null; if (this.dialog.open) this.dialog.close(); el("overlays").replaceChildren(); }
   showCard(def: CardDef, unit?: BoardUnit, back?: () => void): void {
@@ -421,7 +370,7 @@ export class Hud {
 
   showHelp(): void {
     if(document.body.classList.contains("visiting")){
-      this.openDialog("Как мы играем",`<div class="visit-rules"><section><h3>Одна карта в начале хода</h3><p>Основная колода и бесплатные угольки лежат вместе справа. В начале партии: три карты и уголёк. Потом — один добор на ход. Рука сохраняется.</p></section><section><h3>Кровь и кости</h3><p>Выбери карту, затем пустую линию. Для цены в крови сначала отметь своих существ в жертву. Уголёк бесплатен. Каждое твоё погибшее существо оставляет кость.</p></section><section><h3>Две свечи</h3><p>Светлая — твоя, медовая — тётина. Прямой урон меняет перевес: пять чистого урона гасят свечу проигравшего. Атаки идут слева направо, затем ходит тётя. Колокол на цепочке завершает твой ход.</p></section><section><h3>Карты остаются у тебя</h3><p>За победу выбираешь одну из ещё не собранных карт. Поражение не забирает коллекцию. Каждый подарок сразу добавляется и в альбом, и в колоду. Между партиями можно отложить ненужные карты, оставив не меньше восьми. Цель — все 201.</p></section><section><h3>Положить карту обратно</h3><p>Esc, Backspace, кнопка «Отложить» или повторный щелчок по поднятой карте. Отмена не расходует жертвы. Правая кнопка или двойной щелчок — рассмотреть карту.</p></section><section><h3>Спокойный взгляд</h3><p>Кнопки сверху открывают поле, очередь, колоды и свечи. По краям экрана взгляд меняется после короткой задержки. Сам стол неподвижен. На телефоне используй кнопки.</p></section></div><p class="help-controls"><kbd>1–9</kbd> карта · <kbd>A S D F</kbd> линия · <kbd>E</kbd> колокол · <kbd>Q / R</kbd> добор · <kbd>M</kbd> звук</p><button class="primary-button" data-close-dialog>Вернуться к партии</button>`,{className:"visit-dialog visit-help-dialog",eyebrow:"ПРАВИЛА ДОМАШНЕГО СТОЛА"});return;
+      this.openDialog("Как мы играем",`<div class="visit-rules"><section><h3>Одна карта в начале хода</h3><p>Основная колода и бесплатные угольки лежат вместе справа. В начале партии: три карты и уголёк. Потом — один добор на ход. Рука сохраняется.</p></section><section><h3>Кровь и кости</h3><p>При выборе карты с кровью прямо на твоих существах видны капля и ценность жертвы. Галочка и слово «ЖЕРТВА» означают выбор. Перечёркнутая капля — жертвовать нельзя; ∞ — существо останется жить. Выбери карту, затем пустую линию. Для цены в крови сначала отметь своих существ в жертву. Уголёк бесплатен. Каждое твоё погибшее существо оставляет кость.</p></section><section><h3>Две свечи</h3><p>Светлая — твоя, медовая — тётина. Прямой урон меняет перевес: пять чистого урона гасят свечу проигравшего. Атаки идут слева направо, затем ходит тётя. Колокол на цепочке завершает твой ход.</p></section><section><h3>Карты остаются у тебя</h3><p>За победу выбираешь одну из ещё не собранных карт. Поражение не забирает коллекцию. Каждый подарок сразу добавляется и в альбом, и в колоду. Между партиями можно отложить ненужные карты, оставив не меньше восьми. Цель — все 201.</p></section><section><h3>Положить карту обратно</h3><p>Esc, Backspace, кнопка «Отложить» или повторный щелчок по поднятой карте. Отмена не расходует жертвы. Правая кнопка или двойной щелчок — рассмотреть карту.</p></section><section><h3>Спокойный взгляд</h3><p>Кнопки сверху открывают поле, очередь, колоды и свечи. По краям экрана взгляд меняется после короткой задержки. Сам стол неподвижен. На телефоне используй кнопки.</p></section></div><p class="help-controls"><kbd>1–9</kbd> карта · <kbd>A S D F</kbd> линия · <kbd>E</kbd> колокол · <kbd>Q / R</kbd> добор · <kbd>M</kbd> звук</p><button class="primary-button" data-close-dialog>Вернуться к партии</button>`,{className:"visit-dialog visit-help-dialog",eyebrow:"ПРАВИЛА ДОМАШНЕГО СТОЛА"});return;
     }
     this.openDialog("Цена одной жизни", `<p class="dialog-intro">Четыре линии. Две стопки. Ничего лишнего — кроме тех, кто сел напротив.</p><div class="help-grid"><section><span class="help-index">01</span><h3>Возьми одну</h3><p>В начале боя — <b>3 карты колоды и 1 уголёк</b>. В следующие ходы сначала выберите ровно одну карту: из колоды или из стопки угольков. Рука <b>не сбрасывается</b>, погибшие карты не перемешиваются обратно.</p></section><section><span class="help-index">02</span><h3>Заплати кровью</h3><p>Уголёк бесплатен: выберите его, затем пустую линию. Для карты с каплей отметьте своих существ в жертву и нажмите <b>ПРИЗВАТЬ</b> в свободной или освобождаемой линии. Кровь действует только на этот призыв; <b>Esc</b> отменяет план без потерь.</p></section><section><span class="help-index">03</span><h3>Сохрани кости</h3><p>Каждое <b>ваше</b> погибшее существо даёт 1 кость, включая жертвы. Кости накапливаются до конца боя. Чужая смерть не даёт костей без Падальщика. Цены с костью оплачиваются без жертв.</p></section><section><span class="help-index">04</span><h3>Позвони</h3><p>Колокол завершает расстановку. Ваши существа атакуют <b>слева направо</b>. Затем свободные линии противника принимают карты из верхней очереди, и его существа атакуют. Следующую волну можно заранее рассмотреть: подведите курсор к верхнему краю поля или нажмите «ОЧЕРЕДЬ».</p></section><section><span class="help-index">05</span><h3>Склони весы</h3><p>Пустая линия пропускает урон в весы. Нужно <b>+5 чистого урона</b> для победы; −5 означает конец. Избыток при убийстве достаёт только карту в очереди той же линии, не весы. Лишний урон при победе становится <b>зубами</b>.</p></section><section><span class="help-index">06</span><h3>Читай печати</h3><p>Полёт, жертвы, могильщики и другие печати следуют справочнику Inscryption. Двойной клик по карте или клик по существу открывает полные правила. После победы — карта, костёр или обмен шкур у торговца. Впереди <b>восемь глубин</b>.</p></section></div><div class="help-controls"><kbd>1—9</kbd> карта <kbd>A S D F</kbd> линия / жертва <kbd>E / У</kbd> колокол <kbd>M / Ь</kbd> звук <kbd>Esc</kbd> отмена<br><span>Когда обе стопки пусты, каждый новый ход приводит усиливающийся Голод. Взгляд к краю экрана открывает колоды справа и весы слева. На телефоне используйте кнопки взгляда. Seed повторяет решения, а не гарантирует победу.</span></div><button class="primary-button" data-close-dialog>Я ЗАПОМНЮ ${icon("arrow")}</button>`, { className: "help-dialog", eyebrow: "ПРАВИЛА ЧЕТЫРЁХ ЛИНИЙ" });
   }
@@ -473,29 +422,39 @@ export class Hud {
     this.root.querySelector<HTMLElement>(".teeth-counter")!.hidden=true;
     el("btnCancelPlacement").innerHTML=`ОТЛОЖИТЬ КАРТУ <kbd>Esc / ⌫</kbd>`;
   }
-  auntSays(text: string): void {
-    window.clearTimeout(this.auntTimer);
+  auntSays(text: string,expression:AuntExpression="talk"): void {
+    window.clearTimeout(this.auntTimer);this.asideSpeech?.dispose();
     let line=this.root.querySelector<HTMLElement>(".aunt-line");
-    if(!line){line=document.createElement("aside");line.className="aunt-line";line.setAttribute("aria-live","polite");line.innerHTML='<span>ТЁТЯ</span><p></p><button aria-label="Убрать реплику">×</button>';line.querySelector("button")!.addEventListener("click",()=>line!.hidden=true,{signal:this.abort.signal});this.root.appendChild(line);}
-    line.querySelector("p")!.textContent=text;line.hidden=false;
-    this.auntTimer=window.setTimeout(()=>{line!.hidden=true;},8000);
+    if(!line){
+      line=document.createElement("aside");line.className="aunt-line";line.setAttribute("aria-live","polite");line.innerHTML='<p data-motion-text></p><button aria-label="Убрать реплику">×</button>';
+      line.querySelector("button")!.addEventListener("click",()=>{line!.hidden=true;this.asideSpeech?.dispose();this.cb.onAuntExpression?.("calm");},{signal:this.abort.signal});this.root.appendChild(line);
+    }
+    line.querySelector("p")!.textContent=text;line.hidden=false;this.asideSpeech=new ConversationMotion(line);this.cb.onAuntExpression?.(expression);
+    this.auntTimer=window.setTimeout(()=>{line!.hidden=true;this.asideSpeech?.dispose();if(!this.hasOverlay)this.cb.onAuntExpression?.("calm");},Math.max(8500,Math.min(15000,text.length*75)));
+  }
+  private answer(button:HTMLElement,action:()=>void):void {
+    if(this.conversation)this.conversation.respond(button,action);else action();
   }
   showAuntConversation(visit: VisitSnapshot, begin: () => void, album: () => void, welcome = false, topic = "hello"): void {
-    const speech=topic==="cards"?"Я собирала их понемногу, годами. Теперь твоя очередь. За каждую победу выбирай одну новую карту — повторов не будет. Соберёшь весь альбом, и посмотрим, у кого колода интереснее."
-      :topic==="candles"?"Эта светлая свеча — твоя, медовая — моя. Прямой удар приближает одно из пламён к тому, чтобы погаснуть. Пять чистых ударов — и партия закончена. Но на чай это никак не влияет."
-      :visit.round===1?"Проходи, я как раз заварила чай. Помнишь эти странные карты? Садись, сыграем. Если обыграешь меня — выберешь одну себе. Так, глядишь, и весь альбом соберёшь."
-      :"Ну что, ещё одну? Я пока перетасую. И не торопись: карты никуда не убегут, чай тоже подождёт.";
-    const choices=conversationResponse("visitBegin",welcome?"Сесть за стол":"Вернуться к партии",1,true)
-      +conversationResponse("","Откуда у тебя столько карт?",2,false,'data-aunt-topic="cards"')
-      +conversationResponse("","А зачем две свечи?",3,false,'data-aunt-topic="candles"')
-      +conversationResponse("visitAlbum","Покажи мой альбом",4);
-    const meta=`<span>ТВОЙ АЛЬБОМ <b>${visit.owned.length} <i>/ ${COLLECTION_SIZE}</i></b></span><span>ПОБЕД <b>${visit.wins}</b></span>`;
-    this.openDialog(welcome?"Хорошо, что ты зашёл":"Побудь ещё немного",conversationBody(speech,choices,meta,topic==="cards"?"О СТАРЫХ КАРТАХ":topic==="candles"?"ПОКА ГОРЯТ СВЕЧИ":"РАЗГОВОР У ОГНЯ"),{closable:!welcome,className:"visit-dialog conversation-dialog",eyebrow:"В ГОСТЯХ У ТЁТИ"});
-    el("visitBegin").addEventListener("click",()=>{this.hideOverlays();begin();},{once:true});
-    el("visitAlbum").addEventListener("click",album);
-    this.dialog.querySelectorAll<HTMLElement>("[data-aunt-topic]").forEach(b=>b.addEventListener("click",()=>this.showAuntConversation(visit,begin,album,welcome,b.dataset.auntTopic)));
+    const speech=topic==="rules"?"Уголёк бесплатный. Карта с каплей просит жертву прямо на столе. Карте с костью нужны кости. Остальное покажу по ходу — или посмотри в книжке."
+      :topic==="cards"?"Годами собирала. Теперь твоя очередь: обыграешь меня — выберешь одну новую. Повторов не будет. Посмотрим, у кого колода окажется интереснее."
+      :topic==="candles"?"Светлая свеча — твоя, медовая — моя. Пять чистых ударов, и одно пламя погаснет. Только не думай, что я стану тебе поддаваться."
+      :visit.round===1?"Заходи. Я уже заварила чай. Сыграем? Если обыграешь меня — одну карту заберёшь с собой. А как играть, я напомню."
+      :"Ещё одну? Я пока перетасую. Не торопись — чай подождёт.";
+    const choices=conversationResponse("visitBegin",welcome?"Давай сыграем":"Вернуться к партии",1,true)
+      +conversationResponse("","Напомни мне правила",2,false,'data-aunt-topic="rules"')
+      +conversationResponse("","Откуда столько карт?",3,false,'data-aunt-topic="cards"')
+      +conversationResponse("","А зачем две свечи?",4,false,'data-aunt-topic="candles"')
+      +conversationResponse("visitAlbum","Покажи мой альбом",5);
+    const meta=`Твой альбом: ${visit.owned.length} из ${COLLECTION_SIZE}. Побед: ${visit.wins}.`;
+    this.openDialog(welcome?"В гостях у тёти":"Разговор с тётей",conversationBody(speech,choices,meta,topic),{closable:!welcome,className:"visit-dialog conversation-dialog",eyebrow:"В ГОСТЯХ У ТЁТИ"});
+    this.cb.onAuntExpression?.(topic==="rules" || topic==="candles"?"explain":"talk");
+    el("visitBegin").addEventListener("click",event=>this.answer(event.currentTarget as HTMLElement,()=>{this.hideOverlays();begin();}),{once:true});
+    el("visitAlbum").addEventListener("click",event=>this.answer(event.currentTarget as HTMLElement,album));
+    this.dialog.querySelectorAll<HTMLElement>("[data-aunt-topic]").forEach(button=>button.addEventListener("click",()=>this.answer(button,()=>this.showAuntConversation(visit,begin,album,welcome,button.dataset.auntTopic))));
   }
   showVisitGift(visit:VisitSnapshot,claim:(id:string)=>void):void {
+    this.cb.onAuntExpression?.("laugh");
     this.openDialog("Выбери. Эта — теперь твоя.",`<p class="visit-speaker">ТЁТЯ</p><blockquote class="visit-speech">«Хорошая партия. Договор есть договор — бери любую. Я специально нашла те, которых у тебя ещё нет.»</blockquote><div class="visit-gifts">${visit.offered.map(id=>`<button class="visit-gift" data-gift="${id}" aria-label="Забрать новую карту: ${cardDef(id).name}">${cardHTML(cardDef(id),{big:true,eager:true})}<span>НОВАЯ В КОЛЛЕКЦИИ</span></button>`).join("")}</div><p class="visit-progress">Собрано <b>${visit.owned.length} / ${COLLECTION_SIZE}</b>. Один подарок за победу. Предложения уже сохранены.</p>`,{closable:false,className:"visit-dialog visit-gift-dialog",eyebrow:"ПОДАРОК ЗА ПОБЕДУ"});
     this.dialog.querySelectorAll<HTMLElement>("[data-gift]").forEach(b=>b.addEventListener("click",()=>claim(b.dataset.gift!),{once:true}));
   }
@@ -505,7 +464,8 @@ export class Hud {
     const choices=conversationResponse("visitNext","Ещё партию",1,true)+conversationResponse("visitBuildDeck","Альбом и моя колода",2);
     const meta=`<span>ТВОЙ АЛЬБОМ <b>${visit.owned.length} <i>/ ${COLLECTION_SIZE}</i></b></span><span>ПОБЕД <b>${visit.wins}</b></span>`;
     this.openDialog(complete?"Все двести одна.":lost?"Ещё отыграешься.":"Поставлю ещё чай.",conversationBody(speech,choices,meta,complete?"КОЛЛЕКЦИЯ СОБРАНА":"ПЕРЕРЫВ МЕЖДУ ПАРТИЯМИ"),{closable:false,className:"visit-dialog conversation-dialog",eyebrow:"В ГОСТЯХ У ТЁТИ"});
-    el("visitNext").addEventListener("click",()=>{this.hideOverlays();next();},{once:true});el("visitBuildDeck").addEventListener("click",album);
+    this.cb.onAuntExpression?.(lost?"laugh":"talk");
+    el("visitNext").addEventListener("click",event=>this.answer(event.currentTarget as HTMLElement,()=>{this.hideOverlays();next();}),{once:true});el("visitBuildDeck").addEventListener("click",event=>this.answer(event.currentTarget as HTMLElement,album));
   }
   showCollection(visit:VisitSnapshot,change:(ids:string[])=>boolean,back?:()=>void):void {
     let deck=[...visit.deck],limit=24;
@@ -560,8 +520,11 @@ export class Hud {
     this.dialog.querySelectorAll<HTMLButtonElement>("[data-bestiary]").forEach(b => { b.addEventListener("click", () => choose(Number(b.dataset.bestiary))); b.addEventListener("keydown", event => { if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return; event.preventDefault(); const current = Number(b.dataset.bestiary), next = event.key === "Home" ? 0 : event.key === "End" ? 7 : (current + (event.key === "ArrowRight" ? 1 : 7)) % 8; choose(next); el(`bestiaryTab${next}`).focus(); }); });
   }
   showSettings(): void {
-    const prefs = readPreferences(), visit = !!this.cb.onAuntTalk;
-    this.openDialog(visit?"Свет, движение и звук":"Свойства оттиска", `<p class="dialog-intro">${visit?"Всё останется на своих местах. Настрой свет и движение под себя.":"Настройте то, как темнота смотрит на вас."}</p><div class="settings-form"><div class="setting-row run-setting"><label for="seedValue"><strong>${visit?"Альбом и партия":"Память спуска"}</strong><span>${this.runSaved ? "Сохранено в этом браузере. Можно закрыть страницу." : visit?"Хранилище недоступно: коллекция живёт только в этой вкладке.":"Хранилище недоступно: спуск живёт только в этой вкладке."}</span></label><input id="seedValue" aria-label="Seed текущей партии" value="${this.runSeed}" readonly/><p>${visit?"Коллекция хранится отдельно от прежнего спуска. Новая партия или поражение не удаляют подарки. В альбоме можно скачать резервную копию.":"Одинаковый seed и одинаковые решения дают один и тот же путь в этой версии правил. Прежние записи с углём и HP не совместимы с четырьмя линиями."}</p></div><div class="setting-row"><label for="settingGrain"><strong>Зерно бумаги</strong><span>Печатный полутон и плёночная зернистость</span></label><output id="grainValue">${Math.round(prefs.grain * 100)}%</output><input id="settingGrain" type="range" min="0" max="100" value="${Math.round(prefs.grain * 100)}"/></div><div class="setting-row"><label for="settingQuality"><strong>Детализация камеры</strong><span>Разрешение рендера и мягкость теней</span></label><select id="settingQuality"><option value="high" ${prefs.quality === "high" ? "selected" : ""}>Высокая</option><option value="balanced" ${prefs.quality === "balanced" ? "selected" : ""}>Сбалансированная</option></select></div><div class="setting-row"><label for="settingMotion"><strong>${visit?"Без лишнего движения":"Спокойная темнота"}</strong><span>Убрать параллакс, тряску и движение фольги</span></label><input id="settingMotion" type="checkbox" ${prefs.reducedMotion ? "checked" : ""}/></div><div class="setting-row"><div><strong>${visit?"Звук за столом":"Голоса под камнем"}</strong><span>Тихая музыка, шелест карт и колокол</span></div><button class="secondary-button" id="settingSound" aria-pressed="${!this.muted}">${this.muted ? "ВКЛЮЧИТЬ ЗВУК" : "ВЫКЛЮЧИТЬ ЗВУК"}</button></div></div><p class="settings-note">Всё оформление, карты, музыка и шрифты локальны. Иллюстрации не уменьшаются настройкой рендера.</p><button class="primary-button" data-close-dialog>СОХРАНИТЬ ТИШИНУ ${icon("arrow")}</button>`, { className: `settings-dialog${visit?" visit-dialog":""}`, eyebrow: "НАСТРОЙКИ" });
+    const prefs = readPreferences(), mix=readSoundMix(), visit = !!this.cb.onAuntTalk;
+    this.openDialog(visit?"Свет, движение и звук":"Свойства оттиска", `<p class="dialog-intro">${visit?"Всё останется на своих местах. Настрой свет и движение под себя.":"Настройте то, как темнота смотрит на вас."}</p><div class="settings-form"><div class="setting-row run-setting"><label for="seedValue"><strong>${visit?"Альбом и партия":"Память спуска"}</strong><span>${this.runSaved ? "Сохранено в этом браузере. Можно закрыть страницу." : visit?"Хранилище недоступно: коллекция живёт только в этой вкладке.":"Хранилище недоступно: спуск живёт только в этой вкладке."}</span></label><input id="seedValue" aria-label="Seed текущей партии" value="${this.runSeed}" readonly/><p>${visit?"Коллекция хранится отдельно от прежнего спуска. Новая партия или поражение не удаляют подарки. В альбоме можно скачать резервную копию.":"Одинаковый seed и одинаковые решения дают один и тот же путь в этой версии правил. Прежние записи с углём и HP не совместимы с четырьмя линиями."}</p></div><div class="setting-row"><label for="settingGrain"><strong>Зерно бумаги</strong><span>Печатный полутон и плёночная зернистость</span></label><output id="grainValue">${Math.round(prefs.grain * 100)}%</output><input id="settingGrain" type="range" min="0" max="100" value="${Math.round(prefs.grain * 100)}"/></div><div class="setting-row"><label for="settingQuality"><strong>Детализация камеры</strong><span>Разрешение рендера и мягкость теней</span></label><select id="settingQuality"><option value="high" ${prefs.quality === "high" ? "selected" : ""}>Высокая</option><option value="balanced" ${prefs.quality === "balanced" ? "selected" : ""}>Сбалансированная</option></select></div><div class="setting-row"><label for="settingMotion"><strong>${visit?"Без лишнего движения":"Спокойная темнота"}</strong><span>Убрать параллакс, тряску и движение фольги</span></label><input id="settingMotion" type="checkbox" ${prefs.reducedMotion ? "checked" : ""}/></div><div class="setting-row"><label for="settingMusicLevel"><strong>Музыка</strong><span>Тёплый фон, отдельно от звуков карт</span></label><output id="musicLevelValue">${Math.round(mix.music*100)}%</output><input id="settingMusicLevel" type="range" min="0" max="100" value="${Math.round(mix.music*100)}"/></div><div class="setting-row"><label for="settingEffectsLevel"><strong>Шелест и прикосновения</strong><span>Карты, дерево, приглушённые удары</span></label><output id="effectsLevelValue">${Math.round(mix.effects*100)}%</output><input id="settingEffectsLevel" type="range" min="0" max="100" value="${Math.round(mix.effects*100)}"/></div><div class="setting-row"><div><strong>${visit?"Звук за столом":"Голоса под камнем"}</strong><span>Тихая музыка, шелест карт и колокол</span></div><button class="secondary-button" id="settingSound" aria-pressed="${!this.muted}">${this.muted ? "ВКЛЮЧИТЬ ЗВУК" : "ВЫКЛЮЧИТЬ ЗВУК"}</button></div></div><p class="settings-note">Всё оформление, карты, музыка и шрифты локальны. Иллюстрации не уменьшаются настройкой рендера.</p><button class="primary-button" data-close-dialog>СОХРАНИТЬ ТИШИНУ ${icon("arrow")}</button>`, { className: `settings-dialog${visit?" visit-dialog":""}`, eyebrow: "НАСТРОЙКИ" });
+    for(const [id,key,out]of[["settingMusicLevel","music","musicLevelValue"],["settingEffectsLevel","effects","effectsLevelValue"]] as const)el(id).addEventListener("input",()=>{
+      mix[key]=Number((el(id) as HTMLInputElement).value)/100;el(out).textContent=`${Math.round(mix[key]*100)}%`;saveSoundMix(mix);this.cb.onAudioMix?.(mix);
+    });
     el("settingGrain").addEventListener("input", () => { prefs.grain = Number((el("settingGrain") as HTMLInputElement).value) / 100; el("grainValue").textContent = `${Math.round(prefs.grain * 100)}%`; savePreferences(prefs); });
     el("settingQuality").addEventListener("change", () => { prefs.quality = (el("settingQuality") as HTMLSelectElement).value === "balanced" ? "balanced" : "high"; savePreferences(prefs); });
     el("settingMotion").addEventListener("change", () => { prefs.reducedMotion = (el("settingMotion") as HTMLInputElement).checked; savePreferences(prefs); }); el("settingSound").addEventListener("click", this.cb.onMusicToggle);
@@ -573,6 +536,6 @@ export class Hud {
     el("randomizeSeed").addEventListener("click", () => { input.value = String(newRunSeed(Number(input.value))); input.setCustomValidity(""); }); input.addEventListener("input", () => input.setCustomValidity(""));
     el("confirmRestart").addEventListener("click", () => { const text = input.value.trim(), n = Number(text); if (!/^\d{1,10}$/.test(text) || !Number.isSafeInteger(n) || n < 0 || n > 0xffffffff) { input.setCustomValidity("Введите целый seed от 0 до 4294967295."); input.reportValidity(); return; } this.hideOverlays(); restart(n); });
   }
-  dispose(): void { this.conversation?.dispose();this.conversation=null;this.hideTooltip();document.body.classList.remove("conversing");this.presentation++; this.onDialogClose?.(); this.foil.dispose(); this.motion.dispose(); this.abort.abort(); window.clearTimeout(this.bannerTimer); window.clearTimeout(this.auntTimer); this.dialog.remove(); document.body.classList.remove("placing", "modal-open", "inspecting"); }
+  dispose(): void { this.asideSpeech?.dispose();this.conversation?.dispose();this.conversation=null;this.hideTooltip();document.body.classList.remove("conversing");this.presentation++; this.onDialogClose?.(); this.foil.dispose(); this.motion.dispose(); this.abort.abort(); window.clearTimeout(this.bannerTimer); window.clearTimeout(this.auntTimer); this.dialog.remove(); document.body.classList.remove("placing", "modal-open", "inspecting"); }
 }
 const DEPTH_LABELS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"];

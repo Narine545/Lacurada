@@ -109,13 +109,20 @@ production table now shows the aunt, not those enemies.
 
 ## The aunt's room and table
 
-`src/assets/visit/room.webp` is a locally generated **illustrated sitting-room
-matte** (1280×720): an older witch aunt in a pointed, bent-tip hat seated
-opposite, evening window, books and a shaded lamp. It is mapped onto the far
-room surface, with quiet outer wall extensions.
-It is not a rigged, lip-synced or animated character model. The picture includes
-a painted tabletop; the real foreground walnut geometry covers that region.
-No animated opposing hands or actions were added.
+The live visit uses the user's four **2752×1536 opaque WebP originals**:
+
+- `Сидит умиротворённо закрыв глаза_new.webp` — quiet play/rest;
+- `Чтото говорит_new.webp` — conversation;
+- `Объясняет правила_new.webp` — rules and first-visit guidance;
+- `Смех 1_new.webp` — the aunt's amused end-of-match reaction.
+
+`AuntPortrait.ts` maps every expression to the exact same world-space surface.
+A short crossfade changes the expression; it does not simulate lip-sync or move
+an opposing hand. The walnut foreground hides the pictures' painted tabletop.
+The complete original pictures, their colour and opaque dark hair/clothing stay
+untouched. Quiet boundary-pixel extensions fill the room outside their surface.
+The former generated `room.webp` is retained only for the development archive;
+it is not the active aunt portrait.
 
 `walnut.webp` (1024×1024) is generated wood colour, not a card-art alteration.
 `walnut-normal.webp` is a derived lossless surface-normal map. The close table's
@@ -124,6 +131,11 @@ hollow bell and clapper are custom mesh profiles. Flame opacity belongs only to
 its separately painted envelope, never to a card illustration. These three
 small runtime room/table assets are separate from the original-art manifest.
 Generated working masters and visual diagnostics stay in ignored `.artifacts/`.
+
+Sacrifice indicators and the held-selection check are runtime rules ink, not
+source-art edits. They are cleared by reprinting the original face on cancel.
+Caveat and Commissioner are locally bundled OFL variable fonts used only for
+the new spoken/reply typography; the card print keeps its existing typefaces.
 
 
 ## Reproduction

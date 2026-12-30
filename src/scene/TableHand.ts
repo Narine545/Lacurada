@@ -12,11 +12,11 @@ import { Constants } from "@babylonjs/core/Engines/constants";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { CARD_BACK_URL } from "./textures";
 import { HeldCardTexture } from "./HeldCardTexture";
-import { HAND_LIFT, handPaintOrder, handSlot, handScreenY, readingHandPose, restingHandSlot, springStep } from "./handLayout";
+import { HAND_LIFT, handPaintOrder, handSlot, readingHandPose, restingHandSlot, springStep } from "./handLayout";
 import type { Quad, Point } from "../ui/projective";
 
 export interface HandCardState { uid: number; defId: string; selected: boolean; disabled: boolean; attack: number; health: number; index: number }
-export interface HandCardProjection { uid: number; hit: Quad; face: Quad; textureReady: boolean; raised: boolean; order: number }
+export interface HandCardProjection { uid: number; hit: Quad; face: Quad; textureReady: boolean; raised: boolean; selected: boolean; order: number }
 interface Leaf {
   state: HandCardState; slot: TransformNode; visual: Mesh; hitbox: Mesh; stock: Mesh; reverse: Mesh;
   material: StandardMaterial; print: HeldCardTexture; ready: boolean; hidden: boolean; fresh: boolean;
@@ -69,10 +69,10 @@ export class TableHand {
     for (const state of cards) {
       const previous = this.leaves.get(state.uid);
       if (previous) {
-        const changed=previous.state.defId!==state.defId || previous.state.attack!==state.attack || previous.state.health!==state.health || previous.state.index!==state.index;
+        const changed=previous.state.defId!==state.defId || previous.state.attack!==state.attack || previous.state.health!==state.health || previous.state.index!==state.index || previous.state.selected!==state.selected;
         previous.state = state;
         if(changed)previous.print.update(state);
-        previous.print.setDetail(cards.length<=12 || state.uid===this.hover ? 2 : 1);
+        previous.print.setDetail(cards.length<=12 || state.uid===this.hover || state.selected ? 2 : 1);
         continue;
       }
       const slot = new TransformNode(`slotNode:${state.uid}`, this.scene); slot.parent = this.root;
@@ -103,7 +103,7 @@ export class TableHand {
   lightFlight(mesh:Mesh):()=>void {this.fill.includedOnlyMeshes.push(mesh);return()=>{this.fill.includedOnlyMeshes=this.fill.includedOnlyMeshes.filter(m=>m!==mesh);};}
   setHover(uid: number | null, x = 0, y = 0): void {
     this.hover = uid;
-    if(this.order.length>12)for(const[id,leaf]of this.leaves)leaf.print.setDetail(id===uid?2:1);
+    if(this.order.length>12)for(const[id,leaf]of this.leaves)leaf.print.setDetail(id===uid||leaf.state.selected?2:1);
     this.pointer.x = Math.max(-1, Math.min(1, x)); this.pointer.y = Math.max(-1, Math.min(1, y));
   }
   setVisible(uid: number, visible: boolean): void { const leaf = this.leaves.get(uid); if (leaf) leaf.hidden = !visible; }
@@ -119,39 +119,44 @@ export class TableHand {
     this.root.position.set(-halfX * .08, -halfY * (.91 + this.lowering * .56), z);
     this.root.scaling.setAll(cardWidth);
     const hovered = this.order.findIndex(uid => uid === this.hover), selected = this.order.findIndex(uid => this.leaves.get(uid)!.state.selected);
-    const wanted = hovered >= 0 && !this.leaves.get(this.order[hovered])!.state.disabled ? hovered : selected;
+    const wanted = selected>=0 ? selected : hovered>=0 && !this.leaves.get(this.order[hovered])!.state.disabled ? hovered : -1;
     // Return the previous card through its clear front corridor before lifting
     // another. Two opposite corners never scissor through one another.
     const returning = this.order.some((uid,i) => i !== wanted && this.leaves.get(uid)!.values[5] > .24);
     const focused = returning ? -1 : wanted, placing = document.body.classList.contains("placing");
     const space = {height, halfY, cardWidth, rootY:this.root.position.y, depth:z, localZ:0, tilt:this.root.rotation.x};
-    const readingBottom = focused < 0 || placing ? height : Math.min(...this.order.map((_,i)=>{
-      const rest=restingHandSlot(i,this.order.length,available);
-      return handScreenY(rest.y+.75*Math.cos(rest.angle)+.5*Math.abs(Math.sin(rest.angle)),{...space,localZ:rest.z});
-    })) - 17;
+    // Hover is only a modest browsing lift. Open a lateral corridor instead
+    // of launching the entire card above the table to clear its neighbours.
+    let focusX=0,focusScale=1,focusLift=0,focusForward=0;
+    if(focused>=0){
+      const base=restingHandSlot(focused,this.order.length,available),pose=handSlot(focused,this.order.length,focused,-1,available);
+      focusForward=placing?-.045:pose.forward;
+      if(placing)focusLift=.28;
+      else {
+        const fit=readingHandPose({...space,localZ:base.z+focusForward},height<470?60:90,height-32,width);
+        focusLift=fit.y-base.y;focusScale=fit.scale;
+      }
+      const faceZ=z+((base.y+focusLift)*Math.sin(space.tilt)+(base.z+focusForward)*Math.cos(space.tilt))*cardWidth;
+      const half=halfX*Math.max(.1,1-24/width)*faceZ/z/cardWidth,centre=halfX*.08/cardWidth,pad=.64*focusScale;
+      focusX=Math.max(centre-half+pad,Math.min(centre+half-pad,base.x));
+    }
     this.order.forEach((uid, index) => {
       const leaf = this.leaves.get(uid)!, base = restingHandSlot(index, this.order.length, available);
       const raised = handSlot(index, this.order.length, leaf.state.disabled && !leaf.state.selected ? -1 : focused, -1, available);
-      // Once a card is chosen, keep the stock below the placement centres.
-      // The face is still clickable to cancel, but cannot cover two lanes.
       let readingScale=1;
-      if(placing){raised.lift*=.22;raised.forward*=.22;}
-      else if(index===focused){
-        const pose=readingHandPose({...space,localZ:base.z+raised.forward},width<700 && height>width?124:height<470?68:112,readingBottom,width);
-        raised.lift=pose.y-base.y;readingScale=pose.scale;
+      if(index===focused){raised.x=focusX;raised.lift=focusLift;raised.forward=focusForward;readingScale=focusScale;}
+      else if(focused>=0 && !placing){
+        const spacing=Math.min(.62,(available-1)/Math.max(1,this.order.length-1));
+        const distance=1.16*focusScale+Math.max(0,Math.abs(index-focused)-1)*spacing;
+        raised.x=index<focused?Math.min(raised.x,focusX-distance):Math.max(raised.x,focusX+distance);
+        // Keep the resting collider exactly where it was; only the stock fans
+        // aside. Stable whole-face input is not replaced by a raised overlay.
       }
-      if(index===focused){
-        // At a narrow viewport or the edge of a long fan, read the WHOLE
-        // piece inside the window instead of enlarging it past a screen edge.
-        const faceZ=z+((base.y+raised.lift)*Math.sin(space.tilt)+(base.z+raised.forward)*Math.cos(space.tilt))*cardWidth;
-        const half=halfX*Math.max(.1,1-24/width)*faceZ/z/cardWidth,centre=halfX*.08/cardWidth,pad=.64*readingScale;
-        raised.x=Math.max(centre-half+pad,Math.min(centre+half-pad,raised.x));
-      }
-      const following = index === focused && !leaf.state.disabled;
+      const following = index === focused && !placing && !leaf.state.disabled;
       const targets = [base.x, base.y, base.z, base.angle, raised.x - base.x, raised.lift, raised.forward,
-        following ? -.025 - this.pointer.y * .055 : 0, following ? this.pointer.x * .075 : 0, readingScale];
+        following ? -.015 - this.pointer.y * .025 : 0, following ? this.pointer.x * .035 : 0, readingScale];
       targets.forEach((target, i) => {
-        [leaf.values[i], leaf.velocities[i]] = reduced || instant || leaf.fresh ? [target, 0] : springStep(leaf.values[i], leaf.velocities[i], target, dt, i < 4 ? 18 : 22);
+        [leaf.values[i], leaf.velocities[i]] = reduced || instant || leaf.fresh ? [target, 0] : springStep(leaf.values[i], leaf.velocities[i], target, dt, i < 4 ? 16 : 11);
       });
       const v = leaf.values;
       // The entire resting face is a stable collider; its exposed moving face
@@ -165,10 +170,10 @@ export class TableHand {
       leaf.visual.position.set(v[4]*c+v[5]*s, -v[4]*s+v[5]*c, v[6]); leaf.visual.rotation.set(v[7]*lift*lift, v[8]*lift*lift, -v[3]*lift);
       // The card slides OUT from beneath its right neighbour, then back
       // UNDER it. Raising never promotes a mesh to a different paint layer.
-      // Its reading pose fully clears the fan, so no title is hidden there.
+      // A lateral opening, not a different paint layer, reveals its full face.
       const rank=handPaintOrder(index);
       leaf.stock.alphaIndex=rank;leaf.reverse.alphaIndex=rank+1;leaf.visual.alphaIndex=rank+2;
-      leaf.print.texture.level=1+lift*.14;
+      leaf.print.texture.level=1+lift*.07;
       const visible = !leaf.hidden && leaf.ready;
       leaf.visual.isVisible = visible; leaf.stock.isVisible = visible; leaf.reverse.isVisible = visible;
       leaf.hitbox.isPickable = !leaf.state.disabled && !suspended;
@@ -183,7 +188,7 @@ export class TableHand {
     };
     return this.order.map(uid => {
       const leaf = this.leaves.get(uid)!, raised = leaf.state.selected || this.hover === uid;
-      return { uid, hit: quad(leaf.hitbox), face: quad(leaf.visual), textureReady: leaf.ready, raised, order: leaf.visual.alphaIndex };
+      return { uid, hit: quad(leaf.hitbox), face: quad(leaf.visual), textureReady: leaf.ready, raised, selected:leaf.state.selected, order: leaf.visual.alphaIndex };
     });
   }
   dispose(): void {

@@ -1,4 +1,4 @@
-export const HAND_LIFT = 1.8;
+export const HAND_LIFT = 1.03;
 /** Painter order is a property of the held stack, NEVER of animation height. */
 export const handPaintOrder = (index: number): number => index * 4;
 
@@ -18,7 +18,7 @@ export function restingHandSlot(index: number, count: number, availableWidths = 
 export function handSlot(index: number, count: number, hovered: number, selected: number, availableWidths = 6): HandSlot {
   const slot = restingHandSlot(index, count, availableWidths), focus = hovered >= 0 ? hovered : selected, raised = index === focus;
   if (focus >= 0 && index !== focus) slot.x += Math.sign(index - focus) * .24;
-  return { ...slot, lift: raised ? HAND_LIFT - slot.y : 0, forward: raised ? -.34 : 0, straighten: raised ? -slot.angle : 0 };
+  return { ...slot, lift: raised ? HAND_LIFT - slot.y : 0, forward: raised ? -.18 : 0, straighten: raised ? -slot.angle : 0 };
 }
 
 /** Project the held plane's vertical coordinate in camera space. Keeping this
@@ -35,7 +35,7 @@ export function handScreenY(y: number, space: ReadingSpace): number {
   const cz = depth + (y * s + localZ * c) * cardWidth;
   return height * (.5 - cy * depth / (2 * halfY * cz));
 }
-/** Fit the entire print between a quiet top margin and the resting fan,
+/** Fit the entire print inside the window without clearing the entire fan,
  * including horizontal clearance and pointer tilt at the near end of a deep
  * stack. The static full-face collider never shrinks or changes paint rank. */
 export function readingHandPose(space: ReadingSpace, top: number, bottom: number, width = Infinity): { y: number; scale: number } {

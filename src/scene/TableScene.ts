@@ -23,6 +23,7 @@ import type { Quad } from "../ui/projective";
 import { readPreferences, type Preferences } from "../preferences";
 import { TableHand, type HandCardState } from "./TableHand";
 import { TableBoard } from "./TableBoard";
+import type { AuntExpression } from "./AuntPortrait";
 import { TableCardMotion, type CardPose } from "./TableCardMotion";
 
 export interface TableCallbacks {
@@ -100,7 +101,7 @@ export class TableScene {
     this.camera.minZ=.08; this.camera.maxZ=60; this.camera.fov=.66;
     this.background = new Layer("Vault beyond the candlelight", CHAMBER_URL, this.scene, true, new Color4(0,0,0,1));
     this.background.texture!.wrapU=Texture.CLAMP_ADDRESSMODE; this.background.texture!.wrapV=Texture.CLAMP_ADDRESSMODE;
-    this.chamber = new RitualChamber(this.scene, this.prefs.quality === "balanced");
+    this.chamber = new RitualChamber(this.scene, this.prefs.quality === "balanced",this.atHome);
     this.furniture = new TableFurniture(this.scene, this.chamber);
     this.scene.setRenderingAutoClearDepthStencil(1,false,false,false);
     this.board = new TableBoard(this.scene,this.tweens);
@@ -189,7 +190,7 @@ export class TableScene {
   animateBoardEvent(event:GameEvent):Promise<void> {return this.prefs.reducedMotion?Promise.resolve():this.board.animate(event);}
   clearCardMotion():void {this.cardMotion.clear();this.board.clearMotion();}
   private pilePose(pile:DrawPile):CardPose {const root=this.piles[pile];root.computeWorldMatrix(true);return{position:Vector3.TransformCoordinates(new Vector3(0,PILE_TOP+.006,0),root.getWorldMatrix()),rotation:Quaternion.FromEulerAngles(Math.PI/2,root.rotation.y,Math.PI),scale:Vector3.One().scale(PILE_SIZE.width)};}
-  setBoard(frame:BoardFrame,selected:number|null=null,sacrifices:readonly number[]=[],valid:readonly number[]=[]):void {this.board.update(frame,selected,sacrifices,valid);}
+  setBoard(frame:BoardFrame,selected:number|null=null,sacrifices:readonly number[]=[],valid:readonly number[]=[],bloodPrice=0):void {this.board.update(frame,selected,sacrifices,valid,bloodPrice);}
   setBoardCardVisible(uid:number,visible:boolean):void {this.board.setVisible(uid,visible);}
   setHand(cards:readonly HandCardState[]):void {
     this.hand.sync(cards);this.hand.update(0,this.canvas.clientWidth,this.canvas.clientHeight,this.handLowering(),this.prefs.reducedMotion);
@@ -238,6 +239,7 @@ export class TableScene {
     if(this.prefs.reducedMotion)return;const root=this.piles[pile],angle=PILE_ANGLES[pile];
     void this.tweens.add(310,k=>{root.rotation.y=angle+Math.sin(k*Math.PI)*.06;},{tag:`pile:${pile}`,ease:easeOutCubic});
   }
+  setAuntExpression(expression:AuntExpression):void {if(this.atHome)this.chamber.setAuntExpression(expression);}
   setScale(value:number):void { this.furniture.setScale(value); }
   ringBell():void { this.furniture.ring(); }
   hideDefeatedEnemy():void { this.enemyRoot?.setEnabled(false); }
