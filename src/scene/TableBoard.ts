@@ -75,8 +75,9 @@ export class TableBoard {
     const ctx=this.inkContext;ctx.save();ctx.clearRect(0,0,this.inkCanvas.width,this.inkCanvas.height);ctx.scale(2,2);
     for(const row of ["queue","enemy","player"] as const){
       const labelY=row==="queue"?29:row==="enemy"?287:575;
-      ctx.font='600 16px "Cormorant Garamond"';ctx.textAlign="left";ctx.fillStyle="#ecd6ade6";
-      ctx.fillText(row==="queue"?"ТЁТИНА ОЧЕРЕДЬ":row==="enemy"?"СТОРОНА ТЁТИ":"ТВОЯ СТОРОНА",36,labelY);
+      ctx.save();ctx.font='600 16px "Cormorant Garamond"';ctx.textAlign="left";ctx.fillStyle="#d7e8e3f0";
+      ctx.shadowColor="#061b23";ctx.shadowBlur=4;ctx.shadowOffsetY=1.5;
+      ctx.fillText(row==="queue"?"ТЁТИНА ОЧЕРЕДЬ":row==="enemy"?"СТОРОНА ТЁТИ":"ТВОЯ СТОРОНА",36,labelY);ctx.restore();
       for(let lane=0;lane<4;lane++){
         const r=laneRect(row,lane),active=row==="player" && valid.includes(lane);
         // A dark keyline plus warm inlay survives distant perspective and

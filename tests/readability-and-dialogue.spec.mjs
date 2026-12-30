@@ -16,7 +16,7 @@ test('quiet table: authored aunt, modest hover, marks on the actual sacrifice, c
   await expect(page.locator('.aunt-line')).toContainText('уголька');
   const s=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),KEY),uid=s.combat.hand[0].uid,card=page.locator(`#hand [data-uid="${uid}"]`);
   const point=await handPoint(page,uid);await page.mouse.move(point.x,point.y);
-  await page.waitForFunction(uid=>window.__lacuradaScene.getMeshByName(`visualNode:${uid}`).position.y>.98,uid);
+  await page.waitForFunction(uid=>window.__lacuradaScene.getMeshByName(`visualNode:${uid}`).position.y>.91,uid);
   const lift=await page.evaluate(uid=>window.__lacuradaScene.getMeshByName(`visualNode:${uid}`).position.y,uid);expect(lift).toBeLessThan(1.6);
   await expect(card).toHaveAttribute('aria-pressed','false');await expect(card).toHaveAttribute('data-hand-state','browsing');await expect(page.locator('#tooltip')).toBeHidden();
   if(process.env.CAPTURE_REVIEW)await page.screenshot({path:'.artifacts/aunt-rework-hover.png',timeout:45_000});

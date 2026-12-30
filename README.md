@@ -90,7 +90,7 @@ are documented in **[docs/RULES.md](docs/RULES.md)**.
   edge dwell avoids accidental switches. Native view buttons support touch and
   keyboard. A required draw opens the actual adjacent right-hand piles.
 - **One opaque 3D hand:** camera-relative stock with genuine reverse and sharp,
-  font-gated rules ink. Browsing restores the modest 1.03-unit lift and uses a
+  font-gated rules ink. Browsing restores the modest 0.96-unit lift and uses a
   softer spring, not a full-table extraction. Neighbours open sideways so the
   whole print can be read. Stack rank stays fixed through return. Selection has
   priority over hover, a small printed check, and a separate lowered placement
@@ -108,10 +108,14 @@ are documented in **[docs/RULES.md](docs/RULES.md)**.
   numbers, decorative ornaments or poster heading. Click the speech or its
   ellipsis to finish; reduced motion is immediate. The full sentence is available
   to screen readers before the animation. No letter/typewriter audio is used.
+  Cream faces, petrol-blue relief and warm/coral keyword ink separate the voice
+  from the wood. Reduced motion retains the exact same colour hierarchy.
 - **The user's aunt:** all four original 2752×1536 images in `src/assets/visit/`
   are used intact, with one shared world-space composition and quiet expression
   crossfades for rest, speech, explanation and laughter. No generated portrait
   replaces them, no image is keyed, and the physical foreground table remains.
+  A bounded, static window-fill shader recovers facial/eye detail before the
+  scene grade without raising the room exposure or painting artificial eyes.
 - **Softer material sound:** quieter paper/felt/wood gestures with attack/release
   envelopes replace rising selection beeps, square-wave errors and harsh hurt
   buzzes. The low, warm score and effects have independent saved volume controls

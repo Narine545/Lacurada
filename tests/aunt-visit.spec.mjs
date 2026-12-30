@@ -64,13 +64,13 @@ test('the default entry is a conversation with the aunt, then a durable eight-ca
 
 test('the whole raised face selects and cancels, and held stock actually occludes vivid table ink',async({page})=>{
   const errors=await ready(page),initial=await saved(page),uid=initial.combat.hand[0].uid,card=page.locator(`#hand [data-uid="${uid}"]`);
-  await card.hover();await page.waitForFunction(uid=>window.__lacuradaScene.getMeshByName(`visualNode:${uid}`).position.y>.98,uid);
+  await card.hover();await page.waitForFunction(uid=>window.__lacuradaScene.getMeshByName(`visualNode:${uid}`).position.y>.91,uid);
   const clickFace=async()=>{const p=await card.locator('.card-registration > i').evaluateAll(nodes=>{const q=nodes.map(n=>{const r=n.getBoundingClientRect();return{x:r.x,y:r.y};});return{x:q[0].x*.55+q[1].x*.25+q[3].x*.2,y:q[0].y*.55+q[1].y*.25+q[3].y*.2};});await page.mouse.click(p.x,p.y);};
   await clickFace();await viewReady(page,'field');await expect(card).toHaveAttribute('aria-pressed','true');expect(await saved(page)).toEqual(initial);
   await clickFace();await viewReady(page,'seated');await expect(card).toHaveAttribute('aria-pressed','false');
   await page.keyboard.press('1');await viewReady(page,'field');await page.keyboard.press('Backspace');await viewReady(page,'seated');expect(await saved(page)).toEqual(initial);
   await expect(page.locator('#btnCancelPlacement')).toBeHidden();await expect(page.locator('#tooltip')).toBeHidden();
-  await card.hover();await page.waitForFunction(uid=>window.__lacuradaScene.getMeshByName(`visualNode:${uid}`).position.y>.98,uid);
+  await card.hover();await page.waitForFunction(uid=>window.__lacuradaScene.getMeshByName(`visualNode:${uid}`).position.y>.91,uid);
   const quad=await card.locator('.card-registration > i').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return{x:r.x,y:r.y};}));
   const center={x:quad.reduce((a,p)=>a+p.x,0)/4,y:quad.reduce((a,p)=>a+p.y,0)/4},inset=quad.map(p=>({x:center.x+(p.x-center.x)*.91,y:center.y+(p.y-center.y)*.91}));
   const before=await page.screenshot();
@@ -86,7 +86,7 @@ test('normal-motion browsing lowers each previous card before the next rises and
   await page.evaluate(()=>{const s=window.__lacuradaScene;window.__browseFrames=[];s.onAfterRenderObservable.add(()=>{window.__browseFrames.push(s.meshes.filter(m=>m.metadata?.handFace && m.position.y>.245).map(m=>m.metadata.handFace));});});
   for(const i of[0,3,1,2,0]){
     const uid=uids[i],p=await handPoint(page,uid);await page.mouse.move(p.x,p.y);
-    await page.waitForFunction(uid=>window.__lacuradaScene.getMeshByName(`visualNode:${uid}`).position.y>.98,uid);
+    await page.waitForFunction(uid=>window.__lacuradaScene.getMeshByName(`visualNode:${uid}`).position.y>.91,uid);
     const missed=await page.evaluate(uid=>{
       const node=document.querySelector(`#hand [data-uid="${uid}"]`),q=[...node.querySelectorAll('.card-registration > i')].map(n=>{const r=n.getBoundingClientRect();return{x:r.x,y:r.y};}),miss=[];
       for(const u of[.1,.5,.9])for(const v of[.1,.35,.65,.9]){

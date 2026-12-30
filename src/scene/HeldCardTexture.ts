@@ -45,6 +45,16 @@ export function heldTitle(ctx: CanvasRenderingContext2D, text: string): { lines:
   return {lines,size,lineHeight,top:612-lines.length*lineHeight};
 }
 
+/** Tiny engraved side-wall, then a clean cream face. This is live rules ink,
+ * never a frame, source-image filter or extra card layer. */
+function reliefText(ctx:CanvasRenderingContext2D,text:string,x:number,y:number):void {
+  ctx.save();const face=ctx.fillStyle;
+  ctx.shadowColor="#02090ee8";ctx.shadowBlur=4;ctx.shadowOffsetY=2;
+  ctx.lineWidth=2.4;ctx.lineJoin="round";ctx.strokeStyle="#071a22ed";ctx.strokeText(text,x,y);
+  ctx.shadowBlur=0;ctx.shadowOffsetY=0;ctx.fillStyle="#1a3437";ctx.fillText(text,x+.8,y+1.5);
+  ctx.fillStyle=face;ctx.fillText(text,x,y);ctx.restore();
+}
+
 /** Full opaque art and rules ink on one stock texture. The logical print is
  * supersampled, never a stretched 512px canvas. Stat updates reuse that stock. */
 export class HeldCardTexture {
@@ -81,21 +91,21 @@ export class HeldCardTexture {
       ctx.drawImage(this.image,(w-iw)/2,top+(areaHeight-ih)/2,iw,ih);
     }
     const bottom=ctx.createLinearGradient(0,h*.48,0,h); bottom.addColorStop(0,"#070b0800"); bottom.addColorStop(.6,"#100d0bc9"); bottom.addColorStop(1,"#0c0b08fa"); ctx.fillStyle=bottom; ctx.fillRect(0,0,w,h);
-    ctx.shadowColor="#000"; ctx.shadowBlur=5; ctx.shadowOffsetY=1.5; ctx.fillStyle="#f5e7c9"; ctx.textAlign="left"; ctx.textBaseline="top";
-    const title=heldTitle(ctx,def.name); title.lines.forEach((line,i)=>ctx.fillText(line,34,title.top+i*title.lineHeight));
-    ctx.font='500 62px "IBM Plex Mono"'; ctx.textAlign="right"; ctx.fillText(def.cost?String(def.cost):"·",446,20);
-    drawIcon(ctx,def.costType==="blood"?"blood":def.costType==="bones"?"bone":"ember",459,25,32,def.costType==="blood"?"#e8a18a":"#d3dab1");
-    ctx.textAlign="left"; ctx.font='42px Georgia'; ctx.fillStyle="#d9dfbd"; def.sigils.forEach((id,i)=>ctx.fillText(SIGILS[id].mark,34+i*65,635));
-    drawIcon(ctx,"sword",30,701,42,"#d8d4b6"); drawIcon(ctx,"heart",446,703,37,"#d99c83");
-    ctx.font='500 72px "IBM Plex Mono"'; ctx.fillStyle="#f4e6c9"; ctx.textBaseline="middle"; ctx.fillText(String(print.attack),84,723); ctx.textAlign="right"; ctx.fillText(String(print.health),432,723);
-    ctx.textAlign="center"; ctx.font='400 27px "IBM Plex Mono"'; ctx.fillStyle="#bfc5a8"; ctx.fillText(print.index>=0 && print.index<9?String(print.index+1):"",256,729);
+    ctx.shadowColor="#000"; ctx.shadowBlur=5; ctx.shadowOffsetY=1.5; ctx.fillStyle="#fbf0d6"; ctx.textAlign="left"; ctx.textBaseline="top";
+    const title=heldTitle(ctx,def.name); title.lines.forEach((line,i)=>reliefText(ctx,line,34,title.top+i*title.lineHeight));
+    ctx.font='500 62px "IBM Plex Mono"'; ctx.textAlign="right"; reliefText(ctx,def.cost?String(def.cost):"·",446,20);
+    drawIcon(ctx,def.costType==="blood"?"blood":def.costType==="bones"?"bone":"ember",459,25,32,def.costType==="blood"?"#f0a5a6":def.costType==="bones"?"#b2d8dc":"#f6ba89");
+    ctx.textAlign="left"; ctx.font='42px Georgia'; ctx.fillStyle="#b6d8d7"; def.sigils.forEach((id,i)=>ctx.fillText(SIGILS[id].mark,34+i*65,635));
+    drawIcon(ctx,"sword",30,701,42,"#b7d4d9"); drawIcon(ctx,"heart",446,703,37,"#f1b19c");
+    ctx.font='500 72px "IBM Plex Mono"'; ctx.fillStyle="#fbf0d6"; ctx.textBaseline="middle"; reliefText(ctx,String(print.attack),84,723); ctx.textAlign="right"; reliefText(ctx,String(print.health),432,723);
+    ctx.textAlign="center"; ctx.font='400 27px "IBM Plex Mono"'; ctx.fillStyle="#a3bfc5"; ctx.fillText(print.index>=0 && print.index<9?String(print.index+1):"",256,729);
     if(print.selected){
       // A small committed-choice mark, never a frame or a hover effect.
-      ctx.save();ctx.strokeStyle="#ecd09d";ctx.lineWidth=7;ctx.lineCap="round";ctx.shadowColor="#000";ctx.shadowBlur=8;
+      ctx.save();ctx.strokeStyle="#ffc18f";ctx.lineWidth=7;ctx.lineCap="round";ctx.shadowColor="#000";ctx.shadowBlur=8;
       ctx.beginPath();ctx.moveTo(35,43);ctx.lineTo(46,55);ctx.lineTo(69,25);ctx.stroke();ctx.restore();
     }
     if(print.sacrifice){
-      const mark=print.sacrifice,cx=w/2,cy=350,ink=mark.state==="marked"?"#f0a38e":mark.state==="locked"?"#b8b3a7":"#ead6ac";
+      const mark=print.sacrifice,cx=w/2,cy=350,ink=mark.state==="marked"?"#ffb5ac":mark.state==="locked"?"#bac6c5":"#b3e0df";
       ctx.save();ctx.shadowBlur=0;
       const shade=ctx.createRadialGradient(cx,cy,20,cx,cy,180);shade.addColorStop(0,"#090807df");shade.addColorStop(.65,"#090807a8");shade.addColorStop(1,"#09080700");ctx.fillStyle=shade;ctx.fillRect(35,cy-180,w-70,360);
       ctx.shadowColor="#000";ctx.shadowBlur=12;ctx.fillStyle=ink;ctx.strokeStyle=ink;ctx.lineWidth=5;ctx.lineCap="round";

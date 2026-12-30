@@ -1,0 +1,123 @@
+/* The user's Retro Clash palette, translated into a candlelit room rather
+ * than painted on every surface: petrol is depth, cream is light; apricot and
+ * cinnabar are reserved for a response and its meaning. No dialogue plates. */
+.visiting {
+ --petrol-night:#1a3437;
+ --petrol:#255d6b;
+ --cinnabar:#c93c41;
+ --apricot:#f69550;
+ --cream:#fbf0d6;
+ --bone:var(--cream);
+ --bone-bright:#fff7e7;
+ --muted:#b4c9cb;
+ --faint:#76969d;
+ --line:#38585f;
+ --lime:var(--apricot);
+ --red:var(--cinnabar);
+ --teal:#96cbd0;
+ --ui-depth:0 1px 1px #020a0ded,0 3px 7px #000c;
+ /* A narrow warm bevel, a crisp cool side-wall, then a soft contact shadow.
+    The solid strokes, not a giant blurry glow, separate ink from busy wood. */
+ --voice-depth:0 -.016em 0 #fff9e74d,.018em .025em 0 #25505a,
+   .035em .055em 0 #102c34,.052em .082em 0 #06151c,
+   0 .075em .10em #000e,0 .16em .30em #000d;
+}
+.visiting #scene-stage::after {
+ background:linear-gradient(#06151c10,transparent 20%,transparent 79%,#03070b44);
+}
+.visiting .brand-word { color:var(--cream); text-shadow:0 1px 0 #41636a,0 3px 0 #0a1d25,0 6px 12px #000b; }
+.visiting .nav-link,.visiting .text-button,.visiting .micro-label,
+.visiting .rail-heading,.visiting .colophon,.visiting .table-look button {
+ color:var(--muted); text-shadow:var(--ui-depth);
+}
+.visiting .nav-link:hover,.visiting .nav-link.active,.visiting .text-button:hover,
+.visiting .table-look button:hover,.visiting .table-look button[aria-pressed="true"] { color:var(--apricot); }
+.visiting .table-look button { opacity:.9; }
+.visiting .nav-count,.visiting .nav-count small,.visiting #phaseLabel b,.visiting .table-resources b { color:var(--cream); text-shadow:var(--ui-depth); }
+.visiting .icon-button { color:#bfd3d1; filter:drop-shadow(0 2px 2px #000b); }
+.visiting .icon-button:hover,.visiting .icon-button[aria-pressed="true"] { color:var(--apricot); }
+.visiting #phaseLabel,.visiting #depthCount,.visiting .table-resources small { color:#b4ccce; text-shadow:var(--ui-depth); }
+.visiting .table-resources .icon { color:#9fc9d0; }
+.visiting .placement-cancel,.visiting .table-hint { color:#ffd1ad; text-shadow:var(--ui-depth); }
+.visiting kbd { color:#d0e2df; border-color:#4e747a; background:#102a3052; }
+
+.visiting .codex-dialog.conversation-dialog::backdrop {
+ background:linear-gradient(0deg,#06151df2,#0b192078 29%,#091c2312 58%,transparent 75%);
+}
+.visiting .conversation-dialog .visit-speech,.visiting .aunt-line p {
+ color:var(--cream); font-weight:560;
+ -webkit-text-stroke:.25px #142e35b3;
+ paint-order:stroke fill;
+ text-shadow:var(--voice-depth);
+}
+/* Lighter top faces keep the semantic colours legible. Their deep saturated
+   counterparts belong in the shadows, never as dark text on dark walnut. */
+.visiting .type-accent { font-weight:660; }
+.visiting .type-blood {
+ color:#ffb5ac;
+ text-shadow:0 -1px 0 #ffe9d840,1px 1px 0 #893b42,2px 3px 0 #281c29,
+   0 4px 5px #000e,0 8px 16px #000c;
+}
+.visiting .type-warm {
+ color:#ffc38d;
+ text-shadow:0 -1px 0 #fff0cf60,1px 1px 0 #754833,2px 3px 0 #14262d,
+   0 4px 5px #000e,0 8px 16px #000c;
+}
+.visiting .type-cool {
+ color:#b3e0df;
+ text-shadow:0 -1px 0 #e6faf440,1px 1px 0 var(--petrol),2px 3px 0 #091a28,
+   0 4px 5px #000e,0 8px 16px #000c;
+}
+.visiting .conversation-response {
+ color:#bfd6d6; text-shadow:var(--ui-depth);
+ -webkit-text-stroke:.15px #06151b99;
+ paint-order:stroke fill;
+}
+.visiting .response-label { font-weight:450; }
+.visiting .response-primary { color:var(--cream); text-shadow:0 1px 0 #25505a,0 2px 0 #0a1921,0 4px 8px #000e; }
+.visiting .response-primary .response-label { font-weight:600; }
+.visiting .conversation-response::before { color:var(--apricot); text-shadow:0 2px 0 #45262b,0 0 10px #f6955026; }
+.visiting .conversation-response:hover,.visiting .conversation-response:focus-visible {
+ color:#ffd1a8; text-shadow:0 1px 0 #50362d,1px 2px 0 #122d37,0 5px 9px #000e;
+}
+.visiting .conversation-response:focus-visible .response-label { text-decoration-color:#9ccdd4; }
+.visiting .conversation-response:active,.visiting .conversation-response[data-chosen="true"] { color:#ffb6a9; }
+.visiting .reveal-skip { color:#a3d5db; text-shadow:var(--ui-depth); }
+.visiting .aunt-line button,.visiting .conversation-dialog .dialog-topline .icon-button { color:#b9d3d5; opacity:.8; }
+
+/* The book, album and settings share the cooler ink. Card art/inspector, table
+   geometry, candle light and the archived campaign retain their own colours. */
+.visiting .codex-dialog:not(.conversation-dialog):not(.card-detail-dialog) {
+ color:var(--cream); background:linear-gradient(140deg,#10282df7,#0b1821fa 65%,#211b23fa);
+ border-color:#52777a80; box-shadow:0 20px 90px #0009,inset 0 1px 0 #caeeee17;
+ scrollbar-color:#6e999f #0c1f27;
+}
+.visiting .codex-dialog:not(.conversation-dialog) h2 { color:var(--cream); text-shadow:0 1px 0 #31535c,0 3px 7px #000b; }
+.visiting .visit-dialog .dialog-topline,.visiting .visit-dialog .dialog-footer { color:#a4c6cb; border-color:#51757b60; }
+.visiting .visit-dialog .primary-button { color:#1a252b; background:#f4b47d; border-color:#f4b47d; }
+.visiting .visit-dialog .primary-button:hover { background:#ffce9e; border-color:#ffce9e; }
+.visiting .visit-dialog .secondary-button { color:#c4e0df; background:#18333a; border-color:#547d8580; }
+.visiting .visit-dialog .secondary-button:hover { color:var(--cream); border-color:#96cbd0; }
+.visiting .visit-rules h3 { color:#b1dce0; text-shadow:var(--ui-depth); }
+.visiting .visit-rules p,.visiting .collection-note,.visiting .collection-dialog .dialog-intro { color:#c2d1d0; }
+.visiting .visit-gift > span,.visiting .collection-toolbar > span,.visiting .collection-card > label { color:#f4c49b; }
+.visiting .collection-toolbar > input { background:#0a1d25; color:var(--cream); border-color:#4b747d80; }
+.visiting .collection-toolbar label,.visiting .collection-locked > span { color:#b7d0d2; }
+.visiting .collection-toolbar input[type=checkbox],.visiting .collection-card input { accent-color:var(--apricot); }
+.visiting .collection-locked > small { color:#8cabb2; }
+.visiting .collection-actions { border-color:#4b747d80; }
+.visiting .setting-row { border-color:#38585f; }
+.visiting .setting-row strong { color:var(--cream); }
+.visiting .setting-row label > span,.visiting .setting-row > div > span,.visiting .settings-note { color:#a9c6ca; }
+.visiting .setting-row output { color:#ffc18f; }
+.visiting .setting-row select { color:#d1e6e5; border-color:#567b80; background:#112b32; }
+
+@media(prefers-contrast:more) {
+ .visiting .conversation-dialog .visit-speech,.visiting .aunt-line p { color:#fff9e8; }
+ .visiting .conversation-response { color:#e2f1ee; }
+}
+@media(forced-colors:active) {
+ .visiting .conversation-dialog .visit-speech,.visiting .aunt-line p,.visiting .conversation-response {
+   -webkit-text-stroke:0; text-shadow:none;
+ }
+}

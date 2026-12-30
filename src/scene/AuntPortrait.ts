@@ -4,6 +4,7 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { surface } from "./craftedGeometry";
+import { AuntPortraitLight } from "./AuntPortraitLight";
 
 export type AuntExpression = "calm" | "talk" | "explain" | "laugh";
 export const AUNT_PORTRAITS: Record<AuntExpression,string> = {
@@ -31,7 +32,7 @@ export class AuntPortrait {
       const t=new Texture(url,scene);t.anisotropicFilteringLevel=8;return[key,t];
     })) as Record<AuntExpression,Texture>;
     const matte=(name:string)=>{
-      const m=new StandardMaterial(name,scene);m.disableLighting=true;m.diffuseColor.set(0,0,0);m.specularColor.set(0,0,0);m.emissiveTexture=this.textures.calm;return m;
+      const m=new StandardMaterial(name,scene);m.disableLighting=true;m.diffuseColor.set(0,0,0);m.specularColor.set(0,0,0);m.emissiveTexture=this.textures.calm;new AuntPortraitLight(m);return m;
     };
     this.base=matte("User's aunt portrait — opaque original");this.over=matte("Aunt expression — quiet crossfade");this.over.alpha=0;
     const picture=(name:string,z:number)=>{

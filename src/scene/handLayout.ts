@@ -1,4 +1,4 @@
-export const HAND_LIFT = 1.03;
+export const HAND_LIFT = .96;
 /** Painter order is a property of the held stack, NEVER of animation height. */
 export const handPaintOrder = (index: number): number => index * 4;
 
@@ -21,9 +21,8 @@ export function handSlot(index: number, count: number, hovered: number, selected
   return { ...slot, lift: raised ? HAND_LIFT - slot.y : 0, forward: raised ? -.18 : 0, straighten: raised ? -slot.angle : 0 };
 }
 
-/** Project the held plane's vertical coordinate in camera space. Keeping this
- * calculation independent of CSS lets a reading pose reserve real clear space
- * above the fan even in a tall, horizontally framed portrait camera. */
+/** Project the held plane's vertical coordinate in camera space. Keep the
+ * complete reading print inside the window without raising it above the fan. */
 export interface ReadingSpace {
   height: number; halfY: number; cardWidth: number; rootY: number;
   depth: number; localZ: number; tilt: number;

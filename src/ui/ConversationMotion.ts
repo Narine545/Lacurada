@@ -11,6 +11,16 @@ export function speechRhythm(text:string):number[] {
   });
 }
 
+/** Semantic ink, not random rainbow lettering. The same warm/cold hierarchy
+ * remains when animations are disabled or skipped. */
+export function speechTone(word:string):"blood"|"warm"|"cool"|null {
+  const text=word.toLocaleLowerCase("ru");
+  if(/кров|жертв/u.test(text))return "blood";
+  if(/бесплат|угол|подар|ча[йяюем]/u.test(text))return "warm";
+  if(/кост|свеч|тво|пять|побед/u.test(text))return "cool";
+  return null;
+}
+
 /** Letters gather in the air, rather than a typeset panel sliding into view.
  * No typewriter audio, timers that lock answers, or endlessly bobbing text. */
 export class ConversationMotion {
@@ -23,8 +33,7 @@ export class ConversationMotion {
     root.dataset.reveal="complete";delete root.dataset.responding;
     const media=window.matchMedia("(prefers-reduced-motion: reduce)");
     this.reduced=readPreferences().reducedMotion || media.matches || typeof root.animate!=="function";
-    if(this.reduced)return;
-    root.dataset.reveal="playing";
+    if(!this.reduced)root.dataset.reveal="playing";
     const reduce=()=>{if(readPreferences().reducedMotion || media.matches){this.reduced=true;this.finish();}};
     window.addEventListener("lacurada:preferences",reduce,{signal:this.abort.signal});
     media.addEventListener("change",reduce,{signal:this.abort.signal});
@@ -34,8 +43,9 @@ export class ConversationMotion {
       let cursor=0;
       for(const [w,word] of (text.match(/\S+\s*/gu)??[]).entries()){
         const ink=document.createElement("span");ink.className="type-word";
-        if(/кров|жертв|свеч|подар|тво|пять|побед|бесплат|угол/u.test(word.toLowerCase()))ink.classList.add("type-accent");
-        for(const [i,letter]of Array.from(word.trimEnd()).entries()){
+        const tone=speechTone(word);if(tone)ink.classList.add("type-accent",`type-${tone}`);
+        if(this.reduced)ink.textContent=word.trimEnd();
+        else for(const [i,letter]of Array.from(word.trimEnd()).entries()){
           const glyph=document.createElement("span");glyph.className="type-glyph";glyph.textContent=letter;ink.appendChild(glyph);
           const sign=(cursor+i)%2?1:-1,delay=delays[cursor]??0;
           this.animations.push(glyph.animate([
@@ -50,6 +60,7 @@ export class ConversationMotion {
       }
       node.replaceChildren(spoken,flow);
     });
+    if(this.reduced)return;
     root.querySelectorAll<HTMLElement>(".conversation-response").forEach((node,i)=>{
       this.animations.push(node.animate([{opacity:0,transform:"translate(-7px,5px)"},{opacity:1,transform:"translate(0,0)"}],{duration:460,delay:180+i*75,easing:"cubic-bezier(.16,1,.3,1)",fill:"backwards"}));
     });

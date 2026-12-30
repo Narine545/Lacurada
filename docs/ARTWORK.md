@@ -119,8 +119,12 @@ The live visit uses the user's four **2752×1536 opaque WebP originals**:
 `AuntPortrait.ts` maps every expression to the exact same world-space surface.
 A short crossfade changes the expression; it does not simulate lip-sync or move
 an opposing hand. The walnut foreground hides the pictures' painted tabletop.
-The complete original pictures, their colour and opaque dark hair/clothing stay
-untouched. Quiet boundary-pixel extensions fill the room outside their surface.
+The complete original files and opaque dark hair/clothing stay untouched.
+`AuntPortraitLight.ts` adds only a non-destructive GPU fill, strongest around the
+face and eyes, before the existing scene grade. The bounded curve preserves pure
+black/white, adds no painted catchlights, and is zero at all picture boundaries.
+Both crossfade materials use the same fill. Quiet boundary-pixel extensions fill
+the room outside their surface.
 The former generated `room.webp` is retained only for the development archive;
 it is not the active aunt portrait.
 
@@ -136,6 +140,13 @@ Sacrifice indicators and the held-selection check are runtime rules ink, not
 source-art edits. They are cleared by reprinting the original face on cancel.
 Caveat and Commissioner are locally bundled OFL variable fonts used only for
 the new spoken/reply typography; the card print keeps its existing typefaces.
+
+The user's Retro Clash palette (`#1A3437`, `#255D6B`, `#C93C41`, `#F69550`,
+`#FBF0D6`) anchors `visitPalette.css`: cool, crisp letter side-walls and contact
+shadows support cream handwriting; blood keywords have coral ink, gifts/embers
+have apricot, and bones/candles have icy reflected light. Plain replies, small
+table labels, the book and album share the hierarchy. There are no new dialogue
+frames, decorative card rims or source-art recolours.
 
 
 ## Reproduction
