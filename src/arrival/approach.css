@@ -1,0 +1,41 @@
+/* The walk has no imported CastleMage HUD: only movement, a nearby door,
+   menu and optional optical controls. All shop signage belongs to the world. */
+.walking #app { visibility:hidden; }
+.shop-approach { position:fixed; inset:0; z-index:100; overflow:hidden; background:#151a23; color:#f0e8d0; isolation:isolate; touch-action:auto; }
+.shop-approach > canvas { display:block; position:absolute; inset:0; width:100%; height:100%; outline:none; touch-action:none; cursor:grab; }
+.shop-approach > canvas:active { cursor:grabbing; }
+.walk-top { position:absolute; top:17px; right:23px; z-index:4; display:flex; gap:9px; align-items:center; }
+.walk-top button { padding:8px 10px; min-height:40px; color:#e5dcc8; text-shadow:0 2px 3px #000,0 3px 12px #000; font:450 13px/1.2 var(--answer); transition:color .18s; }
+.walk-top button:hover,.walk-top button:focus-visible { color:#ffc781; outline:1px dotted #d9b57d; outline-offset:1px; }
+.walk-reticle { position:absolute; left:50%; top:50%; width:3px; height:3px; border-radius:50%; background:#efddad78; box-shadow:0 0 5px #14111e; pointer-events:none; }
+.walk-interact { position:absolute; z-index:4; left:50%; bottom:13%; transform:translateX(-50%); width:max-content; max-width:85vw; padding:12px 18px; min-height:48px; color:#ffda9b; font:400 24px/1.25 var(--spoken); text-shadow:0 1px 2px #050709,0 3px 8px #000,0 0 20px #000; background:radial-gradient(ellipse,#0e1217a3,transparent 73%); }
+.walk-interact[hidden] { display:none; }
+.walk-interact kbd { margin-right:11px; min-width:25px; padding:5px 7px; font:500 12px var(--answer); color:#f0ddba; border-color:#d3b78477; background:#131b1f6b; }
+.walk-interact:hover { color:#ffedd0; }.walk-interact:focus-visible { outline:1px dotted #f1cb8a; outline-offset:2px; }
+.walk-hint { position:absolute; bottom:20px; left:20px; right:20px; margin:0; text-align:center; color:#c7c1b2; opacity:.85; font:400 11px/1.6 var(--answer); letter-spacing:.025em; text-shadow:0 2px 3px #000,0 3px 10px #000; pointer-events:none; transition:opacity 1s; }
+.walk-hint-away { opacity:0; }
+.walk-whisper { position:absolute; left:50%; bottom:7%; transform:translateX(-50%); width:min(650px,85vw); margin:0; text-align:center; color:#e7d9b9; font:400 21px/1.4 var(--serif); text-shadow:0 1px 2px #000,0 3px 12px #000; pointer-events:none; }
+.walk-settings { position:absolute; z-index:8; top:70px; right:24px; width:min(380px,calc(100vw - 32px)); max-height:calc(100dvh - 100px); padding:24px 25px; overflow:auto; touch-action:pan-y; background:#0b1215ee; backdrop-filter:blur(12px); border:1px solid #78725b55; box-shadow:0 12px 45px #0006; }
+.walk-settings[hidden] { display:none; }.walk-settings h2 { margin:0 25px 22px 0; color:#f2d3a0; font:500 29px/1.1 var(--serif); }
+#walkCloseGraphics { position:absolute; right:12px; top:8px; padding:5px 10px; font:24px var(--serif); }
+.walk-graphics-controls { display:flex; flex-direction:column; gap:14px; margin-top:14px; }
+.walk-graphics-controls label { display:flex; align-items:center; justify-content:space-between; gap:10px; color:#d1d8d6; font:400 13px/1.4 var(--answer); }
+.walk-graphics-controls select { min-height:36px; color:#e5c690; background:#152127; border:1px solid #576c6b; padding:5px; font:12px var(--answer); max-width:175px; }
+.walk-graphics-controls input[type=checkbox] { width:17px; height:17px; accent-color:#dca96e; margin:0 3px 0 0; }
+.walk-graphics-controls label:has(input) { justify-content:flex-start; }
+.walk-graphics-controls small,.walk-settings > p { color:#939e9d; font:400 11px/1.5 var(--answer); }
+.walk-loading { position:absolute; z-index:10; inset:0; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:14px; background:#080e12; color:#a6b2b1; font:400 13px var(--answer); }
+.walk-loading-name { color:#e8c991; font:400 clamp(32px,5vw,54px)/1.1 var(--serif); }
+.walk-loading i { width:80px; height:1px; background:#c7a46b; transform-origin:left; animation:walk-loading 2s ease-in-out infinite alternate; margin-top:10px; }
+@keyframes walk-loading { from { transform:scaleX(.15);opacity:.3; } to { transform:scaleX(1);opacity:1; } }
+.walk-touch { display:none; }
+@media(pointer:coarse) {
+ .walk-top { top:10px; right:9px; gap:2px; }.walk-top button { font-size:12px; padding:8px; }
+ .walk-touch { display:grid; position:absolute; bottom:28px; left:20px; grid-template-columns:repeat(3,44px); grid-template-rows:44px 44px; gap:6px; }
+ .walk-touch button { min-height:44px; font:22px var(--answer); border:1px solid #c8c6ac3b; background:#0c171d55; backdrop-filter:blur(3px); color:#e4d2aa; border-radius:50%; touch-action:none; user-select:none; }
+ .walk-touch button:active { background:#c6a16a77; }.walk-touch [data-walk-key=KeyW] { grid-column:2; }.walk-touch [data-walk-key=KeyA] { grid-column:1;grid-row:2; }.walk-touch [data-walk-key=KeyS] { grid-column:2;grid-row:2; }.walk-touch [data-walk-key=KeyD] { grid-column:3;grid-row:2; }
+ .walk-hint { bottom:12px; font-size:10px; }.walk-hint:not(.walk-hint-away) { left:160px; bottom:40px; text-align:right; }
+ .walk-interact { bottom:23%; font-size:22px; }.walk-whisper { bottom:12%; left:auto; right:15px; width:45%; transform:none; font-size:18px; text-align:right; }
+}
+@media(prefers-reduced-motion:reduce) { .walk-loading i { animation:none; }.walk-hint { transition:none; } }
+.reduced-motion .walk-loading i { animation:none; }

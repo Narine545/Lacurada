@@ -12,6 +12,7 @@ import { GlowLayer } from "@babylonjs/core/Layers/glowLayer";
 import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
 import "@babylonjs/core/Layers/effectLayerSceneComponent";
 import { TABLE } from "./tableLayout";
+import {TableContactAO} from "./TableContactAO";
 import { AuntPortrait, type AuntExpression } from "./AuntPortrait";
 import { softDotCanvas } from "./textures";
 import { roundedSlab, surface, turned } from "./craftedGeometry";
@@ -32,6 +33,7 @@ export class RitualChamber {
   readonly glow: GlowLayer;
   readonly dot: DynamicTexture;
   readonly altar: TransformNode;
+  readonly contactAO:TableContactAO;
   private portrait?: AuntPortrait;
   private lastTime=0;
   constructor(private scene: Scene, balanced: boolean, atHome=true) {
@@ -51,6 +53,7 @@ export class RitualChamber {
     wood.diffuseTexture.anisotropicFilteringLevel=16;
     wood.bumpTexture=new Texture(new URL("../assets/visit/walnut-normal.webp",import.meta.url).href,scene);wood.bumpTexture.level=.35;
     wood.specularColor.set(.12,.085,.05);wood.specularPower=70;
+    this.contactAO=new TableContactAO(wood);
     const top=roundedSlab("Walnut top — rounded corners, worn bevel and ogee edge",scene,TABLE.width,TABLE.depth,TABLE.centerZ,
       [[0,.08,.32],[-.025,.035,.32],[-.08,0,.32],[-.17,.025,.32],[-.21,.07,.32],[-.25,.085,.30]]);
     top.parent=this.altar;top.material=wood;top.receiveShadows=true;

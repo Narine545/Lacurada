@@ -109,22 +109,69 @@ production table now shows the aunt, not those enemies.
 
 ## The aunt's room and table
 
-The live visit uses the user's four **2752×1536 opaque WebP originals**:
+The live visit retains the user's four **2752×1536 opaque WebP originals**:
 
 - `Сидит умиротворённо закрыв глаза_new.webp` — quiet play/rest;
 - `Чтото говорит_new.webp` — conversation;
 - `Объясняет правила_new.webp` — rules and first-visit guidance;
 - `Смех 1_new.webp` — the aunt's amused end-of-match reaction.
 
+The additional `Скрестила руки_new.webp` is **2096×1184**, imported from the
+user's asset-only upload on `arena/4f407ab2-lacurada` at `8a89782`. It is the
+watchful playing pose, not a replacement for any of the four original files.
+
+Five more labelled **2752×1536** originals were added in the user's asset-only
+upload `ac60cfd`; names are preserved verbatim, including their spelling:
+
+- `Руки скрещены говорит 1_new.webp` — short in-match speech;
+- `Руки скрещены говорит 2_new.webp` — a reply / the next match;
+- `Руки скрещены о чём то мечтательно говорит прикрыв глаза_new.webp` — reminiscing about the collection;
+- `Прикрывает улыбку закрыв глааза_new.webp` — quiet amusement after the aunt wins;
+- `Откинулась в расслабленной позе руки за голловой смотрит как на жертву_new.webp` — relaxed, confident candle talk / “не торопись”.
+
+Two further authored **2752×1536** action originals arrived at `342a52d`:
+
+- `Делает фейспалм.webp` — the aunt's exasperated reaction;
+- `Чуть подаётся вперёд в кресле говоря что-то.webp` — direct, leaning speech.
+
+All **twelve** originals remain. Expressions follow the authored line/topic, not
+RNG, automatic mouth flapping or a timer cycling through unrelated poses.
 `AuntPortrait.ts` maps every expression to the exact same world-space surface.
-A short crossfade changes the expression; it does not simulate lip-sync or move
-an opposing hand. The walnut foreground hides the pictures' painted tabletop.
+`AuntPortraitComposition.ts` leaves all eleven 2752×1536 UVs at identity. Only the
+2096×1184 crossed-arms source uses a proportional **1169.86 px** vertical window:
+**5 source pixels** trimmed above, about **9.14** below, measured against static
+candle/bookcase features rather than the moving face. Thus the 2752:1536 virtual
+frame has no independent horizontal/vertical stretching. This is runtime
+sampling, not a resized/recompressed derivative or an edit to the supplied file.
+
+A **280 ms** smooth dissolve waits for the requested texture. An in-flight
+transition finishes before taking the latest queued expression, rather than
+switching a half-visible face/room to a different texture. Reduced motion uses
+the same registered final composition immediately. It does not simulate
+lip-sync or move an opposing hand. The walnut foreground hides the pictures' painted tabletop.
 The complete original files and opaque dark hair/clothing stay untouched.
-`AuntPortraitLight.ts` adds only a non-destructive GPU fill, strongest around the
-face and eyes, before the existing scene grade. The bounded curve preserves pure
-black/white, adds no painted catchlights, and is zero at all picture boundaries.
-Both crossfade materials use the same fill. Quiet boundary-pixel extensions fill
-the room outside their surface.
+The former additive face/window fill is removed; it made the aunt pale when
+layered with material exposure/contrast and the old room print treatment.
+`AuntPortraitColour.ts` mixes the actual source RGB *after* material image
+processing, only inside soft, pose-aware image-space windows around the figure.
+The base/overlay correction uses the exact same dissolve as the opaque photos.
+Skin, lipstick and fabric retain source pigment without adding light, boosting
+saturation or painting eye details. The old screen print processor and its
+mask render target are removed entirely; these material windows need neither.
+
+These are authored spatial windows, **not luminance, skin-colour or alpha
+keying**. They do not cut holes in black hair/clothing. The wall, shelves,
+physical table and picture boundary extensions outside the windows keep their
+existing processing/darkness. The isolated real-WebGL test compares the face
+against a canvas drawn from the real source: about **0.55 mean RGB levels of
+error**, versus **13.88** with ordinary room material processing, and **0** change in the
+checked outer-wall patch. A half-dissolve also stays close to the blended
+originals. This is a bounded fixture, not full-table visual acceptance.
+
+Textures load on demand in an at-most-four-plate LRU cache, retaining the current,
+target and latest requested image throughout a dissolve. Twelve full-resolution
+RGBA plates are not uploaded together or made a startup-readiness gate. Quiet
+boundary-pixel extensions still fill the room outside their surface.
 The former generated `room.webp` is retained only for the development archive;
 it is not the active aunt portrait.
 
@@ -148,15 +195,24 @@ buffer. Retained Many Lives units are not erased. At rest the effect is disabled
 and the complete original remains opaque. Airborne elevation and its soft
 contact shadow are world-space poses, not changes to source artwork.
 
-Caveat and Commissioner are locally bundled OFL variable fonts used only for
-the new spoken/reply typography; the card print keeps its existing typefaces.
+Nine local Cyrillic/Latin fonts, including Rubik Doodle Shadow, can be compared
+and assigned independently to aunt speech and player answers. The default is
+Neucha/cream speech and Pangolin/orange answers, with cool functional accents;
+there is no imposed brown monochrome or single global dialogue font. The five
+exact user-supplied ink/contour pairs remain selectable, each with a separate
+answer colour. OFL notices are in `public/licenses/`.
 
-The user's Retro Clash palette (`#1A3437`, `#255D6B`, `#C93C41`, `#F69550`,
-`#FBF0D6`) anchors `visitPalette.css`: cool, crisp letter side-walls and contact
-shadows support cream handwriting; blood keywords have coral ink, gifts/embers
-have apricot, and bones/candles have icy reflected light. Plain replies, small
-table labels, the book and album share the hierarchy. There are no new dialogue
-frames, decorative card rims or source-art recolours.
+**Текст** edits both voices, size, leading, outline, shadow, motion and the subtle
+feathered local glass/blur without changing story/combat. Player replies are
+native buttons with distinct colour/font, a round hover/focus marker and a
+restrained press/entrance. There is no underline or instructional reply caption. There are no opaque plaques, borders, separator strips, scroll columns
+or reading arrows. See [TYPOGRAPHY.md](TYPOGRAPHY.md) for fitting/roles and
+[STORY.md](STORY.md) for durable narrative semantics.
+
+The menu title is orange gradient ink with staggered halftone dots **clipped to
+individual live Gothic letters**, restrained print depth and a warm glow. It adds
+no replacement portrait, image generation or screen-wide print texture.
+Decorative menu captions are removed; meaningful controls remain.
 
 
 ## Reproduction
@@ -173,3 +229,73 @@ identity and the absence of the obsolete hero-mask assets/metadata.
 
 The source is user-supplied project artwork. No Inscryption image, audio,
 card frame, character model or proprietary game code is copied into this project.
+
+
+## Original-colour prints and album derivatives
+
+The photographed title uses the user's calm Morana expression, not a newly
+invented portrait. Its moving shade/light is title-only. The prologue is DOM
+kinetic typography over the same dimmed composition. The entrance reveals the
+existing sculpted life candles and meshes, not added candle illustrations.
+
+The room print post-process is **deleted**, including its depth-mask target,
+quantisation, desaturation, vignette and grain settings. Legacy saved filter
+fields are ignored. Independent entrance visibility remains; card and aunt
+materials retain their neutral source-colour handling. Stock still responds to
+physical lighting and event-only char/impact. No luminance key, illustration
+rim or screen-wide DOM veil replaces the removed filter.
+
+`TableContactAO.ts` adapts CastleMage's receiver-local AO principles: real
+receiver domains, no fallback ground and achromatic attenuation. The adapted
+MIT notice ships as `public/licenses/CastleMage-MIT.txt`. Its analytic footprints
+are bound only to the walnut top, follow moving/lifted/burning table cards and
+darken candle/resource feet locally. Holder/wax geometry also has local vertex
+contact shading. No screen-space tint or texture mask is added.
+
+`TableResources.ts` uses continuous asymmetrical bone shafts/knuckles, cortical
+pores, a hollow turned pewter bowl with rolled lip/chasing/patina, granular ash
+and torn cupped paper flakes. Both objects live on the table's left edge, not
+in a detached HUD. Hover/focus reveals exact native counts; the visible pile is
+bounded without truncating the actual resource. Eye mode hides chrome, **not
+these physical objects, card stock or game input**. Geometry/behaviour tests do
+not substitute for the user's visual assessment of craft and placement.
+
+`src/assets/card-thumbnails/` contains 201 album-only WebPs (11,348,542 bytes),
+created by `scripts/prepare-card-thumbnails.py`: EXIF-transposed RGB, Lanczos,
+bounded by 360×540, quality 88. No original is overwritten, resized or replaced.
+The album and archive use these eager covers; the first 24 owned/name-sorted
+covers are warmed while entering. Inspection and world-space card textures
+continue using `src/assets/cards/` originals. Derivatives are local project
+assets, not a runtime service or an additional artwork source.
+
+
+## A separate, enterable home and shop
+
+The new arrival is **not a picture substituted for the table**. `src/arrival/`
+contains its own disposable Babylon scene: a confined straight forest approach,
+a thick dormant portal behind the spawn, a curved ochre shingle roof, limewashed
+half-timbered house, actual hinged shop door, closed private upper stair,
+stocked shop and an accessible descending service stair behind the counter.
+Morana's portrait is never imported into this shop; she remains downstairs.
+
+CastleMage is pinned to `2aaa61c118c12517de25b0fac5d942411c67f0ef`:
+`ForestBatch.js` and `ForestGeometry.js` are attributed MIT geometry excerpts
+from `forestBatch.js` / `forestFlora.js`. Local bark, bough, fern, vine, sedge,
+moss, stone and oak textures ship in `public/arrival/castlemage/`; the full MIT
+notice ships beside the existing third-party notices. No CastleMage map,
+landmarks, enemies, quest state or interface is imported. The Алый Предел
+reference supplies cut masonry/paving and the held, layered-cloud dusk mood,
+not its red grass, castle or side content.
+
+The cottage is newly modelled stock: overlapping curved shingles, fluted/ringed
+joinery, separate window mullions/shutters/boxes, hollow lantern cages, forged
+door straps and rings, local ceramic glazes, wrapping herb labels and book
+covers/pages/bowed embossed spines. Those small canvases are authored locally;
+they do not alter or replace any original character/card art. Herb jars are
+set dressing, **not an invented potion mechanic or reward**.
+
+The HD / PSX 360p / PS1 1997 optical choices are confined to the arrival engine.
+Only the low-resolution modes create a quantisation/dither/scanline pass. It is
+disposed before the cellar's black/candle entrance. The table still has no
+room-wide print filter. Native walkthrough captures establish what was
+inspected, not the user's approval of the environment or table composition.

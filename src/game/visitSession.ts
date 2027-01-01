@@ -3,6 +3,7 @@ import { CombatEngine, type CombatSnapshot } from "./combatEngine";
 import { ENCOUNTERS } from "./enemies";
 import type { RunStorage } from "./runStorage";
 import { parseBattle } from "./combatStorage";
+import { advanceVisitStory, newVisitStory, parseVisitStory, storyCue, type VisitStoryProgress } from "./visitStory";
 import { mulberry32, shuffle, type ActionResult, type DeckEntry, type DrawPile, type EnemyDef, type SeededRandom } from "./types";
 
 export const VISIT_SAVE_KEY = "lacurada.aunt-visit.v1";
@@ -15,6 +16,7 @@ export interface VisitSnapshot {
   version: 1; rules: typeof VISIT_FORMAT.rules;
   seed: number; rngState: number; round: number; wins: number; losses: number; stage: VisitStage;
   owned: string[]; deck: string[]; battleDeck: DeckEntry[]; offered: string[]; combat: CombatSnapshot;
+  story: VisitStoryProgress;
 }
 const PATTERNS = [0, 1, 0, 2, 1, 3, 0, 4] as const;
 export const patternForRound = (round: number): number => PATTERNS[(round - 1) % PATTERNS.length];
@@ -53,7 +55,8 @@ export function parseVisit(value: unknown): VisitSnapshot | null {
   const validated=parseBattle(v.combat,v.battleDeck,auntOpponent(v.round).id,phase,MAX_DECK);
   if(!validated)return null;
   return structuredClone({...VISIT_FORMAT,seed:v.seed,rngState:v.rngState,round:v.round,wins:v.wins,losses:v.losses,stage:v.stage,
-    owned:[...v.owned],deck:[...v.deck],battleDeck:validated.deck,offered:[...v.offered],combat:validated.combat}) as VisitSnapshot;
+    owned:[...v.owned],deck:[...v.deck],battleDeck:validated.deck,offered:[...v.offered],combat:validated.combat,
+    story:parseVisitStory(v.story,v.round,ended)}) as VisitSnapshot;
 }
 export function readVisit(storage?:RunStorage): {visit:VisitSnapshot|null;issue?:"invalid"|"unavailable"} {
   try{
@@ -76,7 +79,7 @@ export class VisitSession {
   engine:CombatEngine;
   constructor(seed:number) {
     this.rng=mulberry32(seed);const deck=[...STARTER_IDS];
-    this.data={...VISIT_FORMAT,seed,round:1,wins:0,losses:0,stage:"welcome",owned:[...deck],deck:[...deck],battleDeck:deck.map(deckEntry),offered:[]};
+    this.data={...VISIT_FORMAT,seed,round:1,wins:0,losses:0,stage:"welcome",owned:[...deck],deck:[...deck],battleDeck:deck.map(deckEntry),offered:[],story:newVisitStory()};
     this.engine=new CombatEngine({deck:this.data.battleDeck,enemy:auntOpponent(1),openingHand:OPENING_HAND},this.rng);
   }
   static restore(visit:VisitSnapshot):VisitSession {
@@ -85,9 +88,16 @@ export class VisitSession {
     session.engine=CombatEngine.restore(combat,auntOpponent(data.round),session.rng);return session;
   }
   get stage():VisitStage{return this.data.stage;}
+  get storyCue(){return this.engine.started?storyCue(this.data.story,this.data.round):null;}
+  get hasPendingStory():boolean{return this.storyCue!==null;}
+  advanceStory(at:string,reply:string):boolean {
+    if(!this.engine.started)return false;
+    const next=advanceVisitStory(this.data.story,this.data.round,at,reply);if(!next)return false;
+    this.data.story=next;return true;
+  }
   snapshot():VisitSnapshot{return structuredClone({...this.data,rngState:this.rng.state,combat:this.engine.snapshot()});}
   begin():boolean {
-    if(!["welcome","between","complete"].includes(this.data.stage))return false;
+    if(!["welcome","between","complete"].includes(this.data.stage) || this.engine.started && this.hasPendingStory)return false;
     if(this.engine.started)this.data.round++;
     if(this.engine.started || this.data.deck.some((id,i)=>this.data.battleDeck[i]?.defId!==id) || this.data.deck.length!==this.data.battleDeck.length){
       this.data.battleDeck=this.data.deck.map(deckEntry);
@@ -110,7 +120,7 @@ export class VisitSession {
   bell():ActionResult{if(this.engine.drawPending)return{ok:false,events:[],reason:"Сначала возьми карту из одной из двух стопок."};return this.stage==="playing"?this.resolve({ok:true,events:this.engine.endPlayerTurn()}):this.closed();}
   private closed():ActionResult{return{ok:false,events:[],reason:"Эта партия уже завершена."};}
   claim(id:string):boolean {
-    if(this.stage!=="gift" || !this.data.offered.includes(id) || this.data.owned.includes(id))return false;
+    if(this.stage!=="gift" || this.hasPendingStory || !this.data.offered.includes(id) || this.data.owned.includes(id))return false;
     this.data.owned.push(id);this.data.deck.push(id);
     this.data.offered=[];this.data.stage=this.data.owned.length===COLLECTION_SIZE?"complete":"between";return true;
   }
@@ -118,11 +128,12 @@ export class VisitSession {
     if(this.stage==="playing" || ids.length<MIN_DECK || ids.length>MAX_DECK || new Set(ids).size!==ids.length || ids.some(id=>!this.data.owned.includes(id)))return false;
     this.data.deck=[...ids];return true;
   }
-  /** Start another visit/seed without ever deleting a collected illustration. */
-  newVisit(seed:number):void {
-    if(this.stage==="gift")return;
+  /** Restart day-one narrative at a fresh table; lifetime album/results stay. */
+  newVisit(seed:number):boolean {
+    if(this.stage==="gift" || (this.engine.phase==="won" || this.engine.phase==="lost") && this.hasPendingStory)return false;
     this.data.seed=seed>>>0;this.rng=mulberry32(this.data.seed);
     this.data.round=this.data.wins+this.data.losses+1;this.data.stage="playing";this.data.offered=[];this.data.battleDeck=this.data.deck.map(deckEntry);
-    this.engine=new CombatEngine({deck:this.data.battleDeck,enemy:auntOpponent(this.data.round)},this.rng);this.engine.startCombat();
+    this.data.story=newVisitStory(this.data.round);
+    this.engine=new CombatEngine({deck:this.data.battleDeck,enemy:auntOpponent(this.data.round),openingHand:OPENING_HAND},this.rng);this.engine.startCombat();return true;
   }
 }

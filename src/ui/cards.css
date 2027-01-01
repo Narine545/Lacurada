@@ -6,11 +6,10 @@
 .hand .hcard { flex: 0 0 calc((var(--hand-height) - 10px) * 2 / 3); height: auto; scroll-snap-align: center; }
 .card-leaf { position: absolute; inset: 0; display: block; overflow: hidden; isolation: isolate; outline: none; background: #020403; box-shadow: 0 10px 24px #000b; transform: rotate(var(--card-angle, 0deg)); transform-origin: 50% 94%; transition: transform .22s cubic-bezier(.2,.7,.2,1), outline-color .2s, box-shadow .2s, filter .2s; }
 .card-leaf::before { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: linear-gradient(0deg, #070b08fa, #070b08f2 12%, #070b08c9 24%, #070b0870 36%, transparent 58%); }
-.card-leaf::after { content: ""; position: absolute; inset: 0; z-index: 5; pointer-events: none; opacity: .035; background: url("../assets/print-grain.png"); mix-blend-mode: screen;  }
 .hand .hcard:hover .card-leaf, .hand .hcard:focus-visible .card-leaf { transform: translateY(-7px) rotate(0); outline-color: #e4d1a5; box-shadow: 1px 2px #73694d, 0 14px 28px #000b; }
 .hand .hcard.selected .card-leaf { transform: translateY(-7px) rotate(0); outline-color: #e0e5ac; box-shadow: 0 0 0 1px #d9e1ab77, 0 14px 28px #000b; }
 .hcard:focus-visible { outline-offset: 4px; z-index: 5; }.hcard.selected { z-index: 4; }.hcard:hover { z-index: 3; }.hcard:disabled { cursor: default; }
-.hcard.unplayable .card-leaf { filter: saturate(.84) brightness(.86); }.hcard.unplayable:hover .card-leaf, .hcard.unplayable.selected .card-leaf { filter: none; }
+.hcard.unplayable .card-leaf { filter:none; }.hcard.unplayable:hover .card-leaf, .hcard.unplayable.selected .card-leaf { filter: none; }
 .hart-wrap { position: absolute; inset: 0; display: block; overflow: hidden; pointer-events: none; z-index: 1; background: #020403; }
 .hart { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center; mask-image: none; -webkit-mask-image: none; }
 /* The two exceptional source formats keep the whole illustration as a
@@ -138,3 +137,7 @@
 /* One native button spans the convex union of the stable resting footprint
    and the full moving face. Babylon remains responsible for all visible stock. */
 .hand .hcard { overflow: visible; }
+
+/* Original-colour collection prints. Grain belongs to the room, not plates. */
+.collection-grid .card-leaf::after { display:none; }
+.collection-grid .hart { filter:none; opacity:1; }

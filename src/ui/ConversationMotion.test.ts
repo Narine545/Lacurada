@@ -2,7 +2,7 @@ import {describe,expect,it} from "vitest";
 import {speechRhythm,speechTone} from "./ConversationMotion";
 
 describe("a spoken, coloured line — not random coloured letters",()=>{
-  it("gives rules their intended warm/cold ink and keeps ordinary words cream",()=>{
+  it("keeps semantic hooks without overriding the selected palette",()=>{
     expect(speechTone("ЖЕРТВУ,")).toBe("blood");expect(speechTone("кровь")).toBe("blood");
     for(const word of["уголёк","бесплатный","подарок","чай."])expect(speechTone(word)).toBe("warm");
     for(const word of["кости","свечи","победишь","твои"])expect(speechTone(word)).toBe("cool");

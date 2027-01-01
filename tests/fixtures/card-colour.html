@@ -1,0 +1,23 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Original card material response</title><style>html,body{margin:0;width:100%;height:100%;background:#000;overflow:hidden}canvas{width:100%;height:100%;display:block}</style></head><body><canvas id="canvas"></canvas><script type="module">
+import {Engine} from '@babylonjs/core/Engines/engine';
+import {Scene} from '@babylonjs/core/scene';
+import {FreeCamera} from '@babylonjs/core/Cameras/freeCamera';
+import {Vector3} from '@babylonjs/core/Maths/math.vector';
+import {Color4} from '@babylonjs/core/Maths/math.color';
+import {CreatePlane} from '@babylonjs/core/Meshes/Builders/planeBuilder';
+import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial';
+import {DynamicTexture} from '@babylonjs/core/Materials/Textures/dynamicTexture';
+import {originalCardColour} from '/src/scene/cardColour.ts';
+const engine=new Engine(document.querySelector('canvas'),false),scene=new Scene(engine);
+scene.clearColor=new Color4(.2,.2,.2,1);scene.imageProcessingConfiguration.toneMappingEnabled=true;scene.imageProcessingConfiguration.exposure=1.18;
+const camera=new FreeCamera('eye',new Vector3(0,0,-5),scene);camera.setTarget(Vector3.Zero());
+const texture=new DynamicTexture('original RGB test print',{width:128,height:128},scene,false);
+const ctx=texture.getContext();ctx.fillStyle='#cc324e';ctx.fillRect(0,0,64,128);ctx.fillStyle='#175bba';ctx.fillRect(64,0,64,128);texture.update(false);
+for(const [x,printed]of[[-1.1,true],[1.1,false]]){
+  const mesh=CreatePlane(printed?'Original stock':'Room material',{width:1.8,height:2.7},scene);mesh.position.x=x;
+  const material=new StandardMaterial(mesh.name,scene);material.disableLighting=true;material.diffuseColor.set(0,0,0);material.emissiveColor.set(0,0,0);material.emissiveTexture=texture;
+  if(printed)originalCardColour(material);mesh.material=material;
+}
+let frames=0;engine.runRenderLoop(()=>{scene.render();frames++;});
+window.__colourCheck={scene,engine,get ready(){return frames>4 && scene.isReady();},exposure(value){engine.stopRenderLoop();scene.imageProcessingConfiguration.exposure=value;scene.render();}};
+</script></body></html>

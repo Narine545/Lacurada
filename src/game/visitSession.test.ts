@@ -4,6 +4,8 @@ import { ENCOUNTERS } from "./enemies";
 import { RUN_SAVE_KEY, type RunSnapshot } from "./runStorage";
 import { mulberry32 } from "./types";
 import { VisitSession, COLLECTION_SIZE, MAX_DECK, VISIT_SAVE_KEY, VISIT_RECOVERY_KEY, auntOpponent, giftChoices, parseVisit, patternForRound, readVisit, writeVisit } from "./visitSession";
+import {readStoryPart} from "../../tests/support/visit-story";
+import {visitCalendar} from "./visitStory";
 import { planTurn } from "../../tests/support/reader";
 
 const checked=(visit:VisitSession)=>{const snapshot=visit.snapshot();expect(parseVisit(snapshot)).toEqual(snapshot);return snapshot;};
@@ -16,7 +18,7 @@ function win(visit:VisitSession):void {
       expect(result.ok).toBe(true);checked(visit);
     }
   }
-  expect(visit.stage).toBe("gift");
+  expect(visit.stage).toBe("gift");readStoryPart(visit);
 }
 const memory=()=>{const values=new Map<string,string>();return{values,getItem:(key:string)=>values.get(key)??null,setItem:(key:string,value:string)=>{values.set(key,value);}};};
 
@@ -50,7 +52,7 @@ describe("an aunt's table and a permanent collection",()=>{
     const visit=new VisitSession(4242);win(visit);visit.claim(visit.snapshot().offered[0]);visit.begin();const owned=checked(visit).owned;
     for(let turn=0;turn<20 && visit.stage==="playing";turn++){if(visit.engine.drawPending)visit.draw("side");visit.bell();}
     const lost=checked(visit);expect(lost.stage).toBe("between");expect(lost.losses).toBe(1);expect(lost.owned).toEqual(owned);
-    const restored=VisitSession.restore(lost);restored.newVisit(0);const restarted=checked(restored);expect(restarted.seed).toBe(0);expect(restarted.owned).toEqual(owned);expect(restarted.wins).toBe(1);expect(restarted.losses).toBe(1);
+    const restored=VisitSession.restore(lost);readStoryPart(restored);expect(restored.newVisit(0)).toBe(true);const restarted=checked(restored);expect(restarted.seed).toBe(0);expect(restarted.owned).toEqual(owned);expect(restarted.wins).toBe(1);expect(restarted.losses).toBe(1);
   });
   it("edits the next deck only between matches, with no sixteen-card gift cutoff",()=>{
     const visit=new VisitSession(4242);expect(visit.setDeck([...STARTER_IDS].reverse())).toBe(true);
@@ -65,14 +67,27 @@ describe("an aunt's table and a permanent collection",()=>{
       const state={...base,round:size-STARTER_IDS.length+1,wins:size-STARTER_IDS.length+1,owned,deck:[...owned],offered:[last,...extra.slice(size-STARTER_IDS.length+1,size-STARTER_IDS.length+3)].slice(0,201-size)};
       // Use a real battle with this round's authored pattern and a valid win.
       state.combat={...state.combat,enemyId:auntOpponent(state.round).id};
-      expect(parseVisit(state)).not.toBeNull();const visit=VisitSession.restore(state);
+      expect(parseVisit(state)).not.toBeNull();const visit=VisitSession.restore(state);readStoryPart(visit);
       expect(visit.claim(last)).toBe(true);expect(checked(visit).deck).toEqual([...owned,last]);
       expect(visit.begin()).toBe(true);const next=checked(visit);expect(next.battleDeck).toHaveLength(size+1);expect(next.combat.drawPile).toHaveLength(size-2);
       expect(VisitSession.restore(next).snapshot()).toEqual(next);
     }
   });
+  it("a confirmed New Game replays the authored story from day one without erasing lifetime results, deck or gifts",()=>{
+    const visit=new VisitSession(4242);win(visit);const gift=visit.snapshot().offered[0];expect(visit.claim(gift)).toBe(true);
+    const before=checked(visit);expect(before.story.trail.length).toBeGreaterThan(0);
+    expect(visit.newVisit(0)).toBe(true);const fresh=checked(visit);
+    expect(fresh.story).toEqual({version:1,firstRound:fresh.round,trail:[]});
+    expect(fresh.owned).toEqual(before.owned);expect(fresh.deck).toEqual(before.deck);expect([fresh.wins,fresh.losses]).toEqual([before.wins,before.losses]);
+    expect(visit.storyCue?.id).toBe("potion.question");expect(visit.storyCue?.part).toBe(0);
+    const restored=VisitSession.restore(fresh);expect(restored.storyCue?.id).toBe("potion.question");expect(restored.snapshot()).toEqual(fresh);
+    const cue=restored.storyCue!;expect(restored.advanceStory(cue.id,"next")).toBe(true);
+    const checkpoint=checked(restored);expect({...checkpoint,story:fresh.story}).toEqual(fresh);
+    expect(VisitSession.restore(checkpoint).storyCue?.id).toBe("potion.rhetorical");
+    expect(visitCalendar(fresh.round,fresh.story.firstRound)).toEqual({day:1,match:1,lastMatch:false});
+  });
   it("never forgets an unclaimed win on a restart request",()=>{
-    const visit=new VisitSession(4242);win(visit);const before=checked(visit);visit.newVisit(13);expect(visit.snapshot()).toEqual(before);
+    const visit=new VisitSession(4242);win(visit);const before=checked(visit);expect(visit.newVisit(13)).toBe(false);expect(visit.snapshot()).toEqual(before);
   });
   it("rejects corrupt album, gifts, counters, deck ownership and battle conservation",()=>{
     const visit=new VisitSession(4242);visit.begin();const save=checked(visit);
@@ -87,4 +102,29 @@ describe("an aunt's table and a permanent collection",()=>{
     const blocked={getItem:()=>{throw new Error("blocked");},setItem:()=>{throw new Error("quota");}};
     expect(readVisit(blocked).issue).toBe("unavailable");expect(writeVisit(snapshot,blocked)).toBe(false);
   });
+  it("reading a branch never touches combat, draws, the seed or RNG; an early win waits for that part",()=>{
+    const visit=new VisitSession(4242);visit.begin();const before=visit.snapshot();
+    const cue=visit.storyCue!;expect(visit.advanceStory(cue.id,"next")).toBe(true);
+    const read=checked(visit);expect({...read,story:before.story}).toEqual(before);
+    expect(visit.advanceStory(cue.id,"next")).toBe(false);expect(checked(visit)).toEqual(read);
+    for(let turn=0;turn<20 && visit.stage==="playing";turn++){
+      const s=visit.snapshot();for(const a of planTurn({...s,depthIndex:patternForRound(s.round)} as unknown as RunSnapshot)){
+        if(a.type==="play")visit.play(a.uid,a.lane,a.sacrifices);else if(a.type==="draw")visit.draw(a.pile);else visit.bell();
+      }
+    }
+    const won=checked(visit);expect(won.stage).toBe("gift");expect(visit.hasPendingStory).toBe(true);
+    expect(visit.claim(won.offered[0])).toBe(false);expect(visit.begin()).toBe(false);expect(visit.newVisit(77)).toBe(false);expect(checked(visit)).toEqual(won);
+    readStoryPart(visit);expect(visit.hasPendingStory).toBe(false);expect(visit.claim(won.offered[0])).toBe(true);expect(visit.begin()).toBe(true);
+    expect(visit.storyCue?.part).toBe(1);expect(checked(visit).owned).toEqual([...won.owned,won.offered[0]]);
+  });
+  it("adopts an old collection without wiping it or consuming a pending gift",()=>{
+    const visit=new VisitSession(4242);win(visit);const snapshot=visit.snapshot();
+    const {story:_,...legacy}=snapshot;const adopted=parseVisit(legacy)!;
+    expect(adopted.story).toEqual({version:1,firstRound:2,trail:[]});expect({...adopted,story:snapshot.story}).toEqual(snapshot);
+    const restored=VisitSession.restore(adopted);expect(restored.hasPendingStory).toBe(false);expect(restored.claim(adopted.offered[1])).toBe(true);
+    expect(restored.begin()).toBe(true);expect(restored.storyCue?.id).toBe("potion.question");expect(restored.snapshot().round).toBe(2);
+    const broken=parseVisit({...snapshot,story:{version:1,firstRound:1,trail:[{at:"mages.just-live",reply:"thinking"}]}})!;
+    expect(broken.owned).toEqual(snapshot.owned);expect(broken.offered).toEqual(snapshot.offered);expect(broken.combat).toEqual(snapshot.combat);expect(broken.story.firstRound).toBe(2);
+  });
+
 });

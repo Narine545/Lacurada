@@ -8,6 +8,7 @@ import { newRunSeed } from "./runStorage";
 import { VisitSession, readVisit, writeVisit, patternForRound } from "./visitSession";
 import type { ActionResult, DrawPile, GameEvent } from "./types";
 import { VisitIntro } from "./visitIntro";
+import type { AuntExpression } from "../scene/AuntPortraitComposition";
 
 /** A visit, not an eight-boss descent. The old director/opponents are retained
  * in their files; production boots this domestic conversation/album loop. */
@@ -19,51 +20,92 @@ export class VisitGame {
   private sacrifices: number[] = [];
   private busy = true;
   private placing = false;
+  private introSpeaking=false;
   private generation = 0;
   private disposed = false;
+  private suspended = false;
   private abort = new AbortController();
-  constructor(private table:TableScene,private audio:DungeonSynth) {
+  constructor(private table:TableScene,private audio:DungeonSynth,private onMainMenu?:()=>void) {
     this.hud=new Hud({
       onPhysicalDeal:(uid,pile,index)=>table.dealCard(uid,pile,index),onPhysicalPlay:(uid,lane)=>table.playHeldCard(uid,lane),onPhysicalClear:()=>table.clearCardMotion(),
       onPhysicalBoardEvent:event=>table.animateBoardEvent(event),
       onHandChanged:cards=>table.setHand(cards),onHandHover:(uid,x,y)=>table.setHandHover(uid,x,y),onHandCardVisible:(uid,visible)=>table.setHandCardVisible(uid,visible),
       onAudioMix:mix=>audio.setLevels(mix),
+      canOpenMainMenu:()=>!this.busy && !this.disposed,
+      onMainMenu:onMainMenu?()=>{if(this.suspendToMenu())onMainMenu();}:undefined,
       onAuntExpression:expression=>table.setAuntExpression(expression),
+      onStoryReply:(at,reply)=>this.storyReply(at,reply),
+      onOverlayOpened:()=>{this.introSpeaking=false;},
+      onResourcesChanged:(bones,ash)=>this.table.setResources(bones,ash),
       onBoardChanged:(frame,uid,sacrifices,valid,bloodPrice)=>table.setBoard(frame,uid,sacrifices,valid,bloodPrice),onBoardCardVisible:(uid,visible)=>table.setBoardCardVisible(uid,visible),
-      onTableView:view=>{if(!this.busy)table.setView(view);},onCancelSelection:()=>this.cancelSelection(),
+      onTableView:view=>{if(!this.busy && !this.suspended){table.setView(view);if(view==="seated" && this.visit.hasPendingStory && this.presentStory())this.hud.focusVisitStory();}},onCancelSelection:()=>this.cancelSelection(),
       onCardClick:uid=>this.onCardClicked(uid),onSacrifice:uid=>this.onSacrifice(uid),onPlace:lane=>this.onPlace(lane),
       onDraw:pile=>void this.act(()=>this.visit.draw(pile)),onEndTurn:()=>void this.bell(),onMusicToggle:()=>this.toggleMusic(),
       onHelp:()=>this.hud.showHelp(),onDeck:()=>this.openAlbum(),onCollection:()=>this.openAlbum(),onAuntTalk:()=>this.talk(),
       onGraveyard:()=>this.hud.showDeck(this.visit.engine.graveyard,"Карты, сыгранные в этой партии"),
-      onRestart:()=>{if(!this.busy)this.hud.confirmRestart(this.visit.snapshot().seed,seed=>void this.restart(seed));},
-      onOverlayClosed:()=>queueMicrotask(()=>{if(!this.disposed && !this.busy && !this.hud.hasOverlay && this.visit.stage!=="playing")this.present();}),
+      onRestart:()=>{if(!this.busy && !this.suspended && !this.disposed)this.hud.confirmRestart(newRunSeed(this.visit.snapshot().seed),seed=>void this.restart(seed));},
+      onOverlayClosed:()=>queueMicrotask(()=>{if(!this.disposed && !this.busy && !this.suspended && !this.hud.hasOverlay)this.present();}),
     });
     window.addEventListener("keydown",event=>this.key(event),{signal:this.abort.signal});
   }
   setTableProjection(projection:TableProjection):void {if(!this.disposed)this.hud.setTableProjection(projection);}
-  async start(reveal?:()=>Promise<void>):Promise<void> {
+  get hasPendingGift():boolean {return this.visit.stage==="gift";}
+  get hasPendingStory():boolean {return this.visit.stage!=="playing" && this.visit.hasPendingStory;}
+  /** Choose the initial menu action after hydration, but before the room or a
+   * native conversation dialog is revealed. This also works during cold boot. */
+  async start(reveal?:()=>Promise<void>,entry?:()=>Promise<number|undefined>):Promise<void> {
     const read=readVisit();if(read.visit)this.visit=VisitSession.restore(read.visit);
     this.audio.setMuted(true);this.hud.setMusicMuted(true);this.hud.clearLog();
     this.table.setDepth("В гостях у тёти",String(this.visit.snapshot().round),false);
-    this.sync(true);this.hud.setHint("");await this.table.spawnEnemy(this.visit.engine.enemyDef);await reveal?.();if(this.disposed)return;
+    this.sync(true);this.hud.setHint("");await this.table.spawnEnemy(this.visit.engine.enemyDef);
+    const seed=await entry?.();if(this.disposed)return;
+    if(seed!==undefined)this.resetVisit(seed,true);
+    await reveal?.();if(this.disposed)return;
     this.busy=false;this.sync(true);this.checkpoint();
     if(read.issue==="invalid")this.hud.log("Не удалось прочесть коллекцию. Исходная запись сохранена отдельно для восстановления.","sys");
     if(read.issue==="unavailable")this.hud.log("Хранилище недоступно. Партия и коллекция пока живут только в этой вкладке.","bad");
-    this.present();
     if(this.visit.stage==="playing")this.introduce();
+    this.present();
+  }
+  private suspendToMenu():boolean {
+    if(this.busy || this.disposed || this.suspended)return false;
+    this.suspended=true;this.introSpeaking=false;this.hud.hideVisitStory();this.hud.hideAuntLine();this.hud.hideOverlays();this.hud.hideTooltip();this.table.setHandHover(null);
+    this.table.setInteraction(true,this.visit.engine.drawPending);return true;
+  }
+  resumeFromMenu():void {
+    if(this.disposed || !this.suspended)return;
+    this.suspended=false;this.sync();this.introduce();this.present();
   }
   private checkpoint():void {const snapshot=this.visit.snapshot();this.hud.setRunInfo(snapshot.seed,writeVisit(snapshot));}
   private sync(instant=false):void {
     if(this.disposed)return;const e=this.visit.engine,s=this.visit.snapshot();
     if(!this.busy || s.stage!=="playing")this.placing=s.stage==="playing" && this.selected!==null;
-    this.table.setInteraction(this.busy || s.stage!=="playing",e.drawPending);
+    this.table.setInteraction(this.suspended || this.busy || s.stage!=="playing",e.drawPending);
     this.table.setPlacementMode(this.placing);this.table.setPiles(e.drawPile.length,e.sideRemaining);this.table.setScale(e.scale);
     this.hud.sync(e,{placing:this.placing,depth:DEPTHS[patternForRound(s.round)],selectedUid:this.selected,sacrifices:this.sacrifices,
       busy:this.busy || s.stage!=="playing",deckTotal:s.battleDeck.length,teeth:0,instantHand:instant});
     if(s.stage==="welcome")this.hud.renderBoard({playerBoard:[null,null,null,null],enemyBoard:[null,null,null,null],queue:[null,null,null,null],bones:0,scale:0});
     this.hud.setVisitInfo(s);this.audio.intensity=.23+(s.stage==="playing"?.12:0);
   }
+  private presentStory():boolean {
+    if(this.disposed || this.suspended || this.hud.hasOverlay)return false;
+    const beat=this.visit.storyCue;
+    if(!beat){this.hud.hideVisitStory();return false;}
+    // The first conversation follows the hands-on rules, never replaces the
+    // last draw instruction halfway through. At a finished match no tutorial
+    // action can be awaited, so the unread plot is presented before the result.
+    if(this.visit.stage==="playing" && this.visit.snapshot().round===this.visit.snapshot().story.firstRound && (!this.intro.finished || this.introSpeaking))return false;
+    if(this.visit.stage!=="playing")this.table.setView("seated");
+    this.introSpeaking=false;this.hud.showVisitStory(beat);return true;
+  }
+  private storyReply(at:string,reply:string):boolean {
+    if(this.disposed || this.suspended || this.hud.hasOverlay || !this.visit.advanceStory(at,reply))return false;
+    this.checkpoint(); // Choice before presentation, with the exact combat RNG.
+    if(this.busy)this.presentStory();else this.present();return true;
+  }
   private present():void {
+    if(this.disposed || this.suspended || this.hud.hasOverlay)return;
+    if(this.presentStory())return;
     const s=this.visit.snapshot();
     if(s.stage==="welcome")this.hud.showAuntConversation(s,()=>void this.begin(),()=>this.openAlbum(),true);
     else if(s.stage==="gift")this.hud.showVisitGift(s,id=>{
@@ -71,39 +113,66 @@ export class VisitGame {
       this.checkpoint();this.audio.reward();this.hud.hideOverlays();this.sync(true);this.present();
     });
     else if(s.stage==="between" || s.stage==="complete")this.hud.showVisitBetween(s,()=>void this.begin(),()=>this.openAlbum());
-    else this.hint();
+    else {if(!this.introSpeaking)this.table.setAuntExpression("crossed");this.hint();}
   }
   private talk():void {
-    if(this.busy)return;const s=this.visit.snapshot();
+    if(this.busy || this.suspended)return;
+    if(this.visit.hasPendingStory)this.table.setView("seated");
+    if(this.presentStory()){this.hud.focusVisitStory();return;}
+    const s=this.visit.snapshot();
     this.hud.showAuntConversation(s,()=>{if(s.stage==="welcome")void this.begin();},()=>this.openAlbum(),s.stage==="welcome");
   }
   private openAlbum():void {
-    if(this.busy)return;
+    if(this.busy || this.suspended)return;
     const back=this.visit.stage==="playing"?undefined:()=>this.present();
     this.hud.showCollection(this.visit.snapshot(),ids=>{if(!this.visit.setDeck(ids))return false;this.checkpoint();this.sync(true);return true;},back);
   }
   private async begin():Promise<void> {
-    if(this.busy || !["welcome","between","complete"].includes(this.visit.stage))return;
+    if(this.busy || !["welcome","between","complete"].includes(this.visit.stage) || this.visit.engine.started && this.visit.hasPendingStory)return;
     const generation=++this.generation;this.busy=true;this.selected=null;this.sacrifices=[];this.hud.clearHandInstant();this.hud.hideOverlays();
     if(!this.visit.begin()){this.busy=false;return;}
     this.checkpoint();this.table.setDepth("В гостях у тёти",String(this.visit.snapshot().round),false);this.sync();this.audio.draw();
     await this.hud.whenHandSettled();if(this.disposed || generation!==this.generation)return;
     this.busy=false;this.sync();this.hint();
-    if(!this.introduce() && this.visit.snapshot().round>1)this.hud.auntSays("Начинай. Посмотрим, что ты задумал.");
+    const introduced=this.introduce();
+    if(!this.presentStory() && !introduced && this.visit.snapshot().round>1)this.hud.auntSays("Начинай. Посмотрим, что ты задумал.","crossedReply");
+  }
+  /** Menu resets are instantaneous behind the opaque entrance. Never wait for
+   * a deal animation while the hidden table's render loop is paused. */
+  startNewGame(seed=newRunSeed(this.visit.snapshot().seed)):boolean {
+    if(this.disposed || this.busy)return false;
+    return this.resetVisit(seed,true);
+  }
+  private resetVisit(seed:number,instant:boolean):boolean {
+    // Refusal is checked BEFORE clearing any presentation or saved selection.
+    // The already-won offer must be claimed, never discarded or auto-selected.
+    if(!this.visit.newVisit(seed))return false;
+    this.generation++;this.selected=null;this.sacrifices=[];this.placing=false;this.intro=new VisitIntro();this.intro.reset();this.introSpeaking=false;
+    this.hud.hideVisitStory();this.hud.hideAuntLine();
+    this.hud.clearHandInstant();this.hud.hideOverlays();this.hud.hideTooltip();this.hud.clearLog();this.table.setHandHover(null);
+    this.table.setView("seated");this.table.setAuntExpression("crossed");
+    this.table.setDepth("В гостях у тёти",String(this.visit.snapshot().round),false);this.sync(instant);this.checkpoint();return true;
   }
   private async restart(seed:number):Promise<void> {
-    const generation=++this.generation;this.busy=true;this.selected=null;this.sacrifices=[];this.hud.clearHandInstant();this.hud.hideOverlays();
-    this.visit.newVisit(seed);this.checkpoint();this.table.setDepth("В гостях у тёти",String(this.visit.snapshot().round),false);this.sync();
+    if(this.busy || this.disposed || this.suspended)return;
+    this.busy=true;
+    if(!this.resetVisit(seed,false)){this.busy=false;this.present();return;}
+    const generation=this.generation;
     await this.hud.whenHandSettled();if(this.disposed || generation!==this.generation)return;
-    this.busy=false;this.sync();this.hint();this.hud.auntSays("Начнём с чистого стола. Твои карты, конечно, остаются у тебя.");
+    this.busy=false;this.sync();this.hint();
+    if(!this.presentStory() && !this.introduce())this.hud.auntSays("Начнём с чистого стола. Твои карты, конечно, остаются у тебя.","crossedReply");
   }
-  private canAct():boolean {return !this.busy && !this.disposed && !this.hud.hasOverlay && this.visit.stage==="playing" && this.visit.engine.phase==="player";}
+  private canAct():boolean {return !this.busy && !this.disposed && !this.suspended && !this.hud.hasOverlay && this.visit.stage==="playing" && this.visit.engine.phase==="player";}
   private reject(message:string):void {this.audio.error();this.hud.setHint(message);}
   private introduce():boolean {
-    const s=this.visit.snapshot();if(this.busy || s.stage!=="playing" || s.wins>0 || s.round!==1)return false;
+    const s=this.visit.snapshot();if(this.busy || s.stage!=="playing" || s.round!==s.story.firstRound)return false;
     const e=this.visit.engine,card=e.hand.find(c=>c.uid===this.selected);
     const text=this.intro.next({turn:e.turn,drawPending:e.drawPending,board:e.playerBoard.flatMap(u=>u?[u.defId]:[]),selected:card?cardDef(card.defId):null,blood:e.bloodValue(this.sacrifices)});
-    if(text)this.hud.auntSays(text,"explain");return !!text;
+    if(text){
+      this.introSpeaking=true;const generation=this.generation;
+      this.hud.auntSays(text,"explain",()=>{if(!this.disposed && generation===this.generation){this.introSpeaking=false;this.presentStory();}});
+    }
+    return !!text;
   }
   private hint():void {this.hud.setHint("");}
   onCardClicked(uid:number):void {
@@ -140,9 +209,15 @@ export class VisitGame {
     if(this.visit.stage!=="playing"){if(this.visit.engine.phase==="won")this.audio.victory();this.present();return;}
     this.hint();
     const introduced=this.introduce();
-    if(!introduced && result.events.some(e=>e.type==="turnStart") && (this.visit.engine.turn+this.visit.snapshot().round)%3===0){
-      const lines=["Ты всё-таки умеешь удивлять. В прошлый раз ход был совсем другой.","Не торопись. Я никуда не спешу.","Эту карту я помню ещё с тех времён, когда ты до стола еле доставал.","Чай, кажется, уже можно пить. Но сначала закончим ход."];
-      this.hud.auntSays(lines[(this.visit.engine.turn+this.visit.snapshot().round)%lines.length]);
+    const telling=this.presentStory();
+    if(!introduced && !telling && !this.visit.hasPendingStory && result.events.some(e=>e.type==="turnStart") && (this.visit.engine.turn+this.visit.snapshot().round)%3===0){
+      const lines:{text:string;expression:AuntExpression}[]=[
+        {text:"Ты всё-таки умеешь удивлять. В прошлый раз ход был совсем другой.",expression:"crossedReply"},
+        {text:"Не торопись. Я никуда не спешу.",expression:"relaxed"},
+        {text:"Эту карту я помню ещё с тех времён, когда ты до стола еле доставал.",expression:"dreamy"},
+        {text:"Чай, кажется, уже можно пить. Но сначала закончим ход.",expression:"amused"},
+      ];
+      const line=lines[(this.visit.engine.turn+this.visit.snapshot().round)%lines.length];this.hud.auntSays(line.text,line.expression);
     }
   }
   private async events(events:GameEvent[],generation:number):Promise<void> {
@@ -161,7 +236,7 @@ export class VisitGame {
     if(!this.canAct())return;this.selected=null;this.sacrifices=[];this.table.setHandHover(null);this.hud.hideTooltip();this.sync();this.table.setView(this.visit.engine.drawPending?"decks":"seated");this.hint();
   }
   private key(event:KeyboardEvent):void {
-    if(event.repeat || event.ctrlKey || event.metaKey || event.altKey || this.hud.hasOverlay || document.body.classList.contains("inspecting") || (event.target as HTMLElement)?.closest("input,select,textarea,[contenteditable=true]"))return;
+    if(event.defaultPrevented || this.suspended || document.body.classList.contains("frontend-active") || event.repeat || event.ctrlKey || event.metaKey || event.altKey || this.hud.hasOverlay || (event.target as HTMLElement)?.closest("input,select,textarea,[contenteditable=true]"))return;
     const key=event.key.toLowerCase();if(key==="m" || key==="ь"){this.toggleMusic();return;}
     if(!this.canAct())return;
     if(key==="h" || key==="р"){this.hud.showHelp();return;}

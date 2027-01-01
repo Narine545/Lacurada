@@ -1,0 +1,51 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Authored first-day conversation fixture</title><style>#scene-stage{background-size:cover!important;background-position:center!important}#renderCanvas{background:none!important}.hand .hcard[data-texture-ready=true] .hart-wrap,.hand .hcard[data-texture-ready=true] .card-heading,.hand .hcard[data-texture-ready=true] .card-copy,.hand .hcard[data-texture-ready=true] .card-bottom{opacity:1!important}.fixture-notice{position:fixed;bottom:50px;right:20px;color:#b7a386;font:10px monospace;pointer-events:none;z-index:1}</style></head><body><div id="app"><div id="scene-stage"><canvas id="renderCanvas"></canvas></div><div id="hud"></div><div id="overlays"></div><div id="tooltip" class="hidden"></div><div id="floaters"></div><span class="fixture-notice">DOM / rules fixture · no rendered 3D table</span></div><script type="module">
+// The real director, rules, save, floating typography and native input. Physical
+// 3D/audio are stubbed; field/piles use the actual camera projection math. The
+// still photograph is ONLY a legibility backdrop, not full-scene acceptance.
+import '/src/style.css';
+import {VisitGame} from '/src/game/VisitGame.ts';
+import {VisitSession,readVisit,writeVisit,patternForRound} from '/src/game/visitSession.ts';
+import {readStoryPart} from '/tests/support/visit-story.ts';
+import {storyBeat} from '/src/game/visitStory.ts';
+import {FrontDoor} from '/src/ui/FrontDoor.ts';
+import {savePreferences,readPreferences} from '/src/preferences.ts';
+import {AUNT_PORTRAITS} from '/src/scene/AuntPortrait.ts';
+import {BOARD_CORNERS,PILE_POSITIONS,PILE_ANGLES,PILE_TOP,PILE_SIZE,SCALE_PLAQUE,BELL_AREA,tableCameraPose} from '/src/scene/tableLayout.ts';
+import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector';
+import {planTurn} from '/tests/support/reader.ts';
+const query=new URLSearchParams(location.search),reduced=!query.has('motion');
+savePreferences({...readPreferences(),reducedMotion:reduced});
+if(!query.has('tutorial'))localStorage.setItem('lacurada.aunt-introduction.v1',JSON.stringify({complete:true}));
+let visit=readVisit().visit;
+if(!visit){
+  const session=new VisitSession(4242);session.begin();
+  const lose=()=>{for(let i=0;i<20 && session.stage==='playing';i++){if(session.engine.drawPending)session.draw('side');session.bell();}};
+  for(let part=1;part<Math.min(3,Number(query.get('part')??1));part++){lose();readStoryPart(session);if(!session.begin())throw new Error('Could not prepare preceding authored part');}
+  if(query.get('outcome')==='lost')lose();
+  visit=session.snapshot();writeVisit(visit);
+}
+let game,front,hand=[],view='seated',expression='calm',projectQueued=false;
+const noop=()=>{},settled=async()=>{};
+function project(){
+  projectQueued=false;if(!game)return;
+  const w=innerWidth,h=innerHeight,pose=tableCameraPose(w,h,view),matrix=Matrix.LookAtLH(new Vector3(...pose.position),new Vector3(...pose.target),Vector3.Up()).multiply(Matrix.PerspectiveFovLH(pose.fov,w/h,.08,60));
+  const point=p=>{const v=Vector3.TransformCoordinates(new Vector3(...p),matrix);return{x:(v.x*.5+.5)*w,y:(-v.y*.5+.5)*h};};
+  const plaque=p=>[[p.x+p.width/2,p.y,p.z-p.depth/2],[p.x-p.width/2,p.y,p.z-p.depth/2],[p.x-p.width/2,p.y,p.z+p.depth/2],[p.x+p.width/2,p.y,p.z+p.depth/2]].map(point);
+  const pile=key=>{const [x,y,z]=PILE_POSITIONS[key],angle=PILE_ANGLES[key];return [[PILE_SIZE.width/2,PILE_TOP,-PILE_SIZE.depth/2],[-PILE_SIZE.width/2,PILE_TOP,-PILE_SIZE.depth/2],[-PILE_SIZE.width/2,PILE_TOP,PILE_SIZE.depth/2],[PILE_SIZE.width/2,PILE_TOP,PILE_SIZE.depth/2]].map(([a,b,c])=>point([x+a*Math.cos(angle)+c*Math.sin(angle),y+b,z-a*Math.sin(angle)+c*Math.cos(angle)]));};
+  const ch=Math.min(360,Math.max(200,h*.42),w*.68),cw=ch*2/3,gap=Math.min(cw*.65,Math.max(12,(w*.85-cw)/Math.max(1,hand.length-1))),total=cw+gap*Math.max(0,hand.length-1);
+  const leaves=hand.map((c,i)=>{const x=(w-total)/2+i*gap,y=h-ch*.78+Math.abs(i-(hand.length-1)/2)*7,face=[{x,y},{x:x+cw,y},{x:x+cw,y:y+ch},{x,y:y+ch}];return{uid:c.uid,hit:face,face,textureReady:true,raised:c.selected,selected:c.selected,order:i};});
+  game.setTableProjection({board:BOARD_CORNERS.map(point),piles:{main:pile('main'),side:pile('side')},scale:plaque(SCALE_PLAQUE),bell:plaque(BELL_AREA),opponent:point([0,2.13,-5.7]),hand:leaves,cards:[],view,boardReady:false});
+}
+const queue=()=>{if(!projectQueued){projectQueued=true;requestAnimationFrame(project);}};
+const table=new Proxy({
+  engine:{getRenderingCanvas:()=>document.querySelector('canvas')},
+  setHand(cards){hand=cards;queue();},setView(next){view=next;queue();},
+  setAuntExpression(next){expression=next;document.querySelector('#scene-stage').style.backgroundImage=`url('${AUNT_PORTRAITS[next]}')`;},
+},{get:(o,k)=>k in o?o[k]:['dealCard','playHeldCard','animateBoardEvent','spawnEnemy','whenViewSettled'].includes(k)?settled:noop});
+const audio=new Proxy({muted:true,intensity:0,setMuted(value){this.muted=value;}},{get:(o,k)=>k in o?o[k]:noop});
+game=new VisitGame(table,audio,()=>front.showMenu(true));await game.start();
+front=new FrontDoor({enter:async()=>{await front.hide();game.resumeFromMenu();queue();},newGame:async()=>{if(game.startNewGame(777)){await front.hide();game.resumeFromMenu();queue();}},onMix:noop,hasVisit:()=>true,hasPendingGift:()=>game.hasPendingGift,hasPendingStory:()=>game.hasPendingStory});
+await front.hide();await document.fonts.ready;document.body.classList.add('ready');project();
+addEventListener('resize',queue);
+window.__storyCheck={ready:true,game,saved:()=>readVisit().visit,cue:()=>storyBeat(readVisit().visit.story),get expression(){return expression;},actions:()=>{const s=readVisit().visit;return planTurn({...s,depthIndex:patternForRound(s.round)});}};
+</script></body></html>

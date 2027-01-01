@@ -23,6 +23,7 @@ export interface CameraPose { position: [number, number, number]; target: [numbe
 export interface BoardCardProjection {uid:number;row:"queue"|"enemy"|"player";lane:number;face:Quad;airborne:boolean}
 export interface TableProjection {
   board: Quad; piles: Record<DrawPile, Quad>; scale: Quad; bell: Quad;
+  resources?:{bones:Quad;ash:Quad};
   opponent: Point; hand: HandCardProjection[]; cards?:BoardCardProjection[]; view: TableView; boardReady?: boolean;
 }
 export function tableCameraPose(width: number, height: number, view: TableView): CameraPose {

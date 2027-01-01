@@ -1,7 +1,5 @@
 import type { Scene } from "@babylonjs/core/scene";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
-import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
-import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { TweenManager } from "./tween";
@@ -16,14 +14,16 @@ import { textureFromCanvas } from "./RitualChamber";
 import { boardPoint, laneRect, BOARD_SIZE, type BoardCardProjection } from "./tableLayout";
 import type { Point, Quad } from "../ui/projective";
 import { canvas } from "./textures";
+import { originalCardColour } from "./cardColour";
 import { CardSurfaceEffects } from "./CardSurfaceEffects";
 import { CardEmbers } from "./CardEmbers";
 import { airbornePose, strikePose, smoothStep } from "./cardPresentation";
+import type {PaperContact} from "./TableContactAO";
 
 type Row="queue"|"enemy"|"player";
 interface Leaf {
   mesh:Mesh;material:StandardMaterial;print:HeldCardTexture;fx:CardSurfaceEffects;
-  shadow:Mesh;shadowMaterial:StandardMaterial;unit:BoardUnit;row:Row;lane:number;
+  unit:BoardUnit;row:Row;lane:number;
   home:Vector3;width:number;depth:number;born:number;airborne:boolean;animating:boolean;
   printSignature:string;hidden:boolean;ready:boolean;
 }
@@ -38,12 +38,11 @@ export class TableBoard {
   private inkContext;
   private inkSignature="";
   private motionTags=new Set<string>();
-  private shadowTexture:DynamicTexture;
   private embers:CardEmbers;
   private time=0;
   private reduced=false;
   private generation=0;
-  constructor(private scene:Scene,private tweens:TweenManager,private impact:(strength:number)=>void=()=>{}) {
+  constructor(private scene:Scene,private tweens:TweenManager,private impact:(strength:number)=>void=()=>{},private speed:()=>number=()=>1) {
     [this.inkCanvas,this.inkContext]=canvas(BOARD_SIZE.width*2,BOARD_SIZE.height*2);
     this.inkTexture=textureFromCanvas(scene,this.inkCanvas,"Worn straight table inlays");this.inkTexture.hasAlpha=true;
     this.inkMaterial=new StandardMaterial("Ink absorbed into walnut, not an overlay",scene);
@@ -51,9 +50,6 @@ export class TableBoard {
     this.inkMaterial.disableLighting=true;this.inkMaterial.diffuseColor.set(0,0,0);this.inkMaterial.emissiveTexture=this.inkTexture;
     this.inkMaterial.specularColor.set(0,0,0);this.inkMaterial.emissiveColor.set(0,0,0);
     this.ink=this.plane("Twelve marks in the actual wood",0,0,BOARD_SIZE.width,BOARD_SIZE.height,-.020);this.ink.material=this.inkMaterial;
-    this.shadowTexture=new DynamicTexture("Soft rectangular paper contact shadow",{width:192,height:288},scene,true,Texture.TRILINEAR_SAMPLINGMODE);this.shadowTexture.hasAlpha=true;
-    const c=this.shadowTexture.getContext();c.clearRect(0,0,192,288);
-    c.shadowColor="#000";c.shadowBlur=19;c.fillStyle="#000d";c.fillRect(23,28,146,232);c.shadowBlur=9;c.fillRect(27,32,138,224);this.shadowTexture.update(false);
     this.embers=new CardEmbers(scene);
     this.update({playerBoard:[null,null,null,null],enemyBoard:[null,null,null,null],queue:[null,null,null,null],bones:0,scale:0});
   }
@@ -68,12 +64,10 @@ export class TableBoard {
     const r=laneRect(row,lane),width=r.width/BOARD_SIZE.width*4.8,depth=r.height/BOARD_SIZE.height*5.4,home=new Vector3(...boardPoint(r.x+r.width/2,r.y+r.height/2,.014));
     const mesh=this.paper(`Table stock:${unit.uid}`,width,depth),material=new StandardMaterial(`Matte table print:${unit.uid}`,this.scene);
     material.diffuseColor.set(1,1,1);material.emissiveColor.set(.16,.14,.11);material.specularColor.set(.035,.03,.02);material.specularPower=64;material.backFaceCulling=false;
-    const fx=new CardSurfaceEffects(material,unit.uid);
+    originalCardColour(material);const fx=new CardSurfaceEffects(material,unit.uid);
     const print=new HeldCardTexture(this.scene,printData,()=>{const l=this.leaves.get(unit.uid);if(l){l.ready=true;l.born=this.time;}},1);
     material.diffuseTexture=print.texture;mesh.material=material;mesh.position.copyFrom(home);mesh.receiveShadows=true;mesh.metadata={boardFace:unit.uid};
-    const shadow=this.paper(`Paper shadow:${unit.uid}`,width*1.15,depth*1.15,1),shadowMaterial=new StandardMaterial(`Contact shadow:${unit.uid}`,this.scene);
-    shadowMaterial.diffuseTexture=this.shadowTexture;shadowMaterial.useAlphaFromDiffuseTexture=true;shadowMaterial.diffuseColor.set(0,0,0);shadowMaterial.specularColor.set(0,0,0);shadowMaterial.disableLighting=true;shadowMaterial.disableDepthWrite=true;shadowMaterial.alpha=.55;shadow.material=shadowMaterial;shadow.metadata={cardShadow:unit.uid};
-    return{mesh,material,print,fx,shadow,shadowMaterial,unit,row,lane,home,width,depth,born:this.time,airborne:false,animating:false,printSignature:"",hidden:false,ready:false};
+    return{mesh,material,print,fx,unit,row,lane,home,width,depth,born:this.time,airborne:false,animating:false,printSignature:"",hidden:false,ready:false};
   }
   update(frame:BoardFrame,selected:number|null=null,sacrifices:readonly number[]=[],valid:readonly number[]=[],bloodPrice=0):void {
     const keep=new Set<number>();
@@ -103,12 +97,16 @@ export class TableBoard {
     this.time=time;this.reduced=reduced;this.embers.update(time);
     for(const leaf of this.leaves.values()){
       if(!leaf.animating)this.rest(leaf);
-      const height=Math.max(0,leaf.mesh.position.y-leaf.home.y),fade=leaf.fx.burn<0?1:1-smoothStep((leaf.fx.burn-.38)/.62);
-      leaf.shadow.position.set(leaf.mesh.position.x-.025-height*.12,.041,leaf.mesh.position.z+.022+height*.26);leaf.shadow.rotation.y=leaf.mesh.rotation.y;
-      leaf.shadow.scaling.setAll(1+Math.min(.16,height*.38));leaf.shadowMaterial.alpha=(leaf.airborne ? .62 : .48)*fade;
-      const visible=leaf.ready && !leaf.hidden;leaf.mesh.isVisible=visible;leaf.shadow.isVisible=visible && fade>.005;
+      const height=Math.max(0,leaf.mesh.position.y-leaf.home.y);
+      leaf.mesh.isVisible=leaf.ready && !leaf.hidden;
       leaf.mesh.metadata.floatHeight=height;leaf.mesh.metadata.burnProgress=leaf.fx.burn;
     }
+  }
+  contacts():PaperContact[] {
+    return [...this.leaves.values()].filter(leaf=>leaf.mesh.isVisible && !leaf.hidden).map(leaf=>({
+      x:leaf.mesh.position.x,z:leaf.mesh.position.z,width:leaf.width*Math.abs(Math.cos(leaf.mesh.rotation.z)),depth:leaf.depth*Math.abs(Math.cos(leaf.mesh.rotation.x)),
+      angle:leaf.mesh.rotation.y,height:leaf.mesh.position.y,strength:.50*(leaf.fx.burn<0?1:1-smoothStep((leaf.fx.burn-.38)/.62)),
+    }));
   }
   project(project:(p:Vector3)=>Point):BoardCardProjection[] {
     return [...this.leaves.values()].filter(l=>l.ready && !l.hidden).map(l=>{
@@ -166,7 +164,7 @@ export class TableBoard {
     const tag=`table-card:${uid}`;this.motionTags.add(tag);let contact=false,burst=0;
     this.scene.metadata={...this.scene.metadata,boardMotion:{kind,uid,retained,progress:0}};
     try{
-      await this.tweens.add(kind==="strike"?540:removal?780:retained?440:440,p=>{
+      await this.tweens.add((kind==="strike"?540:removal?780:440)/this.speed(),p=>{
         const mesh=leaf?.mesh,fx=leaf?.fx;
         if(kind==="strike"){
           const pose=strikePose(p,leaf?.airborne,!(event.amount??0));
@@ -203,11 +201,11 @@ export class TableBoard {
     this.generation++;for(const tag of this.motionTags)this.tweens.cancelTag(tag);this.motionTags.clear();this.embers.clear();
     for(const l of this.leaves.values()){l.animating=false;l.fx.reset();this.rest(l);}
   }
-  private destroy(leaf:Leaf):void {leaf.mesh.dispose();leaf.material.dispose();leaf.print.dispose();leaf.shadow.dispose();leaf.shadowMaterial.dispose();}
-  setVisible(uid:number,visible:boolean):void {const l=this.leaves.get(uid);if(l){l.hidden=!visible;l.mesh.isVisible=visible && l.ready;l.shadow.isVisible=visible && l.ready;}}
+  private destroy(leaf:Leaf):void {leaf.mesh.dispose();leaf.material.dispose();leaf.print.dispose();}
+  setVisible(uid:number,visible:boolean):void {const l=this.leaves.get(uid);if(l){l.hidden=!visible;l.mesh.isVisible=visible && l.ready;}}
   get ready():boolean {return [...this.leaves.values()].every(l=>l.ready);}
   dispose():void {
-    this.clearMotion();this.embers.dispose();this.ink.dispose();this.inkMaterial.dispose();this.inkTexture.dispose();this.shadowTexture.dispose();
+    this.clearMotion();this.embers.dispose();this.ink.dispose();this.inkMaterial.dispose();this.inkTexture.dispose();
     for(const l of this.leaves.values())this.destroy(l);this.leaves.clear();
   }
 }

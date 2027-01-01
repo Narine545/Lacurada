@@ -1,8 +1,9 @@
+import {enterVisit} from './support/browser.mjs';
 import {test,expect} from '@playwright/test';
 import {handPoint,idle,layoutReady,viewReady,watchErrors} from './support/browser.mjs';
 const KEY='lacurada.aunt-visit.v1';
 async function entry(page,{reduced=true}={}){
-  const errors=watchErrors(page);await page.emulateMedia({reducedMotion:reduced?'reduce':'no-preference'});await page.goto('/',{waitUntil:'networkidle'});
+  const errors=watchErrors(page);await page.emulateMedia({reducedMotion:reduced?'reduce':'no-preference'});await page.goto('/',{waitUntil:'networkidle'});await enterVisit(page);
   await expect(page.locator('#visitBegin')).toBeVisible({timeout:90_000});await idle(page);await layoutReady(page);return errors;
 }
 

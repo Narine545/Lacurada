@@ -10,11 +10,11 @@ test('the first spread is a real local WebGL table, four opening leaves and 201 
   expect(await page.evaluate(() => ({
     fonts:document.fonts.check('16px "UnifrakturMaguntia"') && document.fonts.check('16px "Cormorant Garamond"'),
     meshes:window.__lacuradaScene.meshes.length,
-    printReady:window.__lacuradaScene.activeCamera._postProcesses.some(p => p?.name === 'Copperplate print' && p.isReady()),
+    postFilters:window.__lacuradaScene.activeCamera._postProcesses.filter(Boolean).length,
     webgl:window.__lacuradaScene.getEngine().webGLVersion,
     broken:[...document.querySelectorAll('#hand img')].some(i => !i.complete || !i.naturalWidth),
     duplicate:window.__lacuradaScene.meshes.some(m => m.metadata?.cardFace || m.metadata?.cardHit),
-  }))).toMatchObject({ fonts:true, printReady:true, broken:false, duplicate:false });
+  }))).toMatchObject({ fonts:true, postFilters:0, broken:false, duplicate:false });
   expect((await saved(page)).version).toBe(2); expect((await saved(page)).rules).toBe('four-lanes-1');
   await expect(page.locator('.chapter-panel')).toHaveCount(0);
   await page.screenshot({ path:'.artifacts/lanes-desktop.png' }); expect(errors).toEqual([]);
@@ -65,17 +65,17 @@ test('native codex pages contain actual decks and rules, restore focus and block
   await page.getByRole('button', {name:/Я ЗАПОМНЮ/}).click(); await expect(page.getByRole('dialog')).not.toBeVisible(); expect(await saved(page)).toEqual(initial); expect(errors).toEqual([]);
 });
 
-test('print settings persist, inspection restores the same HUD, and audio remains opt-in on reload', async ({ page }) => {
+test('card settings persist, eye mode keeps stock visible, and audio remains opt-in on reload', async ({ page }) => {
   const errors = await ready(page);
   await expect(page.locator('#btnMusic')).toHaveAttribute('aria-pressed', 'false');
-  await page.locator('#btnSettings').click(); await page.locator('#settingGrain').fill('25'); await page.locator('#settingMotion').check(); await page.locator('#settingQuality').selectOption('balanced');
-  await expect(page.locator('#grainValue')).toHaveText('25%'); await page.keyboard.press('Escape');
-  await expect(page.locator('html')).toHaveClass(/reduced-motion/); await page.locator('#btnInspect').click(); await expect(page.locator('#handWrap')).toBeHidden();
+  await page.locator('#btnSettings').click(); await expect(page.locator('#settingGrain,#settingRoomGrade')).toHaveCount(0);await page.locator('#settingCardSpeed').fill('1.5'); await page.locator('#settingMotion').check(); await page.locator('#settingQuality').selectOption('balanced');
+  await expect(page.locator('#cardSpeedValue')).toHaveText('1,5×'); await page.keyboard.press('Escape');
+  await expect(page.locator('html')).toHaveClass(/reduced-motion/); await page.locator('#btnInspect').click(); await expect(page.locator('#handWrap')).toBeVisible();await expect(page.locator('.masthead')).toBeHidden();
   await page.keyboard.press('Escape'); await expect(page.locator('#handWrap')).toBeVisible(); await expect(page.locator('#btnInspect')).toHaveAttribute('aria-pressed', 'false');
   await page.keyboard.press('m'); await expect(page.locator('#btnMusic')).toHaveAttribute('aria-pressed', 'true');
   await page.reload({waitUntil:'networkidle'}); await expect(page.locator('body')).toHaveClass(/ready/); await idle(page);
   await expect(page.locator('#btnMusic')).toHaveAttribute('aria-pressed', 'false'); await page.locator('#btnSettings').click();
-  await expect(page.locator('#settingGrain')).toHaveValue('25'); await expect(page.locator('#settingMotion')).toBeChecked(); await expect(page.locator('#settingQuality')).toHaveValue('balanced'); expect(errors).toEqual([]);
+  await expect(page.locator('#settingCardSpeed')).toHaveValue('1.5'); await expect(page.locator('#settingMotion')).toBeChecked(); await expect(page.locator('#settingQuality')).toHaveValue('balanced'); expect(errors).toEqual([]);
 });
 
 test('a real victory preserves reward rolls and a permanent campfire through reward and interlude reloads', async ({ page }) => {
@@ -137,5 +137,5 @@ test('missing WebGL presents a readable retry screen instead of a dead canvas', 
     const original = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function(type, ...args) { return /webgl|experimental-webgl/i.test(type) ? null : original.call(this, type, ...args); };
   });
-  await page.goto('/'); await expect(page.locator('.boot-error')).toContainText('Не удалось зажечь свет.'); await expect(page.locator('.boot-error')).toContainText('WebGL'); await expect(page.locator('#retryBoot')).toBeVisible();
+  await page.goto('/?legacy'); await expect(page.locator('.boot-error')).toContainText('Не удалось зажечь свет.'); await expect(page.locator('.boot-error')).toContainText('WebGL'); await expect(page.locator('#retryBoot')).toBeVisible();
 });

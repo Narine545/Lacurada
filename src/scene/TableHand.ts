@@ -9,6 +9,7 @@ import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
 import { Constants } from "@babylonjs/core/Engines/constants";
+import { originalCardColour } from "./cardColour";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { CARD_BACK_URL } from "./textures";
 import { HeldCardTexture } from "./HeldCardTexture";
@@ -54,7 +55,7 @@ export class TableHand {
     this.edge.emissiveColor = Color3.FromHexString("#0b0e09"); this.edge.specularColor.set(0, 0, 0);
     this.back = new StandardMaterial("Held card — real printed reverse", scene);
     this.back.disableLighting = true; this.back.diffuseColor.set(0, 0, 0);
-    this.back.emissiveTexture = this.texture(CARD_BACK_URL); this.back.backFaceCulling = true;
+    this.back.emissiveTexture = this.texture(CARD_BACK_URL); this.back.backFaceCulling = true;originalCardColour(this.back);
     for(const mat of [this.edge,this.back]){mat.disableDepthWrite=true;mat.depthFunction=Constants.ALWAYS;}
   }
   private texture(url: string): Texture {
@@ -80,14 +81,14 @@ export class TableHand {
       visual.isPickable = false; visual.renderingGroupId = 2; visual.metadata = { handFace: state.uid, original: state.defId };
       const mat = new StandardMaterial(`Opaque original — ${state.defId}:${state.uid}`, this.scene);
       mat.diffuseColor.set(1, 1, 1); mat.emissiveColor.set(.10, .09, .075); mat.specularColor.set(.08, .065, .045); mat.specularPower=80;
-      mat.maxSimultaneousLights=6;mat.disableDepthWrite=true;mat.depthFunction=Constants.ALWAYS;
+      originalCardColour(mat);mat.maxSimultaneousLights=6;mat.disableDepthWrite=true;mat.depthFunction=Constants.ALWAYS;
       const print = new HeldCardTexture(this.scene, state, () => { const leaf=this.leaves.get(state.uid);if(leaf)leaf.ready=true; }, cards.length<=12 ? 2 : 1); mat.diffuseTexture = print.texture;
       visual.material = mat;this.fill.includedOnlyMeshes.push(visual);
       const stock = CreateBox(`Thin stock:${state.uid}`, { width: .998, height: 1.498, depth: .007 }, this.scene);
       stock.parent = visual; stock.position.z = .004; stock.material = this.edge; stock.isPickable = false; stock.renderingGroupId = 2;
       const reverse = CreatePlane(`Held reverse:${state.uid}`, { width: 1, height: 1.5 }, this.scene);
       reverse.parent = visual; reverse.position.z = .008; reverse.rotation.y = Math.PI;
-      reverse.material = this.back; reverse.isPickable = false; reverse.renderingGroupId = 2;
+      reverse.metadata={originalCard:true};reverse.material = this.back; reverse.isPickable = false; reverse.renderingGroupId = 2;
       const hitbox = CreatePlane(`hitboxMesh:${state.uid}`, { width: 1, height: 1.5 }, this.scene);
       hitbox.parent = slot; hitbox.visibility = 0; hitbox.isPickable = true; hitbox.metadata = { handHit: state.uid };
       const leaf: Leaf = { state, slot, visual, hitbox, stock, reverse, material: mat, print, ready: false, hidden: false, fresh: true, values: Array(10).fill(0), velocities: Array(10).fill(0) };
@@ -109,7 +110,7 @@ export class TableHand {
   setVisible(uid: number, visible: boolean): void { const leaf = this.leaves.get(uid); if (leaf) leaf.hidden = !visible; }
 
   update(dt: number, width: number, height: number, lower: number, reduced: boolean, instant = false): void {
-    const suspended = document.body.classList.contains("inspecting") || document.body.classList.contains("modal-open");
+    const suspended = document.body.classList.contains("modal-open");
     this.root.setEnabled(!suspended);
     const z = 1.35, halfY = z * Math.tan(this.camera.fov / 2), halfX = halfY * width / Math.max(1, height);
     const cardPixels = Math.min(360, Math.max(height < 460 ? 145 : 200, height * .42), width * .68);

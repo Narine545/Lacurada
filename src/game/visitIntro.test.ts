@@ -15,6 +15,11 @@ describe("the aunt teaches once, through real actions",()=>{
     expect(new VisitIntro().next(start)).toContain("уголька");expect(new VisitIntro().next(start)).toBeNull();
     expect(new VisitIntro().next({...start,turn:2,drawPending:true})).toContain("одну карту");expect(new VisitIntro().next({...start,board:["ember"]})).toBeNull();
   });
+  it("restarts instructions only after an explicit New Game and persists that reset",()=>{
+    const store=new Map<string,string>();vi.stubGlobal("localStorage",{getItem:(k:string)=>store.get(k),setItem:(k:string,v:string)=>store.set(k,v)});
+    const intro=new VisitIntro();intro.next({...start,turn:2,drawPending:true});expect(new VisitIntro().finished).toBe(true);
+    intro.reset();const replay=new VisitIntro();expect(replay.finished).toBe(false);expect(replay.next(start)).toContain("уголька");
+  });
   it("survives unavailable or malformed storage",()=>{
     vi.stubGlobal("localStorage",{getItem:()=>{throw new Error("blocked");},setItem:()=>{throw new Error("blocked");}});
     const intro=new VisitIntro();expect(intro.next(start)).not.toBeNull();expect(intro.next(start)).toBeNull();

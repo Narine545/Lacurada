@@ -1,0 +1,43 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Visit menu interaction fixture</title></head><body><div id="app"><div id="scene-stage"><canvas id="renderCanvas"></canvas></div><div id="hud"></div><div id="overlays"></div><div id="tooltip" class="hidden"></div><div id="floaters"></div></div><script type="module">
+// Real director, persistence, HUD and front door; only the expensive 3D/audio
+// presentation is stubbed. This is not an acceptance test of the table artwork.
+import '/src/style.css';
+import {VisitGame} from '/src/game/VisitGame.ts';
+import {VisitSession,writeVisit,readVisit,patternForRound} from '/src/game/visitSession.ts';
+import {FrontDoor} from '/src/ui/FrontDoor.ts';
+import {savePreferences,readPreferences} from '/src/preferences.ts';
+import {readStoryPart} from '/tests/support/visit-story.ts';
+import {planTurn} from '/tests/support/reader.ts';
+savePreferences({...readPreferences(),reducedMotion:true});
+const mode=new URLSearchParams(location.search).get('stage')??'playing',visit=new VisitSession(4242);
+if(mode!=='welcome')visit.begin();
+if(mode==='gift'){
+  for(let i=0;i<20 && visit.stage==='playing';i++){
+    const state=visit.snapshot();
+    for(const action of planTurn({...state,depthIndex:patternForRound(state.round)})){
+      const result=action.type==='play'?visit.play(action.uid,action.lane,action.sacrifices):action.type==='draw'?visit.draw(action.pile):visit.bell();
+      if(!result.ok)throw new Error('Fixture played an illegal action');
+    }
+  }
+  if(visit.stage!=='gift')throw new Error('Fixture did not earn a gift');
+}
+if(mode==='lost'){
+  for(let i=0;i<20 && visit.stage==='playing';i++){if(visit.engine.drawPending)visit.draw('side');visit.bell();}
+  if(visit.engine.phase!=='lost')throw new Error('Fixture did not lose by legal turns');
+}
+readStoryPart(visit);
+writeVisit(visit.snapshot());localStorage.setItem('lacurada.descent.v1','archived descent');
+let front,newGames=0,expression='calm';
+const noop=()=>{},settled=async()=>{};
+const table=new Proxy({engine:{getRenderingCanvas:()=>document.querySelector('canvas')},setAuntExpression(value){expression=value;}},{get:(o,k)=>k in o?o[k]:['dealCard','playHeldCard','animateBoardEvent','spawnEnemy','whenViewSettled'].includes(k)?settled:noop});
+const audio=new Proxy({muted:true,intensity:0,setMuted(value){this.muted=value;}},{get:(o,k)=>k in o?o[k]:noop});
+const game=new VisitGame(table,audio,()=>front.showMenu(true));
+await game.start();
+front=new FrontDoor({
+  enter:async()=>{await front.hide();game.resumeFromMenu();},
+  newGame:async()=>{if(game.startNewGame(777+newGames)){newGames++;await front.hide();game.resumeFromMenu();}},
+  onMix:noop,hasVisit:()=>true,hasPendingGift:()=>game.hasPendingGift,hasPendingStory:()=>game.hasPendingStory,
+});
+await front.hide();await document.fonts.ready;
+window.__menuCheck={ready:true,game,front,get newGames(){return newGames;},get expression(){return expression;},saved:()=>readVisit().visit};
+</script></body></html>

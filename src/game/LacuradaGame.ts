@@ -38,6 +38,7 @@ export class LacuradaGame {
       onHandChanged: cards => this.table.setHand(cards), onHandHover: (uid,x,y) => this.table.setHandHover(uid,x,y),
       onHandCardVisible: (uid,visible) => this.table.setHandCardVisible(uid,visible),
       onAudioMix:mix=>this.audio.setLevels(mix),
+      onResourcesChanged:(bones,ash)=>this.table.setResources(bones,ash),
       onBoardChanged: (frame,selected,sacrifices,valid,bloodPrice) => this.table.setBoard(frame,selected,sacrifices,valid,bloodPrice), onBoardCardVisible: (uid,visible) => this.table.setBoardCardVisible(uid,visible), onTableView: view => { if(!this.busy)this.table.setView(view); },
       onCancelSelection: () => this.cancelSelection(), onCardClick: uid => this.onCardClicked(uid), onSacrifice: uid => this.onSacrifice(uid), onPlace: lane => this.onPlace(lane),
       onDraw: pile => void this.drawFlow(pile), onEndTurn: () => void this.endTurnFlow(), onMusicToggle: () => this.toggleMusic(),
@@ -240,7 +241,7 @@ export class LacuradaGame {
     ], seed => void this.restartRun(seed));
   }
   private onKey(event: KeyboardEvent): void {
-    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || this.hud.hasOverlay || document.body.classList.contains("inspecting")) return;
+    if (event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey || this.hud.hasOverlay) return;
     if ((event.target as HTMLElement | null)?.matches("input, select, textarea, [contenteditable=true]")) return;
     const key = event.key.toLowerCase();
     if (key === "h" || key === "р") { if (!this.busy) this.hud.showHelp(); return; }

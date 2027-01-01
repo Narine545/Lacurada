@@ -31,11 +31,16 @@ export class VisitIntro {
       if(Array.isArray(saved?.seen))for(const key of saved.seen)if(typeof key==="string" && Object.hasOwn(INTRO_LINES,key))this.seen.add(key as IntroCue);
     }catch{/* Blocked storage does not block the visit. */}
   }
+  get finished():boolean{return this.complete;}
+  /** Only a confirmed New Game clears this presentation memory. Resume does not. */
+  reset():void {this.seen.clear();this.complete=false;this.save();}
+  private save():void {
+    try{localStorage.setItem(KEY,JSON.stringify({seen:[...this.seen],complete:this.complete}));}catch{/* Session memory is enough. */}
+  }
   next(context:IntroContext):string|null {
     if(this.complete)return null;
     const cue=firstVisitCue(context);if(!cue || this.seen.has(cue))return null;
     this.seen.add(cue);if(cue==="draw")this.complete=true;
-    try{localStorage.setItem(KEY,JSON.stringify({seen:[...this.seen],complete:this.complete}));}catch{/* Session memory is enough. */}
-    return INTRO_LINES[cue];
+    this.save();return INTRO_LINES[cue];
   }
 }

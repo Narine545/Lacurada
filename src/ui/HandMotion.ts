@@ -37,7 +37,7 @@ export class HandMotion {
   private get reduced():boolean { return readPreferences().reducedMotion; }
   private animate(node:HTMLElement,frames:Keyframe[],duration:number,delay=0,easing=EASE):Promise<void> {
     if(this.reduced || !node.isConnected || typeof node.animate!=="function")return Promise.resolve();
-    const animation=node.animate(frames,{duration,delay,easing,fill:"both"});this.animations.add(animation);
+    const animation=node.animate(frames,{duration:duration/readPreferences().cardSpeed,delay:delay/readPreferences().cardSpeed,easing,fill:"both"});this.animations.add(animation);
     const promise=animation.finished.catch(()=>{}).then(()=>{this.animations.delete(animation);this.pending.delete(promise);animation.cancel();});
     this.pending.add(promise);return promise;
   }

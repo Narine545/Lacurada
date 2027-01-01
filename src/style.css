@@ -20,7 +20,25 @@
 @import "./ui/visit.css";
 @import "./ui/conversation.css";
 @import "./ui/visitPalette.css";
-@import "@fontsource-variable/caveat";
+@import "./ui/frontDoor.css";
+@import "./arrival/approach.css";
+@import "@fontsource/neucha/cyrillic-400.css";
+@import "@fontsource/neucha/latin-400.css";
+@import "@fontsource/rubik-doodle-shadow/cyrillic-400.css";
+@import "@fontsource/rubik-doodle-shadow/latin-400.css";
+@import "@fontsource/pangolin/cyrillic-400.css";
+@import "@fontsource/pangolin/latin-400.css";
+@import "@fontsource/underdog/cyrillic-400.css";
+@import "@fontsource/underdog/latin-400.css";
+@import "@fontsource/marmelad/cyrillic-400.css";
+@import "@fontsource/marmelad/latin-400.css";
+@import "@fontsource/marck-script/cyrillic-400.css";
+@import "@fontsource/marck-script/latin-400.css";
+@import "@fontsource/comfortaa/cyrillic-400.css";
+@import "@fontsource/comfortaa/latin-400.css";
+@import "@fontsource/rubik-dirt/cyrillic-400.css";
+@import "@fontsource/rubik-dirt/latin-400.css";
+@import "./ui/textWorkbench.css";
 @import "@fontsource-variable/commissioner";
 
 :root {
@@ -36,10 +54,10 @@
   --teal: #75a79a;
   --serif: "Cormorant Garamond", Georgia, serif;
   --mono: "IBM Plex Mono", monospace;
-  --spoken: "Caveat Variable", cursive;
+  --spoken: "Neucha", cursive;
   --answer: "Commissioner Variable", sans-serif;
   --display: "Cinzel", Georgia, serif;
-  --print-grain: 0.032;
+  --reply-font: "Pangolin", cursive;
   font-family: var(--serif);
   color: var(--bone);
   background: var(--ink);
@@ -60,9 +78,9 @@ button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-v
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .hidden { display: none !important; }
 #app { position: fixed; inset: 0; isolation: isolate; }
-#app::after { content: ""; position: fixed; inset: 0; z-index: 80; pointer-events: none; background: url("./assets/print-grain.png"); opacity: var(--print-grain); mix-blend-mode: screen; }
 
-#vignette { position: absolute; inset: 0; z-index: 2; pointer-events: none; box-shadow: inset 0 0 160px #0003; }
+
+#vignette { display:none; position: absolute; inset: 0; z-index: 2; pointer-events: none; box-shadow: inset 0 0 160px #0003; }
 body.hurt #vignette { animation: hurt .65s ease-out; }
 @keyframes hurt { from { box-shadow: inset 0 0 130px #a72c3960; } to { box-shadow: inset 0 0 160px #0003; } }
 kbd { font: 8px var(--mono); color: #a2ab90; border: 1px solid #3f4934; min-width: 16px; padding: 2px 4px; text-align: center; display: inline-block; }
@@ -121,7 +139,7 @@ kbd { font: 8px var(--mono); color: #a2ab90; border: 1px solid #3f4934; min-widt
 .help-controls { font-size: 16px; color: #a8b194; line-height: 2; margin: 20px 0; }.help-controls kbd { margin-left: 10px; margin-right: 5px; }.help-controls kbd:first-child { margin-left: 0; }.help-controls > span { color: #7e926d; font-style: italic; }
 .deck-list { display: flex; flex-direction: column; }
 .deck-row { display: flex; align-items: center; gap: 16px; padding: 14px 0; border-top: 1px solid #35482a; }
-.deck-row > img { width: 49px; height: 66px; object-fit: cover; filter: saturate(.6); border: 1px solid #5a6945; }
+.deck-row > img { width: 49px; height: 66px; object-fit: contain; filter:none; border: 1px solid #5a6945; }
 .deck-cost { font: 25px "VT323", monospace; color: #c6d0a3; border-right: 1px solid #435533; padding-right: 16px; }
 .deck-row h3 { font-size: 24px; margin: 0 0 3px; line-height: 1; color: #d4d6b5; }.deck-row .micro-label { font-size: 6px; }.deck-row p { color: #a9b69a; margin: 6px 0 0; font-size: 16px; }.deck-quantity { margin-left: auto; font: 24px "VT323", monospace; color: #9eb77e; }
 .bestiary-tabs { display: flex; gap: 8px; border-bottom: 1px solid #40532e; padding-bottom: 18px; margin-top: 25px; }
@@ -148,10 +166,10 @@ kbd { font: 8px var(--mono); color: #a2ab90; border: 1px solid #3f4934; min-widt
 
 .empty-pile { padding: 30px 0; text-align: center; font: italic 23px var(--serif); color: #a8b293; }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; scroll-behavior: auto !important; }
   .floater { animation: none !important; opacity: 1; transform: translateX(-50%); }
 }
-.reduced-motion *, .reduced-motion *::before, .reduced-motion *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+.reduced-motion *, .reduced-motion *::before, .reduced-motion *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; scroll-behavior: auto !important; }
 .reduced-motion .floater { animation: none !important; opacity: 1; transform: translateX(-50%); }
 
 /* The seed is readable/selectable; starting over is an explicit destructive act. */

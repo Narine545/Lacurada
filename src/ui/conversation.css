@@ -1,58 +1,109 @@
-/* A voice in the room. No panels, rules, ornaments, numbers or reply boxes. */
+/* Two distinct voices in the scene: kinetic speech and readable
+   native reply buttons. No scrolled narrative or directional reading arrows. */
 .codex-dialog.visit-dialog.conversation-dialog {
- width:min(1120px,calc(100vw - 10vw)); max-width:none; max-height:66dvh;
- margin:auto auto 4vh 5vw; padding:8px 10px 8px 0;
- border:0; background:none; box-shadow:none; color:#f3e8d4;
- overflow-x:hidden; overflow-y:auto; scrollbar-width:thin; scrollbar-color:#b9a48b55 transparent;
+ position:fixed; inset:auto; width:min(1080px,88vw); max-width:none; max-height:none;
+ margin:0; padding:0; overflow:visible;
+ border:0; background:none; box-shadow:none; color:var(--dialogue-ink,#fbf0d6);
 }
 .codex-dialog.visit-dialog.conversation-dialog[open] { animation:none; }
-.codex-dialog.visit-dialog.conversation-dialog::backdrop {
- backdrop-filter:none; background:linear-gradient(0deg,#08080ae8, #09090b88 29%,#09090b18 58%,transparent 75%);
-}
-.conversation-dialog .dialog-topline { position:absolute; top:0; right:0; margin:0; padding:0; border:0; z-index:2; }
+.codex-dialog.visit-dialog.conversation-dialog::backdrop { backdrop-filter:none; background:#00000018; }
+.conversation-dialog .dialog-topline { position:fixed; top:15px; left:var(--page-margin); right:var(--page-margin); justify-content:flex-end; margin:0; padding:0; border:0; z-index:2; }
 .conversation-dialog .dialog-topline > span,.conversation-dialog .dialog-footer { display:none; }
-.conversation-dialog .dialog-topline .icon-button { width:30px; height:30px; opacity:.5; }
+.conversation-dialog .dialog-topline .icon-button { width:32px; height:32px; opacity:.85; }
 .codex-dialog.visit-dialog.conversation-dialog h2 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; margin:0; padding:0; }
-.conversation-layout { display:flex; flex-direction:column; align-items:flex-start; gap:22px; }
-.conversation-copy { position:relative; width:min(680px,65vw); padding-right:18px; cursor:default; }
-.codex-dialog.conversation-dialog .visit-speech {
- margin:0; padding:0; border:0; font:500 clamp(32px,3.6vw,53px)/1.12 var(--spoken);
- color:#efe5d4; text-wrap:pretty; text-shadow:0 2px 12px #000b,0 0 30px #0008;
+/* Fitting must measure final geometry, not an implicit all-properties
+   transition created by a global reduced-motion duration rule. */
+.visit-story,.conversation-layout,.conversation-copy,.conversation-choices,.visit-speech,.response-label,.type-flow,.type-word { transition-property:none; }
+.conversation-layout { display:flex; flex-direction:column; align-items:stretch; gap:calc(var(--conversation-size,var(--dialogue-size,32px)) * .6); }
+.conversation-copy { position:relative; width:100%; padding:0; cursor:default; }
+.codex-dialog.conversation-dialog .visit-speech,.visit-story .visit-speech {
+ margin:0; padding:0; border:0;
+ font:400 var(--conversation-size,var(--dialogue-size,32px))/var(--conversation-leading,var(--dialogue-leading,1.23)) var(--spoken);
+ color:var(--dialogue-ink,#fbf0d6); text-wrap:pretty;
 }
 .type-flow { display:inline; }.type-word { display:inline-block; white-space:nowrap; }.type-glyph { display:inline-block; }
-.type-accent { color:#e9bda1; font-weight:650; }
-.reveal-skip { position:absolute; left:calc(100% - 10px); bottom:-7px; padding:5px 10px; font:29px/1 var(--spoken); color:#dbc7ab; opacity:.65; transition:opacity .15s; }
-.reveal-skip:hover { opacity:1; }.reveal-skip:focus-visible { outline:0; text-decoration:underline; }
+.type-accent { color:inherit; font-weight:400; }
+.reveal-skip { position:absolute; right:0; bottom:-20px; min-width:38px; min-height:28px; padding:0 5px; font:400 26px/1 var(--spoken); color:var(--dialogue-ink,#fbf0d6); opacity:.7; transition:opacity .15s; }
+.reveal-skip:hover { opacity:1; }.reveal-skip:focus-visible { outline:1px dotted currentColor; outline-offset:2px; }
 [data-reveal="complete"] .reveal-skip { visibility:hidden; pointer-events:none; }
-.conversation-choices { padding-left:3px; width:min(580px,80vw); }
-.conversation-dialog .visit-responses { display:flex; flex-direction:column; align-items:flex-start; gap:3px; margin:0; }
-.conversation-response { position:relative; display:block; max-width:100%; min-height:37px; padding:7px 20px 7px 0; border:0; background:none; box-shadow:none; text-align:left; transition:color .16s,transform .16s,opacity .16s; color:#b6b2aa; }
-.response-label { display:block; font:400 clamp(15px,1.35vw,19px)/1.3 var(--answer); letter-spacing:.01em; text-wrap:pretty; }
-.response-primary { color:#f0ddc2; }.response-primary .response-label { font-weight:550; }
-.conversation-response::before { content:"›"; position:absolute; left:-15px; top:5px; color:#ecc5a7; font:24px/1 var(--spoken); opacity:0; transform:translateX(-4px); transition:opacity .15s,transform .2s; }
-.conversation-response:hover,.conversation-response:focus-visible { color:#fff2da; transform:translateX(9px); outline:0; }
-.conversation-response:hover::before,.conversation-response:focus-visible::before { opacity:1; transform:translateX(0); }
-.conversation-response:focus-visible .response-label { text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:5px; }
-.conversation-response:active { transform:translate(6px,2px) scale(.98); color:#e6b99b; transition-duration:60ms; }
-.conversation-response[data-chosen="true"] { color:#fff4d9; }
-.conversation-dialog[data-responding="true"] .conversation-response:not([data-chosen]) { opacity:.2; }
-.conversing .chapter-strip,.conversing #phaseLabel,.conversing .main-nav,.conversing .table-look,.conversing .table-resources,.conversing .colophon,.conversing .system-nav { opacity:0; transition:opacity .25s; }
-/* Contextual first-visit lines are the same voice, not a tutorial HUD. */
-.aunt-line { position:absolute; top:170px; left:auto; right:28px; width:min(340px,28vw); z-index:16; padding:0; border:0; background:none; box-shadow:none; pointer-events:none; text-shadow:0 2px 12px #000,0 0 24px #000; }
-.aunt-line[data-placement="waiting"] { visibility:hidden; }
+.conversation-choices { padding:0; width:100%; }
+.conversation-dialog .visit-responses,.visit-story .visit-responses { display:flex; flex-direction:column; align-items:flex-start; gap:6px; margin:0; }
+.conversation-response {
+ position:relative; display:block; max-width:100%; min-height:48px; padding:8px 10px 9px 24px;
+ border:0; background:none; box-shadow:none; text-align:left; color:var(--dialogue-reply,#f69550);
+ transition:filter .16s,transform .2s,opacity .16s;
+}
+.response-label { display:block; font:400 max(22px,calc(var(--conversation-size,var(--dialogue-size,32px)) * .86))/var(--conversation-leading,var(--dialogue-leading,1.25)) var(--reply-font,"Pangolin",cursive); letter-spacing:0; text-wrap:pretty; }
+.conversation-response::before { content:""; position:absolute; left:3px; top:1.04em; width:6px; height:6px; border:1px solid currentColor; border-radius:50%; opacity:.7; transition:background .15s,box-shadow .15s; }
+.conversation-response::after { content:none; }
+.conversation-response .response-label { text-decoration:none; }
+.conversation-response:hover::before,.conversation-response:focus-visible::before { background:currentColor; box-shadow:0 0 9px #f6955066; opacity:1; }
+.conversation-response:hover .response-label,.conversation-response:focus-visible .response-label { text-shadow:var(--dialogue-shadow),0 0 16px color-mix(in srgb,currentColor 28%,transparent); }
+.conversation-response:hover,.conversation-response:focus-visible { color:var(--dialogue-reply,#f69550); filter:brightness(1.12); transform:translate(4px,-1px); outline:0; }
+.conversation-response:focus-visible .response-label { text-decoration:none; }
+.conversation-response .type-glyph { transition:transform .22s cubic-bezier(.2,.8,.25,1); transition-delay:calc(var(--glyph,0) * 7ms); }
+:root:not([data-text-motion=off]) .conversation-response:hover .type-glyph,:root:not([data-text-motion=off]) .conversation-response:focus-visible .type-glyph { transform:translateY(-1px) rotate(-.5deg); }
+.conversation-response:active { transform:translate(3px,2px) scale(.99); filter:brightness(.94); transition-duration:60ms; }
+.conversation-response[data-chosen=true] { filter:brightness(1.12); }
+.conversation-dialog[data-responding=true] .conversation-response:not([data-chosen]) { opacity:.3; }
+.conversing .chapter-strip,.conversing #phaseLabel,.conversing .main-nav,.conversing .table-look,.conversing .table-resources,.conversing .colophon,.conversing .system-nav { opacity:0; transition:opacity .2s; }
+
+/* Authored narrative is a REGION, never a native modal. It borrows the wooden
+   foreground while seated, then gets out of the way for card/board attention. */
+.visit-story { position:fixed; z-index:17; padding:0; border:0; background:none; box-shadow:none; overflow:visible; pointer-events:none; }
+.visit-story .conversation-copy,.visit-story .conversation-response,.visit-story .reveal-skip { pointer-events:auto; }
+.visit-story[hidden],.modal-open .visit-story,.inspecting .visit-story,.frontend-active .visit-story,.placing .visit-story { display:none; }
+.visit-story [data-story-continue] .response-label { font-size:max(22px,calc(var(--conversation-size,var(--dialogue-size,32px)) * .79)); }
+.visit-day-end { margin:0 0 18px; color:var(--dialogue-ink,#fbf0d6); font:400 calc(var(--conversation-size,var(--dialogue-size,32px)) * 1.22)/1.05 var(--spoken); text-shadow:var(--dialogue-shadow); }
+.visit-day-end b { color:inherit; font-weight:400; }
+#hud[data-story-away] #lookSeated { color:var(--dialogue-ink,#fbf0d6); text-shadow:var(--dialogue-shadow); }
+
+.aunt-line { position:absolute; top:170px; left:auto; right:28px; width:min(340px,28vw); z-index:16; padding:0; border:0; background:none; box-shadow:none; pointer-events:none; }
+.aunt-line[data-placement=waiting] { visibility:hidden; }
 .aunt-line[hidden] { display:none; }.aunt-line > span { display:none; }
-.aunt-line p { margin:0; font:500 clamp(26px,2.3vw,35px)/1.15 var(--spoken); color:#ede0c9; text-wrap:pretty; }
-.aunt-line button { top:-20px; right:-8px; opacity:.45; font:22px var(--spoken); }
+.aunt-line p { margin:0; font:400 calc(var(--dialogue-size,32px) * .94)/var(--conversation-leading,var(--dialogue-leading,1.23)) var(--spoken); color:var(--dialogue-ink,#fbf0d6); text-wrap:pretty; }
+.aunt-line button { top:-22px; right:-8px; opacity:.8; font:26px var(--spoken); }
 @media(max-width:760px) {
- .codex-dialog.visit-dialog.conversation-dialog { width:calc(100vw - 42px); margin:auto 21px 18px; max-height:62dvh; padding:8px 12px 5px 0; }
- .conversation-copy { width:100%; padding-right:10px; }.codex-dialog.conversation-dialog .visit-speech { font-size:clamp(29px,7.9vw,38px); line-height:1.13; }
- .conversation-layout { gap:17px; }.conversation-choices { width:100%; }.conversation-response { min-height:38px; padding-block:8px; }.response-label { font-size:14px; }.reveal-skip { left:auto; right:-10px; }
- .aunt-line { top:190px; left:20px; right:auto; width:min(330px,calc(100vw - 40px)); }.aunt-line p { font-size:27px; }
+ .conversation-dialog .dialog-topline { top:8px; }
+ .aunt-line { top:190px; left:20px; right:auto; width:min(330px,calc(100vw - 40px)); }
+}
+/* The compact reading composition borrows these secondary margins too.
+   View/Menu controls stay available; card/board attention restores counters. */
+@media(max-height:650px) {
+ .story-reading .chapter-strip,.story-reading #phaseLabel,.story-reading .table-resources { visibility:hidden; }
 }
 @media(max-height:470px) {
- .codex-dialog.visit-dialog.conversation-dialog { margin: auto auto 12px 4vw; max-height:80dvh; width:92vw; }
- .conversation-layout { flex-direction:row; gap:35px; align-items:flex-end; }.conversation-copy { width:54%; }.conversation-choices { width:42%; }.codex-dialog.conversation-dialog .visit-speech { font-size:29px; }
- .conversation-response { min-height:32px; padding-block:5px; }.response-label { font-size:13px; }.aunt-line { top:150px; left:auto; right:20px; width:260px; }.aunt-line p { font-size:25px; }
+ .conversation-dialog .dialog-topline { top:3px; }
+ .conversation-layout { gap:12px; }.conversation-response { min-height:36px; padding-block:3px; }.conversation-dialog .visit-responses,.visit-story .visit-responses { gap:3px; }
+ .aunt-line { top:150px; left:auto; right:20px; width:260px; }
 }
-@media(prefers-reduced-motion:reduce) { .conversation-response,.conversation-response::before { transition:none; } }
-.reduced-motion .conversation-response,.reduced-motion .conversation-response::before { transition:none; }
+@media(prefers-reduced-motion:reduce) { .conversation-response,.conversation-response .type-glyph { transition:none; transform:none !important; } }
+.reduced-motion .conversation-response,.reduced-motion .conversation-response .type-glyph { transition:none; transform:none !important; }
+:root[data-text-motion=off] .conversation-response .type-glyph { transition:none; transform:none; }
+
+/* A feathered local glass wash, not a dialogue box or a faded-room filter.
+   The mask has no visible edge, border, bevel or screen-wide overlay. */
+.visit-story,.aunt-line,.codex-dialog.visit-dialog.conversation-dialog { isolation:isolate; }
+.visit-story::before,.aunt-line::before,.codex-dialog.visit-dialog.conversation-dialog::before {
+ content:""; position:absolute; z-index:-1; inset:-24px -36px; pointer-events:none;
+ background:linear-gradient(110deg,#041118ed,#071820d9 70%,#10252ad1);
+ backdrop-filter:blur(var(--dialogue-blur,7px)) brightness(.78); -webkit-backdrop-filter:blur(var(--dialogue-blur,7px)) brightness(.78);
+ opacity:var(--dialogue-veil,.62);
+ mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent),linear-gradient(0deg,transparent,#000 14%,#000 86%,transparent);
+ mask-composite:intersect;
+}
+:root[data-text-accents=true] .visit-speech .type-blood,:root[data-text-accents=true] .aunt-line .type-blood,:root[data-text-accents=true] .story-text .type-blood { color:#ec9296; }
+:root[data-text-accents=true] .visit-speech .type-warm,:root[data-text-accents=true] .aunt-line .type-warm,:root[data-text-accents=true] .story-text .type-warm { color:#f6b482; }
+:root[data-text-accents=true] .visit-speech .type-cool,:root[data-text-accents=true] .aunt-line .type-cool,:root[data-text-accents=true] .story-text .type-cool { color:#a8d4dd; }
+
+/* Broad display faces also fit the entire authored reply on a small phone.
+   Recover whitespace, never clip the sentence or shrink it below 22px. */
+@media(max-width:380px) and (max-height:650px) {
+ .conversation-layout { gap:18px; }
+ .conversation-choices { position:relative; }
+ .conversation-response { min-height:36px; padding:4px 2px 4px 20px; }
+ .conversation-dialog .visit-responses,.visit-story .visit-responses { gap:3px; }
+}
+
+@media(max-width:600px) { .visit-story::before,.aunt-line::before,.codex-dialog.visit-dialog.conversation-dialog::before { inset:-20px -15px; } }
+@media(forced-colors:active) { .visit-story::before,.aunt-line::before,.codex-dialog.visit-dialog.conversation-dialog::before { display:none; }.conversation-response { outline:1px solid ButtonText; } }

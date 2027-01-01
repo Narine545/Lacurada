@@ -1,0 +1,42 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Registered authored poses fixture</title><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}canvas{display:block;width:100%;height:100%}</style></head><body><canvas></canvas><script type="module">
+import {Engine} from '@babylonjs/core/Engines/engine';
+import {Scene} from '@babylonjs/core/scene';
+import {FreeCamera} from '@babylonjs/core/Cameras/freeCamera';
+import {Vector3} from '@babylonjs/core/Maths/math.vector';
+import {AuntPortrait,AUNT_PORTRAITS} from '/src/scene/AuntPortrait.ts';
+import {AUNT_FRAME} from '/src/scene/AuntPortraitComposition.ts';
+import {PORTRAIT_COLOUR_PLUGIN} from '/src/scene/AuntPortraitColour.ts';
+const engine=new Engine(document.querySelector('canvas'),false),scene=new Scene(engine);
+const centre=3.55-4.3*AUNT_FRAME.height/AUNT_FRAME.width;
+const camera=new FreeCamera('fixed eye',new Vector3(0,centre,0),scene);camera.setTarget(new Vector3(0,centre,-4.75));
+camera.mode=1;camera.orthoLeft=-4.3;camera.orthoRight=4.3;camera.orthoTop=4.3*AUNT_FRAME.height/AUNT_FRAME.width;camera.orthoBottom=-camera.orthoTop;
+const graded=new URLSearchParams(location.search).has('grade');
+if(graded){const p=scene.imageProcessingConfiguration;p.toneMappingEnabled=true;p.toneMappingType=1;p.exposure=1.18;p.contrast=1.12;}
+const portrait=new AuntPortrait(scene);
+engine.runRenderLoop(()=>{portrait.update(1/60,false,scene);scene.render();});
+await scene.whenReadyAsync();engine.stopRenderLoop();portrait.update(0,true,scene);scene.render();
+async function render(){scene.render();await scene.whenReadyAsync();scene.render();}
+window.__portraitCheck={ready:true,portrait,scene,poses:AUNT_PORTRAITS,
+  async pose(expression,reduced=true){
+    portrait.set(expression);
+    const texture=scene.textures.find(t=>t.url===AUNT_PORTRAITS[expression]);
+    if(!texture.isReady())await new Promise((resolve,reject)=>{texture.onLoadObservable.addOnce(resolve);texture.onErrorObservable?.addOnce(reject);});
+    portrait.update(1/60,reduced,scene);await render();
+  },
+  tick(){portrait.update(1/60,false,scene);scene.render();},
+  async correction(enabled){
+    for(const material of scene.materials){const p=material.pluginManager?.getPlugin(PORTRAIT_COLOUR_PLUGIN);if(p)p.strength=enabled?1:0;}
+    for(const mesh of scene.meshes)if(mesh.metadata?.auntOriginalColour!==undefined)mesh.metadata.auntOriginalColour=enabled?1:0;
+    await render();
+  },
+  async sourceSamples(expression,rect){
+    const image=new Image();image.src=AUNT_PORTRAITS[expression];await image.decode();
+    const canvas=document.createElement('canvas');canvas.width=innerWidth;canvas.height=innerHeight;const ctx=canvas.getContext('2d');
+    const cropHeight=image.width*AUNT_FRAME.height/AUNT_FRAME.width;
+    ctx.drawImage(image,0,expression==='crossed'?5:0,image.width,cropHeight,0,0,canvas.width,canvas.height);
+    const data=ctx.getImageData(0,0,canvas.width,canvas.height).data,samples=[];
+    for(let y=Math.floor(rect[1]*canvas.height);y<rect[3]*canvas.height;y+=2)for(let x=Math.floor(rect[0]*canvas.width);x<rect[2]*canvas.width;x+=2){const i=(y*canvas.width+x)*4;samples.push({x,y,rgb:[data[i],data[i+1],data[i+2]]});}
+    return samples;
+  }
+};
+</script></body></html>

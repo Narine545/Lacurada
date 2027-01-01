@@ -1,12 +1,13 @@
-/* The user's Retro Clash palette, translated into a candlelit room rather
- * than painted on every surface: petrol is depth, cream is light; apricot and
- * cinnabar are reserved for a response and its meaning. No dialogue plates. */
+/* Quiet warm UI, independent from source paintings. Dialogue ink and local
+ * relief are editable at runtime; no whole-scene colour veil lives in CSS. */
 .visiting {
  --petrol-night:#1a3437;
  --petrol:#255d6b;
  --cinnabar:#c93c41;
  --apricot:#f69550;
  --cream:#fbf0d6;
+ --voice-aunt:var(--dialogue-ink,#fbf0d6);
+ --voice-player:var(--dialogue-reply,#f69550);
  --bone:var(--cream);
  --bone-bright:#fff7e7;
  --muted:#b4c9cb;
@@ -14,82 +15,49 @@
  --line:#38585f;
  --lime:var(--apricot);
  --red:var(--cinnabar);
- --teal:#96cbd0;
- --ui-depth:-1px 0 0 #01070b,1px 0 0 #01070b,0 -1px 0 #01070b,0 2px 0 #000,0 3px 3px #000,0 6px 12px #000e;
- /* A narrow warm bevel, a crisp cool side-wall, then a soft contact shadow.
-    The solid strokes, not a giant blurry glow, separate ink from busy wood. */
- --voice-depth:-1px -1px 0 #020a10,1px -1px 0 #020a10,-1px 1px 0 #020a10,1px 1px 0 #020a10,
-   .025em .04em 0 #16343f,.05em .08em 0 #041019,0 .09em .07em #000,
-   0 .17em .16em #000,0 .28em .42em #000f,0 0 .5em #000e;
+ --teal:#b4c9cb;
+ --ui-depth:-1px 0 0 #090705,1px 0 0 #090705,0 -1px 0 #090705,0 2px 0 #000,0 3px 3px #000,0 6px 12px #000e;
+ --voice-depth:var(--dialogue-shadow,0 2px 2px #000,0 6px 16px #000);
 }
-.visiting #scene-stage::after {
- background:linear-gradient(#06151c10,transparent 20%,transparent 79%,#03070b44);
-}
-.visiting .brand-word { color:var(--cream); text-shadow:0 1px 0 #41636a,0 3px 0 #0a1d25,0 6px 12px #000b; }
+.visiting #scene-stage::after { background:none; }
+.visiting .brand-word { color:var(--cream); text-shadow:0 1px 0 #78310f,0 3px 0 #150c07,0 6px 12px #000b; }
 .visiting .nav-link,.visiting .text-button,.visiting .micro-label,
-.visiting .rail-heading,.visiting .colophon,.visiting .table-look button {
- color:var(--muted); text-shadow:var(--ui-depth);
-}
+.visiting .rail-heading,.visiting .colophon,.visiting .table-look button { color:var(--muted); text-shadow:var(--ui-depth); }
 .visiting .nav-link:hover,.visiting .nav-link.active,.visiting .text-button:hover,
-.visiting .table-look button:hover,.visiting .table-look button[aria-pressed="true"] { color:var(--apricot); }
+.visiting .table-look button:hover,.visiting .table-look button[aria-pressed=true] { color:var(--apricot); }
 .visiting .table-look button { opacity:.9; }
 .visiting .nav-count,.visiting .nav-count small,.visiting #phaseLabel b,.visiting .table-resources b { color:var(--cream); text-shadow:var(--ui-depth); }
 .visiting .icon-button { color:#bfd3d1; filter:drop-shadow(0 2px 2px #000b); }
-.visiting .icon-button:hover,.visiting .icon-button[aria-pressed="true"] { color:var(--apricot); }
+.visiting .icon-button:hover,.visiting .icon-button[aria-pressed=true] { color:var(--apricot); }
 .visiting #phaseLabel,.visiting #depthCount,.visiting .table-resources small { color:#b4ccce; text-shadow:var(--ui-depth); }
-.visiting .table-resources .icon { color:#9fc9d0; }
+.visiting .table-resources .icon { color:#b7d0d2; }
+.visiting .chapter-strip { width:245px; }
+.visiting .rail-heading { font:600 10px/1.4 var(--answer); letter-spacing:.035em; }
+.visiting #depthLine { color:#f69550; }.visiting #depthCount { color:#a8d4dd; }
+@media(max-width:700px) { .visiting .chapter-strip { width:215px; }.visiting .rail-heading { font-size:9px; } }
 .visiting .placement-cancel,.visiting .table-hint { color:#ffd1ad; text-shadow:var(--ui-depth); }
 .visiting kbd { color:#d0e2df; border-color:#4e747a; background:#102a3052; }
 
-.visiting .codex-dialog.conversation-dialog::backdrop {
- background:linear-gradient(0deg,#06151df2,#0b192078 29%,#091c2312 58%,transparent 75%);
-}
-.visiting .conversation-dialog .visit-speech,.visiting .aunt-line p {
- color:var(--cream); font-weight:560;
- -webkit-text-stroke:.6px #02090de8;
+.visiting .visit-speech,.visiting .aunt-line p,.front-door .story-text {
+ color:var(--dialogue-ink,#fbf0d6); font-family:var(--spoken); font-style:normal; font-weight:400;
+ -webkit-text-stroke:var(--dialogue-outline,.4px) var(--dialogue-edge,#780116);
  paint-order:stroke fill;
- text-shadow:var(--voice-depth);
+ text-shadow:var(--dialogue-shadow,1px 2px 0 #780116,0 2px 2px #000,0 7px 16px #000);
 }
-/* Lighter top faces keep the semantic colours legible. Their deep saturated
-   counterparts belong in the shadows, never as dark text on dark walnut. */
-.visiting .type-accent { font-weight:660; }
-.visiting .type-blood {
- color:#ffb5ac;
- text-shadow:0 -1px 0 #ffe9d840,1px 1px 0 #893b42,2px 3px 0 #281c29,
-   -1px -1px 0 #020a10,1px -1px 0 #020a10,-1px 1px 0 #020a10,1px 1px 0 #020a10,
-   0 3px 2px #000,0 6px 7px #000,0 11px 20px #000f;
-}
-.visiting .type-warm {
- color:#ffc38d;
- text-shadow:0 -1px 0 #fff0cf60,1px 1px 0 #754833,2px 3px 0 #14262d,
-   -1px -1px 0 #020a10,1px -1px 0 #020a10,-1px 1px 0 #020a10,1px 1px 0 #020a10,
-   0 3px 2px #000,0 6px 7px #000,0 11px 20px #000f;
-}
-.visiting .type-cool {
- color:#b3e0df;
- text-shadow:0 -1px 0 #e6faf440,1px 1px 0 var(--petrol),2px 3px 0 #091a28,
-   -1px -1px 0 #020a10,1px -1px 0 #020a10,-1px 1px 0 #020a10,1px 1px 0 #020a10,
-   0 3px 2px #000,0 6px 7px #000,0 11px 20px #000f;
-}
+.visiting .type-accent,.front-door .type-accent { color:inherit; font-weight:400; }
 .visiting .conversation-response {
- color:#bfd6d6; text-shadow:var(--ui-depth);
- -webkit-text-stroke:.15px #06151b99;
+ color:var(--dialogue-reply,#f69550);
+ -webkit-text-stroke:var(--dialogue-outline,.4px) var(--dialogue-edge,#780116);
  paint-order:stroke fill;
+ text-shadow:var(--dialogue-shadow,1px 2px 0 #780116,0 2px 2px #000,0 7px 16px #000);
 }
-.visiting .response-label { font-weight:450; }
-.visiting .response-primary { color:var(--cream); text-shadow:0 1px 0 #25505a,0 2px 0 #0a1921,0 4px 8px #000e; }
-.visiting .response-primary .response-label { font-weight:600; }
-.visiting .conversation-response::before { color:var(--apricot); text-shadow:0 2px 0 #45262b,0 0 10px #f6955026; }
-.visiting .conversation-response:hover,.visiting .conversation-response:focus-visible {
- color:#ffd1a8; text-shadow:0 1px 0 #50362d,1px 2px 0 #122d37,0 5px 9px #000e;
-}
-.visiting .conversation-response:focus-visible .response-label { text-decoration-color:#9ccdd4; }
-.visiting .conversation-response:active,.visiting .conversation-response[data-chosen="true"] { color:#ffb6a9; }
-.visiting .reveal-skip { color:#a3d5db; text-shadow:var(--ui-depth); }
-.visiting .aunt-line button,.visiting .conversation-dialog .dialog-topline .icon-button { color:#b9d3d5; opacity:.8; }
+.visiting .response-label,.visiting .response-primary .response-label { font-weight:400; }
+.visiting .conversation-response:hover,.visiting .conversation-response:focus-visible,
+.visiting .conversation-response:active,.visiting .conversation-response[data-chosen=true] { color:var(--dialogue-reply,#f69550); }
+.visiting .reveal-skip,.visiting .aunt-line button,.visiting .conversation-dialog .dialog-topline .icon-button { color:var(--dialogue-ink,#fbf0d6); text-shadow:var(--ui-depth); }
 
-/* The book, album and settings share the cooler ink. Card art/inspector, table
-   geometry, candle light and the archived campaign retain their own colours. */
+/* Books keep their quiet printed surfaces. Card art, physical geometry,
+ * candle lighting and the archived campaign are not recoloured by this UI. */
 .visiting .codex-dialog:not(.conversation-dialog):not(.card-detail-dialog) {
  color:var(--cream); background:linear-gradient(140deg,#10282df7,#0b1821fa 65%,#211b23fa);
  border-color:#52777a80; box-shadow:0 20px 90px #0009,inset 0 1px 0 #caeeee17;
@@ -115,12 +83,7 @@
 .visiting .setting-row output { color:#ffc18f; }
 .visiting .setting-row select { color:#d1e6e5; border-color:#567b80; background:#112b32; }
 
-@media(prefers-contrast:more) {
- .visiting .conversation-dialog .visit-speech,.visiting .aunt-line p { color:#fff9e8; }
- .visiting .conversation-response { color:#e2f1ee; }
-}
 @media(forced-colors:active) {
- .visiting .conversation-dialog .visit-speech,.visiting .aunt-line p,.visiting .conversation-response {
-   -webkit-text-stroke:0; text-shadow:none;
- }
+ .visiting .visit-speech,.visiting .aunt-line p,.visiting .conversation-response,.front-door .story-text { color:CanvasText; -webkit-text-stroke:0; text-shadow:none; }
+ .visiting .conversation-response:focus-visible { outline:2px solid Highlight; }
 }

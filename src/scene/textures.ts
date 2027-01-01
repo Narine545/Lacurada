@@ -2,6 +2,7 @@ import type { CardDef } from "../game/types";
 import { hashString, mulberry32 } from "../game/types";
 
 const cards = import.meta.glob("../assets/cards/*.{jpg,webp}", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
+const thumbnails = import.meta.glob("../assets/card-thumbnails/*.webp", { eager: true, query: "?url", import: "default" }) as Record<string,string>;
 const enemies = import.meta.glob("../assets/enemies/*.webp", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
 export const CHAMBER_URL = new URL("../assets/visit/room.webp", import.meta.url).href;
 export const CARD_BACK_URL = new URL("../assets/card_back.webp", import.meta.url).href;
@@ -11,15 +12,31 @@ export function cardArtURL(def: CardDef): string {
   return cards[`../assets/cards/${id}.jpg`] ?? cards[`../assets/cards/${id}.webp`] ?? CARD_BACK_URL;
 }
 
+/** Album derivatives only; table stock and the inspector still use originals. */
+export function cardThumbnailURL(def:CardDef):string {
+  return thumbnails[`../assets/card-thumbnails/${def.artId??def.id}.webp`]??cardArtURL(def);
+}
+const warmedThumbnails=new Map<string,Promise<void>>();
+export function warmCardThumbnails(cards:readonly CardDef[]):Promise<void> {
+  return Promise.all(cards.slice(0,24).map(def=>{
+    const url=cardThumbnailURL(def);let task=warmedThumbnails.get(url);
+    if(!task){task=new Promise<void>(resolve=>{
+      const image=new Image();image.decoding="async";image.fetchPriority="low";
+      image.onload=()=>{void image.decode().catch(()=>{}).then(()=>resolve());};image.onerror=()=>resolve();image.src=url;
+    });warmedThumbnails.set(url,task);}return task;
+  })).then(()=>{});
+}
+
 export function getEnemyImageURL(archetype: string): string {
   const key = archetype === "ghostMother" ? "ghostmother" : archetype === "kingOfBile" ? "king" : archetype;
   return enemies[`../assets/enemies/${key}.webp`];
 }
 
 /** The establishing plate and authored first deal are local critical assets. */
-export async function preloadArtwork(): Promise<void> {
+export async function preloadArtwork(atHome=true): Promise<void> {
   const opening = ["hero_huntress", "hero_gravedigger", "hero_paladin", "candle_crypt"].map(id => cards[`../assets/cards/${id}.jpg`] ?? cards[`../assets/cards/${id}.webp`]);
-  await Promise.all([CHAMBER_URL, getEnemyImageURL("dubious"), CARD_BACK_URL, ...opening].map((url) => new Promise<void>((resolve) => {
+  const room=atHome?new URL("../assets/visit/Сидит умиротворённо закрыв глаза_new.webp",import.meta.url).href:CHAMBER_URL;
+  await Promise.all([room, ...(atHome?[]:[getEnemyImageURL("dubious")]), CARD_BACK_URL, ...opening].map((url) => new Promise<void>((resolve) => {
     const image = new Image();
     image.onload = () => resolve();
     image.onerror = () => resolve();

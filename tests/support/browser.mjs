@@ -174,3 +174,13 @@ export async function recordFlights(page) {
     };
   });
 }
+
+/** Table-only regressions resume an already-walked approach. The complete
+ * keyboard/pointer forest → shop → cellar route has its own real WebGL test. */
+export async function enterVisit(page) {
+  await page.evaluate(()=>localStorage.setItem('lacurada.shop-approach.v1',JSON.stringify({version:1,complete:true})));
+  await expect(page.locator('#startVisit')).toBeVisible({timeout:30_000});
+  await page.locator('#startVisit').click();
+  if(await page.locator('#skipPrologue').isVisible())await page.locator('#skipPrologue').click();
+  await page.waitForFunction(()=>document.body.classList.contains('ready'),undefined,{timeout:60_000});
+}

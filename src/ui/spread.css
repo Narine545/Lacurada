@@ -7,7 +7,7 @@ body { display: block; }
 #hud button, #hud input, #hud select, #hud summary, #hud details[open] { pointer-events: auto; }
 #scene-stage { position: absolute; inset: 0; overflow: hidden; z-index: 0; background: #070c09; }
 #renderCanvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
-#scene-stage::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(#03070535, transparent 22%, transparent 79%, #03070544); }
+#scene-stage::after { content: ""; position: absolute; inset: 0; pointer-events: none; background:none; }
 .table-ui { position: absolute; inset: 0; min-width: 0; min-height: 0; z-index: 5; }
 .masthead { position: absolute; top: 10px; left: var(--page-margin); right: var(--page-margin); height: 42px; display: flex; align-items: center; gap: 30px; z-index: 20; text-shadow: 0 2px 7px #000; }
 .brand { padding: 0; text-align: left; flex-shrink: 0; }
@@ -94,7 +94,18 @@ body:not([data-table-view="seated"]) .opponent-heading { opacity: 0; pointer-eve
 .volume-imprint, .key-legend { display: none; }
 .chronicle { position: relative; margin-right: auto; font: 5px var(--mono); letter-spacing: .6px; pointer-events: auto; }.chronicle summary { list-style: none; cursor: pointer; padding-block: 10px; }.chronicle summary::-webkit-details-marker { display: none; }.chronicle summary b { font: 12px/.6 "VT323", monospace; color: #d4c5a2; margin-left: 6px; font-weight: 400; }.chronicle[open] #log { display: block; }#log { display: none; position: absolute; bottom: 34px; left: -14px; width: min(340px, 82vw); max-height: 220px; overflow-y: auto; padding: 10px 15px; border: 1px solid #67744d; background: #10170ff7; box-shadow: 0 5px 35px #000b; scrollbar-width: thin; }
 .log-line { font: 14px/1.3 var(--serif); color: #b3b89d; border-bottom: 1px solid #3a432c; padding-block: 5px; letter-spacing: 0; }.log-line.bad { color: #cd9178; }.log-line.good { color: #c2d59b; }.log-line.sys { color: #9fb4a0; }
-.inspecting .hand-panel, .inspecting .opponent-heading, .inspecting .table-controls, .inspecting .draw-piles, .inspecting .table-hint, .inspecting .table-look, .inspecting #phaseLabel, .inspecting .table-resources > span, .inspecting .chapter-strip { visibility: hidden; pointer-events: none; }.inspecting .lane-unit, .inspecting .lane-place { pointer-events: none !important; }.inspecting #btnInspect { visibility: visible; }
+/* Eye mode removes chrome, NOT the physical stock or native game targets. */
+.inspecting .masthead,.inspecting .colophon,.inspecting .opponent-heading,
+.inspecting .table-hint,.inspecting .table-look,.inspecting #phaseLabel,
+.inspecting .table-resources > span,.inspecting .chapter-strip,.inspecting .placement-cancel { visibility:hidden; pointer-events:none; }
+.inspecting .pile-copy,.inspecting .pile-stack > b,.inspecting .pile-ember,
+.inspecting .end-turn > span,.inspecting .end-turn kbd,.inspecting .hand-topline,
+.inspecting .lane-place > span,.inspecting .lane-place > .icon { visibility:hidden; pointer-events:none; }
+.inspecting .lane-place { background:none; border-color:transparent; }
+.inspecting .end-turn { opacity:1; }
+.inspecting #btnInspect { visibility:visible; opacity:.7; }
+.inspecting #btnInspect:hover,.inspecting #btnInspect:focus-visible { opacity:1; }
+
 @media (max-width: 1000px) { .masthead { gap: 22px; }.main-nav { gap: 17px; }.nav-link { font-size: 6px; }#btnRitual { display: none; }.table-look { right: 12px; }.table-hint { left: 18%; right: 18%; font-size: 14px; }.colophon { gap: 17px; }.system-nav { gap: 4px; } }
 @media (max-width: 650px) { .masthead { top: 5px; gap: 12px; height: 38px; }.brand-word { font-size: 26px; }.main-nav { margin-left: auto; gap: 10px; }#btnDeck { display: none; }.nav-link { font-size: 7px; letter-spacing: 0; }.nav-count { font-size: 12px; margin-left: 2px; }.system-nav { margin-left: 0; gap: 2px; }.system-nav .icon-button { width: 23px; height: 34px; padding: 3px; }.system-nav .icon { width: 16px; height: 17px; }.chapter-strip { top: 56px; width: 70px; }.rail-heading { font-size: 4px; gap: 5px; }.table-heading { top: 53px; }.opponent-heading { top: 56px; width: 70vw; }.enemy-name-button h1 { font-size: 24px; }.enemy-english { font-size: 3.5px; letter-spacing: 1px; }.table-resources { gap: 11px; }.table-resources > span { grid-template-columns: 12px auto; grid-template-rows: 20px 9px; gap: 3px; }.table-resources .icon { width: 12px; height: 16px; }.table-resources b { font-size: 23px; }.table-resources small { font-size: 3px; }.table-resources > .icon-button { width: 25px; padding: 4px; }.table-look { top: clamp(164px, 22vh, 210px); bottom: auto; left: 12px; right: 12px; flex-direction: row; justify-content: space-between; gap: 6px; }.table-look button { min-height: 40px; padding: 6px; font-size: 8px; letter-spacing: .1px; }#phaseLabel { top: 94px; font-size: 6px; }.table-hint { left: 15px; right: 15px; bottom: 28vh; font-size: 13px; }.placing .table-hint { bottom: 17vh; }.placement-cancel { left: 14px; bottom: 22vh; font-size: 8px; }.placement-cancel kbd { font-size: 5px; margin-left: 6px; }.pile-copy small { display: none; }.colophon { bottom: 4px; gap: 10px; }.rail-tools { gap: 11px; }.rail-tools .text-button { font-size: 4px; gap: 4px; }.rail-tools #btnRestart { font-size: 0; }.run-imprint { font-size: 4px; gap: 4px; }.run-imprint b { font-size: 12px; letter-spacing: .4px; }#saveState { display: none; }.chronicle { margin-left: auto; margin-right: 0; font-size: 4px; }.chronicle summary b { margin-left: 3px; font-size: 11px; }#log { left: auto; right: 0; } }
 @media (max-height: 470px) { .masthead { top: 3px; height: 34px; }.brand-word { font-size: 27px; }.nav-link { font-size: 6px; }.chapter-strip { top: 46px; }.table-heading { top: 44px; }.opponent-heading { top: -2px; }.enemy-name-button h1 { font-size: 20px; }.enemy-english { display: none; }.table-resources > span { display: flex; gap: 4px; }.table-resources small { display: none; }.table-resources b { font-size: 22px; }#phaseLabel { top: 78px; font-size: 4px; }.rail-heading { font-size: 4px; }.table-hint { font-size: 11px; bottom: 27vh; }.placing .table-hint { bottom: 11vh; }.placement-cancel { bottom: 15vh; font-size: 5px; }.table-look { top: 29%; bottom: auto; left: auto; right: 12px; flex-direction: column; gap: 0; }.table-look button { min-height: 30px; padding: 6px; font-size: 5px; }.colophon { bottom: 1px; height: 24px; }.text-button { font-size: 4px; }.run-imprint { font-size: 4px; }#saveState { display: none; } }
@@ -147,3 +158,30 @@ body.visiting .opponent-heading { display: none; }
 /* A keyboard location mark is not a rim around the illustration. */
 .board-3d-ready .lane-unit:focus-visible { outline:none; }
 .board-3d-ready .lane-unit:focus-visible::after { content:""; position:absolute; bottom:-9px; left:calc(50% - 4px); width:8px; height:8px; background:#ffd1a1; transform:rotate(45deg); filter:drop-shadow(0 2px 2px #000); pointer-events:none; }
+
+/* A named exit, not another mysterious settings glyph. Native dialogs have
+   their own copy because the header behind a showModal() is correctly inert. */
+.menu-link { display:inline-flex; flex-shrink:0; align-items:center; justify-content:center; min-height:40px; padding:7px 12px; font:550 14px/1.25 var(--answer); letter-spacing:.02em; color:#fbf0d6; text-shadow:-1px -1px 0 #02090d,1px 1px 0 #02090d,0 3px 2px #000,0 6px 12px #000; transition:color .16s,transform .16s; }
+.menu-link:hover,.menu-link:focus-visible { color:#ffc38d; text-decoration:underline; text-underline-offset:6px; }
+.menu-link:active { transform:translateY(1px); }
+.menu-link:disabled { opacity:.4; cursor:wait; text-decoration:none; }
+.system-nav { flex-shrink:0; }
+.dialog-tools { display:flex; align-items:center; gap:12px; }
+@media(max-width:560px) {
+ .visiting .masthead { gap:8px; }
+ .visiting #btnBestiary { display:none; } /* The seated aunt remains a full conversation target. */
+ .menu-link { font-size:13px; padding-inline:7px; }
+}
+@media(max-width:380px) { .visiting .main-nav .nav-count { display:none; } }
+
+/* Native targets coincide with the modelled bones and ash dish, not footer
+   icons. These labels appear only on deliberate hover or keyboard focus. */
+.physical-resource-targets { position:absolute; inset:0; pointer-events:none; }
+.table-resource-target { position:absolute; left:0; top:0; width:180px; height:130px; padding:0; transform-origin:0 0; visibility:hidden; background:none; border:0; }
+#btnGraveyard.table-resource-target { width:160px; height:160px; }
+.table-resource-target.projected { visibility:visible; }
+.table-resource-target > span { position:absolute; left:0; right:0; bottom:0; opacity:0; pointer-events:none; color:#f1dec0; text-shadow:0 2px 3px #000,0 4px 8px #000; font:500 24px/1.3 var(--answer); transition:opacity .15s; }
+.table-resource-target > span b { color:#a8d4dd; font-weight:550; }
+.table-resource-target:hover > span,.table-resource-target:focus-visible > span { opacity:1; }
+.table-resource-target:focus-visible { outline:1px dashed #e9c49d; outline-offset:2px; }
+.inspecting .table-resource-target > span { opacity:0; }

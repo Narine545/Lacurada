@@ -1,3 +1,4 @@
+import {enterVisit} from './support/browser.mjs';
 import {test,expect} from '@playwright/test';
 import {clickHand,idle,layoutReady,viewReady,watchErrors} from './support/browser.mjs';
 import {writeFile} from 'node:fs/promises';
@@ -46,7 +47,7 @@ async function flyingFace(page,uid){
 test('speech avoids occupied HUD; normal-motion cards burn and fly with full-face input',async({page})=>{
   test.setTimeout(110_000);const errors=watchErrors(page);
   await page.setViewportSize({width:1200,height:867});await page.emulateMedia({reducedMotion:'no-preference'});
-  await page.goto('/',{waitUntil:'networkidle'});await expect(page.locator('#visitBegin')).toBeVisible({timeout:40_000});
+  await page.goto('/',{waitUntil:'networkidle'});await enterVisit(page);await expect(page.locator('#visitBegin')).toBeVisible({timeout:40_000});
   await page.locator('#visitBegin').click();await idle(page);await viewReady(page,'seated');
   const aside=page.locator('.aunt-line');await expect(aside).toBeVisible();await expect(aside).toHaveAttribute('data-placement','clear');
   expect(await aside.evaluate(n=>{
@@ -55,7 +56,7 @@ test('speech avoids occupied HUD; normal-motion cards burn and fly with full-fac
     }).map(e=>e.id||e.className);
   })).toEqual([]);
   const action=await beforeFlyingSummon(page);
-  await page.reload({waitUntil:'networkidle'});await idle(page);await layoutReady(page);
+  await page.reload({waitUntil:'networkidle'});await enterVisit(page);await idle(page);await layoutReady(page);
   await page.evaluate(uid=>{
     const s=window.__lacuradaScene;window.__paperSamples={burn:false,shader:false,embers:false};
     s.onAfterRenderObservable.add(()=>{
@@ -103,7 +104,7 @@ test('speech avoids occupied HUD; normal-motion cards burn and fly with full-fac
 test('airborne contact keeps upward-lit paper, resolves the strike once and cleans up finite embers',async({page})=>{
   test.setTimeout(65_000);const errors=watchErrors(page);
   await page.setViewportSize({width:1200,height:867});await page.emulateMedia({reducedMotion:'no-preference'});
-  await page.goto('/',{waitUntil:'networkidle'});await expect(page.locator('#visitBegin')).toBeVisible({timeout:35_000});
+  await page.goto('/',{waitUntil:'networkidle'});await enterVisit(page);await expect(page.locator('#visitBegin')).toBeVisible({timeout:35_000});
   const action=await beforeFlyingSummon(page);
   await page.evaluate(async({key,action})=>{
     const {VisitSession,parseVisit}=await import('/src/game/visitSession.ts');
@@ -111,7 +112,7 @@ test('airborne contact keeps upward-lit paper, resolves the strike once and clea
     if(!v.play(action.uid,action.lane,action.sacrifices).ok || !parseVisit(v.snapshot()))throw new Error('Illegal airborne-contact fixture');
     localStorage.setItem(key,JSON.stringify(v.snapshot()));
   },{key:KEY,action});
-  await page.reload({waitUntil:'networkidle'});await idle(page);await layoutReady(page);
+  await page.reload({waitUntil:'networkidle'});await enterVisit(page);await idle(page);await layoutReady(page);
   await page.waitForFunction(uid=>window.__lacuradaScene.getMeshByName(`Table stock:${uid}`)?.metadata.floatHeight>.14,action.uid);
   expect(await page.evaluate(()=>window.__lacuradaScene.meshes.filter(m=>m.metadata?.boardFace || m.metadata?.cardShadow).every(m=>m.getVerticesData('normal').every((n,i)=>i%3!==1 || n>.99)))).toBe(true);
   await page.locator('#lookField').click();await viewReady(page,'field');

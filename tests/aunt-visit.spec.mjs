@@ -1,3 +1,4 @@
+import {enterVisit} from './support/browser.mjs';
 import { test, expect } from '@playwright/test';
 import { watchErrors, idle, layoutReady, viewReady, clickHand, handPoint } from './support/browser.mjs';
 import { coatingDifference } from './support/pixels.mjs';
@@ -7,7 +8,7 @@ const saved=page=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),KEY);
 async function ready(page,{reduced=true,begin=true}={}){
   const errors=watchErrors(page);
   await page.emulateMedia({reducedMotion:reduced?'reduce':'no-preference'});
-  await page.goto('/',{waitUntil:'networkidle'});
+  await page.goto('/',{waitUntil:'networkidle'});await enterVisit(page);
   await expect(page.locator('body')).toHaveClass(/ready/,{timeout:90_000});
   await page.evaluate(()=>document.fonts.ready);
   if(begin)await page.locator('#visitBegin').click();
@@ -16,7 +17,7 @@ async function ready(page,{reduced=true,begin=true}={}){
   return errors;
 }
 async function reload(page){
-  await page.reload({waitUntil:'networkidle'});await expect(page.locator('body')).toHaveClass(/ready/,{timeout:90_000});await idle(page);await layoutReady(page);
+  await page.reload({waitUntil:'networkidle'});await enterVisit(page);await expect(page.locator('body')).toHaveClass(/ready/,{timeout:90_000});await idle(page);await layoutReady(page);
 }
 async function play(page,uid,lane,sacrifices=[]){
   await clickHand(page,uid);await viewReady(page,'field');
@@ -30,9 +31,9 @@ async function ring(page){await page.locator('#lookBalance').click();await viewR
  * browser playthrough. The full rules/director loop has separate unit tests. */
 async function beforeWinningAction(page){
   return page.evaluate(async key=>{
-    const[{VisitSession,patternForRound,parseVisit},{planTurn}]=await Promise.all([import('/src/game/visitSession.ts'),import('/tests/support/reader.ts')]);
+    const[{VisitSession,patternForRound,parseVisit},{planTurn},{readStoryPart}]=await Promise.all([import('/src/game/visitSession.ts'),import('/tests/support/reader.ts'),import('/tests/support/visit-story.ts')]);
     const apply=(v,a)=>a.type==='play'?v.play(a.uid,a.lane,a.sacrifices):a.type==='draw'?v.draw(a.pile):v.bell();
-    const visit=new VisitSession(4242);visit.begin();
+    const visit=new VisitSession(4242);visit.begin();readStoryPart(visit); // This physical-card fixture has already read part one; story UI has a dedicated suite.
     for(let turn=0;turn<20;turn++){
       const s=visit.snapshot();
       for(const action of planTurn({...s,depthIndex:patternForRound(s.round)})){
@@ -142,9 +143,10 @@ test('the final unowned card gives one choice, completes the album and still per
   // rules actions. The album/counters stand in for earlier visits, not 192
   // victories secretly played or claimed by this browser test.
   const last=await page.evaluate(async key=>{
-    const[{CARDS,STARTER_IDS},{parseVisit,auntOpponent}]=await Promise.all([import('/src/game/cards.ts'),import('/src/game/visitSession.ts')]);
+    const[{CARDS,STARTER_IDS},{parseVisit,auntOpponent,VisitSession},{readStoryPart}]=await Promise.all([import('/src/game/cards.ts'),import('/src/game/visitSession.ts'),import('/tests/support/visit-story.ts')]);
     const s=JSON.parse(localStorage.getItem(key)),last=Object.keys(CARDS).find(id=>!STARTER_IDS.includes(id));
     s.owned=Object.keys(CARDS).filter(id=>id!==last);s.wins=192;s.round=193;s.combat.enemyId=auntOpponent(s.round).id;
+    const history=VisitSession.restore(s);readStoryPart(history);s.story=history.snapshot().story; // Earlier visits in this explicit fixture also read the plot.
     if(!parseVisit(s))throw new Error('Invalid late-collection fixture');localStorage.setItem(key,JSON.stringify(s));return last;
   },KEY);
   await reload(page);

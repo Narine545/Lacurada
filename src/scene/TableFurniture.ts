@@ -11,8 +11,9 @@ import { CANDLE_POSITIONS, BELL_AREA } from "./tableLayout";
 import { advanceBell, pullBell, restingBell } from "./bellPhysics";
 import { springStep } from "./handLayout";
 import { candleFlame } from "./candleFlame";
+import {bakeLocalContact} from "./TableContactAO";
 
-interface LifeCandle { root: TransformNode; wax: TransformNode; flame: TransformNode; light: PointLight; height: number; life: number; velocity: number; target: number; phase: number }
+interface LifeCandle { who:"player"|"enemy"; root: TransformNode; wax: TransformNode; flame: TransformNode; light: PointLight; height: number; life: number; velocity: number; target: number; phase: number }
 /** Profiled, hollow metalwork, sculpted wax and an articulated hanging bell.
  * No decorative balance, graph plaque, desktop bell or duplicate life gauge. */
 export class TableFurniture {
@@ -24,6 +25,7 @@ export class TableFurniture {
   private clapper: TransformNode;
   private state=restingBell();
   private time=0;
+  private ignition={player:1,enemy:1};
   constructor(private scene:Scene,private room:RitualChamber) {
     const brass=material(scene,"Aged brass — polished at the touched edges","#94764a",.025);
     brass.specularColor=Color3.FromHexString("#c3ac80");brass.specularPower=90;brass.roughness=.30;brass.backFaceCulling=false;
@@ -43,12 +45,14 @@ export class TableFurniture {
         [[0,0],[.25,.008],[.34,.022],[.36,.045],[.355,.065],[.31,.08],[.22,.095],[.13,.13],[.08,.18],[.075,.24],[.11,.27],[.14,.28],[.145,.31],[.12,.33],[0,.33]],64,
         (r,y,a)=>r*(1+(y>.09 && y<.28?.035: .008)*Math.cos(a*16)));
       holder.parent=root;holder.material=brass;holder.receiveShadows=true;room.shadow.addShadowCaster(holder);
+      bakeLocalContact(holder,(x,z)=>Math.hypot(x,z)<=.37?0:NaN,.14,.38);
       const body=new TransformNode(`${who}: slowly consumed wax`,scene);body.parent=root;body.position.y=.31;
       const h=who==="player"?.82:1.05,mat=who==="player"?wax:roseWax;
       const candle=turned(`${who}: individually sculpted beeswax`,scene,
         [[0,0],[.15,0],[.155,.025],[.149,h*.24],[.151,h*.56],[.148,h*.86],[.15,h-.045],[.135,h+.007],[.115,h+.022],[.085,h-.018],[.025,h-.027],[0,h-.027]],72,
         (r,y,a)=>r*(1+.018*Math.sin(a*7+y*14)+.012*Math.sin(a*13-y*22)));
       candle.parent=body;candle.material=mat;candle.receiveShadows=true;room.shadow.addShadowCaster(candle);
+      bakeLocalContact(candle,(x,z)=>Math.hypot(x,z)<=.16?0:NaN,.15,.29);
       for(let i=0;i<9;i++){
         const a=i*2.399,depth=.12+(Math.sin(i*4.13)+1)*h*.21;
         const path=Array.from({length:14},(_,j)=>{const t=j/13,r=.15+.011*Math.sin(t*Math.PI),angle=a+Math.sin(t*4+i)*.035;return new Vector3(Math.cos(angle)*r,h-.006-t*depth,Math.sin(angle)*r);});
@@ -59,7 +63,7 @@ export class TableFurniture {
       const flame=new TransformNode(`${who}: living flame`,scene);flame.parent=root;flame.position.y=.31+h+.025;
       const lightEnvelope=candleFlame(scene,who);lightEnvelope.parent=flame;room.glow.addIncludedOnlyMesh(lightEnvelope);
       const light=new PointLight(`${who}: real candle light`,new Vector3(pos[0],.31+h+.10,pos[2]),scene);light.diffuse=Color3.FromHexString("#ffc477");light.intensity=.36;light.range=4;
-      this.candles.push({root,wax:body,flame,light,height:h,life:1,velocity:0,target:1,phase:who==="player"?0:2.8});
+      this.candles.push({who:who as "player"|"enemy",root,wax:body,flame,light,height:h,life:1,velocity:0,target:1,phase:who==="player"?0:2.8});
     }
     // Every link has a real aperture and alternates through its neighbour.
     for(let i=0;i<29;i++){
@@ -89,6 +93,21 @@ export class TableFurniture {
   setScale(value:number):void {
     const scale=Math.max(-5,Math.min(5,value));this.candles[0].target=(5+Math.min(0,scale))/5;this.candles[1].target=(5-Math.max(0,scale))/5;
   }
+  /** A durable entrance gate; frame updates must not relight a hidden room. */
+  setIgnition(player:number,enemy:number):void {
+    this.ignition={player,enemy};
+    this.candles.forEach(c=>this.flameState(c,false));
+  }
+  private flameState(c:LifeCandle,reduced:boolean):void {
+    const ignition=this.ignition[c.who],alive=c.life>.018 && ignition>.001;
+    const flicker=reduced?1:1+Math.sin(this.time*9+c.phase)*.032+Math.sin(this.time*17+c.phase)*.017;
+    c.flame.setEnabled(alive);
+    const catchLight=.75+.25*ignition;
+    c.flame.scaling.set(.96/flicker*catchLight,flicker*catchLight,catchLight);
+    c.flame.rotation.z=reduced?0:Math.sin(this.time*4+c.phase)*.035;
+    c.light.position.y=c.flame.position.y+.08;
+    c.light.intensity=alive?.36*flicker*(.45+c.life*.55)*ignition:0;
+  }
   ring():void {pullBell(this.state);}
   getBellCorners():Vector3[]{
     this.bell.computeWorldMatrix(true);return[[.43,.08,0],[-.43,.08,0],[-.43,-1.22,0],[.43,-1.22,0]].map(p=>Vector3.TransformCoordinates(new Vector3(...p),this.bell.getWorldMatrix()));
@@ -108,11 +127,9 @@ export class TableFurniture {
     this.pullLinks.forEach((link,i)=>{link.position.x=Math.sin(i*.45)*Math.min(.025,Math.abs(this.state.velocity)*.025);});
     this.candles.forEach(c=>{
       [c.life,c.velocity]=reduced?[c.target,0]:springStep(c.life,c.velocity,c.target,dt,6);
-      const height=.2+c.life*.8,alive=c.life>.018;
-      c.wax.scaling.y=height;c.flame.position.y=.31+c.height*height+.025;c.flame.setEnabled(alive);
-      const flicker=reduced?1:1+Math.sin(this.time*9+c.phase)*.032+Math.sin(this.time*17+c.phase)*.017;
-      c.flame.scaling.set(.96/flicker,flicker,1);c.flame.rotation.z=reduced?0:Math.sin(this.time*4+c.phase)*.035;
-      c.light.position.y=c.flame.position.y+.08;c.light.intensity=alive?.36*flicker*(.45+c.life*.55):0;
+      const height=.2+c.life*.8;
+      c.wax.scaling.y=height;c.flame.position.y=.31+c.height*height+.025;
+      this.flameState(c,reduced);
       c.root.metadata={lifeCandle:true,remaining:Math.round(c.target*5),max:5};
     });
     this.scene.metadata={...this.scene.metadata,bell:{angle:this.state.angle,clapper:this.state.clapper,stretch:this.state.stretch,pullExtension:pull}};
